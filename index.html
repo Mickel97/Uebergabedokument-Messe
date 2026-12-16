@@ -20,6 +20,10 @@
   <p id="hinweisText"></p>
   <button type="button" id="hinweisSchliessen">Verstanden</button>
 </div>
+<div id="updateHinweis" class="installhinweis" role="status" hidden>
+  <p>Neue Version verfügbar</p>
+  <button type="button" id="updateKnopf" class="primary">Neu laden</button>
+</div>
 <header class="kopf">
   <img class="logo" src="assets/img/logo.png" alt="EVENOMENT" width="1200" height="314">
   <button type="button" id="menuKnopf" class="ghost" aria-expanded="false" aria-controls="menu">Menü</button>
@@ -27,6 +31,7 @@
 <nav id="menu" class="menue" hidden>
   <button type="button" data-route="start">Startseite</button>
   <button type="button" data-route="probe">Technik-Probe</button>
+  <p class="info">Version <span id="version"></span></p>
 </nav>
 <main id="app"></main>
 <script type="module">

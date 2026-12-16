@@ -1,5 +1,8 @@
-// Einstieg der App: Navigation über location.hash, Menü, Installationshinweis auf iOS.
+// Einstieg der App: Navigation über location.hash, Menü, Installationshinweis auf iOS,
+// Service Worker mit Update-Hinweis und Versionsanzeige.
 import { shouldShowInstallHint } from './install-hint.js';
+import { createUpdater } from './update.js';
+import { VERSION } from './version.js';
 
 const HINWEIS_SCHLUESSEL = 'uebergabe.installhinweis';
 const $ = (selektor) => document.querySelector(selektor);
@@ -97,7 +100,38 @@ function route() {
   ROUTEN[aktiv](host);
 }
 
+// Hinweis «Neue Version verfügbar»: lädt erst auf Tipp neu, damit keine laufende Übergabe unterbrochen wird.
+function updateHinweis(updater) {
+  const banner = $('#updateHinweis');
+  const knopf = $('#updateKnopf');
+  if (!banner.hidden) return;
+  banner.hidden = false;
+  knopf.disabled = false;
+  knopf.onclick = () => {
+    knopf.disabled = true;
+    updater.applyUpdate();
+  };
+}
+
+export async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return null;
+  const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+  const updater = createUpdater({
+    registration,
+    serviceWorker: navigator.serviceWorker,
+    onUpdateAvailable: () => updateHinweis(updater),
+    reload: () => location.reload(),
+  });
+  updater.checkNow();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') updater.checkNow();
+  });
+  return registration;
+}
+
 export function start() {
+  $('#version').textContent = VERSION;
+  registerServiceWorker().catch((fehler) => console.warn('Service Worker nicht registriert', fehler));
   installHinweis();
   menue();
   window.addEventListener('hashchange', route);
