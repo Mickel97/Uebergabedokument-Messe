@@ -1,0 +1,15 @@
+/* Stile der Technik-Probe (Wegwerfcode, mit js/probe entfernen) */
+.probe-abschnitt{margin-top:16px}
+.probe-abschnitt h2{margin-bottom:12px}
+.knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0}
+label.knopf{display:inline-flex; align-items:center; font-weight:700; line-height:1.2; cursor:pointer; border:2px solid var(--schwarz); padding:10px 16px; min-height:44px; position:relative}
+label.knopf:focus-within{outline:2px solid var(--lila); outline-offset:2px}
+.versteckt{position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none}
+.status{margin:8px 0; color:var(--text-2); min-height:1.5em}
+[role=alert]{border-left:3px solid var(--schwarz); padding:8px 12px; background:var(--feld); color:var(--schwarz)}
+[role=alert][hidden]{display:none}
+.vorschau{display:block; max-width:100%; max-height:320px; margin:8px 0; border:1px solid var(--linie)}
+table.werte{width:100%; border-collapse:collapse; table-layout:fixed}
+table.werte th,table.werte td{text-align:left; padding:6px 4px; border-bottom:1px solid var(--linie-fein); vertical-align:top; overflow-wrap:anywhere}
+table.werte th{width:46%; font-weight:700}
+#bericht-text{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:16px; margin-top:8px}
