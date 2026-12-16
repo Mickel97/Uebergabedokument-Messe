@@ -73,7 +73,7 @@ export async function shrinkImage(datei, { maxEdge, quality }) {
 }
 
 // Stärke des Bildrauschens (Alpha 0 bis 255). Echte Handyfotos sind durch Sensorrauschen deutlich grösser als glatte Flächen.
-const RAUSCHEN = 40;
+const RAUSCHEN = 30;
 
 // Testbild 1600 x 1200 aus Zufallsformen und Rauschen, bei gleichem Index immer gleich.
 export function makeTestPhoto(index) {
