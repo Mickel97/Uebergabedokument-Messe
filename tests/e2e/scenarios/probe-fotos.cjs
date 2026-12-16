@@ -11,6 +11,12 @@ module.exports = {
     await page.getByRole('button', { name: '20 Testbilder erzeugen und speichern' }).click();
     await page.locator('#fotos-status', { hasText: '20 Bilder gespeichert' }).waitFor({ timeout: 90000 });
 
+    // Testbilder haben die Grösse echter Handyfotos bei 1600 px (200 bis 500 KB), sonst sind PDF-Zeit und Dateigrösse zu optimistisch
+    await page.getByRole('button', { name: 'Testbericht kopieren' }).click();
+    const gespeichert = JSON.parse(await page.locator('#bericht-text').inputValue()).fotos.gespeichert;
+    const mittel = gespeichert.bytes / gespeichert.anzahl;
+    assert.ok(mittel >= 200 * 1024 && mittel <= 500 * 1024, `Testbild im Mittel ${Math.round(mittel / 1024)} KB, erwartet 200 bis 500 KB`);
+
     // «Neustart»: Seite neu laden, die Bilder müssen unverändert in IndexedDB liegen
     await page.reload();
     await page.getByRole('button', { name: 'Nach Neustart prüfen' }).click();

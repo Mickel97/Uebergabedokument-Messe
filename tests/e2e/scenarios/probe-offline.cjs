@@ -28,6 +28,13 @@ module.exports = {
     await page.getByRole('button', { name: 'Nach Neustart prüfen' }).click();
     await page.locator('#fotos-status', { hasText: '20 von 20 unverändert' }).waitFor();
 
+    // PDF mit den gespeicherten Fotos ohne Netz: pdfmake, Schriften und Briefbogen kommen aus dem Cache
+    await page.getByRole('button', { name: 'PDF erstellen' }).click();
+    const pdf = page.locator('#pdf-ergebnis');
+    await pdf.waitFor({ timeout: 60000 });
+    assert.ok(Number(await pdf.getAttribute('data-bytes')) > 100000, 'PDF offline zu klein oder leer');
+    assert.equal(await page.getByRole('button', { name: 'Teilen' }).isEnabled(), true, 'Teilen nach «PDF erstellen» nicht aktiv');
+
     // Verkleinern ohne Netz
     await page.setInputFiles('input[data-quelle="waehlen"]', path.join(root, 'tests/fixtures/exif6_4000x3000.jpg'));
     await page.locator('#kamera-ergebnis').waitFor();

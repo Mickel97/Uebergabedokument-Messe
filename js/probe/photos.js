@@ -21,12 +21,13 @@ export async function sha256Hex(puffer) {
 function neueFlaeche(breite, hoehe) {
   if (typeof OffscreenCanvas === 'function') {
     const flaeche = new OffscreenCanvas(breite, hoehe);
-    return { ctx: flaeche.getContext('2d'), toBlob: (q) => flaeche.convertToBlob({ type: 'image/jpeg', quality: q }) };
+    return { bild: flaeche, ctx: flaeche.getContext('2d'), toBlob: (q) => flaeche.convertToBlob({ type: 'image/jpeg', quality: q }) };
   }
   const flaeche = document.createElement('canvas');
   flaeche.width = breite;
   flaeche.height = hoehe;
   return {
+    bild: flaeche,
     ctx: flaeche.getContext('2d'),
     toBlob: (q) =>
       new Promise((ok, fehl) =>
@@ -71,7 +72,10 @@ export async function shrinkImage(datei, { maxEdge, quality }) {
   }
 }
 
-// Testbild 1600 x 1200 aus Zufallsformen, bei gleichem Index immer gleich.
+// Stärke des Bildrauschens (Alpha 0 bis 255). Echte Handyfotos sind durch Sensorrauschen deutlich grösser als glatte Flächen.
+const RAUSCHEN = 40;
+
+// Testbild 1600 x 1200 aus Zufallsformen und Rauschen, bei gleichem Index immer gleich.
 export function makeTestPhoto(index) {
   let zustand = (index + 1) * 2654435761;
   const zufall = () => {
@@ -94,6 +98,15 @@ export function makeTestPhoto(index) {
       ctx.fill();
     }
   }
+  const kachel = neueFlaeche(256, 256);
+  const rauschen = kachel.ctx.createImageData(256, 256);
+  for (let i = 0; i < rauschen.data.length; i += 4) {
+    rauschen.data[i] = rauschen.data[i + 1] = rauschen.data[i + 2] = zufall() * 255;
+    rauschen.data[i + 3] = RAUSCHEN;
+  }
+  kachel.ctx.putImageData(rauschen, 0, 0);
+  ctx.fillStyle = ctx.createPattern(kachel.bild, 'repeat');
+  ctx.fillRect(0, 0, 1600, 1200);
   ctx.fillStyle = '#101011';
   ctx.font = 'bold 72px sans-serif';
   ctx.fillText(`Testfoto ${index + 1}`, 60, 120);
