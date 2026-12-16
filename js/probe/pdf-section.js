@@ -149,7 +149,8 @@ export const pdfSection = {
 
     // Eigener Tipp, damit share() eine frische Nutzeraktion hat
     teilen.addEventListener('click', async () => {
-      if (!datei) return;
+      if (!datei || teilen.disabled) return;
+      teilen.disabled = true; // ein zweiter Tipp während des Teilens würde sonst einen Download auslösen
       fehler.hidden = true;
       speichereBericht(ctx.report);
       try {
@@ -159,6 +160,8 @@ export const pdfSection = {
       } catch (e) {
         zeigeFehler(e);
         ctx.report.set('share.fehler', describeError(e));
+      } finally {
+        teilen.disabled = false;
       }
       speichereBericht(ctx.report);
     });

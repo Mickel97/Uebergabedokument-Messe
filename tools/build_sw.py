@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import quote
@@ -152,6 +153,21 @@ def is_current(root: Path, label: str) -> bool:
     return (root / "sw.js").read_bytes() == sw_neu.encode("utf-8") and ver.read_bytes() == version_js.encode("utf-8")
 
 
+def untracked_in_precache(root: Path) -> list[str]:
+    """Dateien, die im Precache stehen würden, aber nicht von git versioniert sind.
+
+    Auf GitHub Pages gibt es sie nicht (404), dann scheitert die Installation des Service Workers
+    und die App läuft nirgends offline. Leere Liste, wenn root kein git-Arbeitsverzeichnis ist.
+    """
+    root = Path(root)
+    try:
+        ausgabe = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    versioniert = {n for n in ausgabe.decode("utf-8").split("\0") if n}
+    return [f for f in collect_files(root) if f not in versioniert]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--label", required=True, help="Kennung der Phase, z. B. 1a")
@@ -159,14 +175,22 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--check", action="store_true", help="nur prüfen, nichts schreiben")
     args = parser.parse_args(argv)
     if args.check:
-        if is_current(args.root, args.label):
-            print("sw.js und js/version.js sind aktuell.")
-            return 0
-        print(
-            f"sw.js oder js/version.js ist nicht aktuell. Bitte «python3 tools/build_sw.py --label {args.label}» ausführen.",
-            file=sys.stderr,
-        )
-        return 1
+        if not is_current(args.root, args.label):
+            print(
+                f"sw.js oder js/version.js ist nicht aktuell. Bitte «python3 tools/build_sw.py --label {args.label}» ausführen.",
+                file=sys.stderr,
+            )
+            return 1
+        lose = untracked_in_precache(args.root)
+        if lose:
+            print(
+                "Diese Dateien stehen im Precache, sind aber nicht committet (auf GitHub Pages gäbe es 404 und der Precache scheitert): "
+                + ", ".join(lose),
+                file=sys.stderr,
+            )
+            return 1
+        print("sw.js und js/version.js sind aktuell.")
+        return 0
     print(build(args.root, args.label))
     return 0
 

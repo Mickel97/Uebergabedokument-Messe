@@ -187,3 +187,37 @@ def test_ohne_marker_fehler(repo):
 def test_echtes_repo_ist_aktuell():
     """Freigabeprüfung: sw.js und js/version.js passen zum Stand der Dateien."""
     assert build_sw.is_current(ROOT, "1a"), "python3 tools/build_sw.py --label 1a ausführen"
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t.invalid", *args],
+                   check=True, capture_output=True)
+
+
+def test_nicht_committete_dateien_im_precache_werden_erkannt(repo):
+    _git(repo, "init", "-q")
+    (repo / "css/extra.css").write_text("x{}", encoding="utf-8")
+    _git(repo, "add", "--", "index.html", "manifest.webmanifest", "css/app.css", "js", "assets", "vendor", "sw.js")
+    _git(repo, "commit", "-q", "-m", "start")
+    assert build_sw.untracked_in_precache(repo) == ["css/extra.css"]
+
+
+def test_check_meldet_nicht_committete_dateien_trotz_aktuellem_stand(repo):
+    _git(repo, "init", "-q")
+    (repo / "css/extra.css").write_text("x{}", encoding="utf-8")
+    build_sw.build(repo, "1a")
+    _git(repo, "add", "--", "index.html", "manifest.webmanifest", "css/app.css", "js", "assets", "vendor", "sw.js")
+    _git(repo, "commit", "-q", "-m", "start")
+    assert build_sw.is_current(repo, "1a") is True
+    r = subprocess.run([sys.executable, str(TOOL), "--root", str(repo), "--label", "1a", "--check"], capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "nicht committet" in (r.stdout + r.stderr)
+    assert "css/extra.css" in (r.stdout + r.stderr)
+
+
+def test_ohne_git_gibt_es_keine_nicht_committeten_dateien(repo):
+    assert build_sw.untracked_in_precache(repo) == []
+
+
+def test_echtes_repo_hat_keine_nicht_committeten_dateien_im_precache():
+    assert build_sw.untracked_in_precache(ROOT) == [], "Datei committen oder löschen, sonst scheitert der Precache auf GitHub Pages"

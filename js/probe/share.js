@@ -18,8 +18,9 @@ export async function shareOrDownload({ file, title, text, nav, download }) {
     await nav.share({ files, title, text });
     return 'shared';
   } catch (fehler) {
-    // Abbruch im Teilen-Menü ist kein Fehler. Alles andere (NotAllowedError usw.): Datei herunterladen.
-    if (fehler?.name === 'AbortError') return 'cancelled';
+    // Abbruch im Teilen-Menü ist kein Fehler. InvalidStateError heisst, dass bereits ein Teilen-Menü offen ist
+    // (zweiter Tipp), auch das löst keinen Download aus. Alles andere (NotAllowedError usw.): Datei herunterladen.
+    if (fehler?.name === 'AbortError' || fehler?.name === 'InvalidStateError') return 'cancelled';
     download(file);
     return 'downloaded';
   }

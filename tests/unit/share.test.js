@@ -51,6 +51,12 @@ test('(c) AbortError ist ein Abbruch, kein Download', async () => {
   assert.equal(heruntergeladen.length, 0);
 });
 
+test('(e) InvalidStateError (Teilen läuft bereits) ist ein Abbruch, kein Download', async () => {
+  const { deps, heruntergeladen } = aufbau({ canShare: () => true, share: async () => { throw fehler('InvalidStateError'); } });
+  assert.equal(await shareOrDownload(deps), 'cancelled');
+  assert.equal(heruntergeladen.length, 0);
+});
+
 test('(d) NotAllowedError führt zum Download', async () => {
   const { deps, heruntergeladen } = aufbau({ canShare: () => true, share: async () => { throw fehler('NotAllowedError'); } });
   assert.equal(await shareOrDownload(deps), 'downloaded');
