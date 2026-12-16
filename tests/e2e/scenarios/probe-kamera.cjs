@@ -32,6 +32,7 @@ module.exports = {
     let page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto(`${baseUrl}#probe`);
+    await page.locator('#probe-kamera').waitFor();
     assert.equal(await page.locator('input[data-quelle="aufnehmen"][capture="environment"]').count(), 1);
     assert.equal(await page.locator('input[data-quelle="waehlen"]').count(), 1);
     assert.equal(await page.locator('input[data-quelle="waehlen"][capture]').count(), 0);
