@@ -22,7 +22,7 @@ Der Umbau ist wie im Briefing beschrieben machbar. Ich empfehle:
 |---|---|---|---|
 | 1 | **Testbetrieb:** Das Repo ist privat. Pages mit GitHub Free braucht ein öffentliches Repo. Darf es für die Tests öffentlich werden (nach deiner Durchsicht von `CLAUDE.md`, `legacy/`, `docs/`)? Die URL bleibt Wegwerf, Entwürfe aus dem Testbetrieb gehen beim späteren Wechsel verloren. | ja, nur Test | hoch |
 | 2 | **«Erledigt am» und «Sichtvermerk» in der Mängelliste** (L573, L574) werden erst nach der Übergabe ausgefüllt, wenn der Mangel behoben ist. Ein gesperrtes Protokoll lässt das nicht zu. Wie läuft das heute? | A: «Nachtrag», der nur anfügt, mit eigenem Zeitstempel und neuer PDF-Fassung, das Original bleibt unverändert. Alternativen: B: Folgeprotokoll über «Duplizieren», C: auf Papier vermerken. Ich plane A nach Phase 5 ein, wenn du es brauchst | hoch, dass das Problem real ist, mittel bei A |
-| 3 | **PDF-Bibliothek** | pdfmake, nach der Technik-Probe bestätigen | mittel |
+| 3 | **PDF-Bibliothek** | pdfmake. Die Machbarkeitsprobe (6.3) war in Chromium erfolgreich, iOS bestätigt erst die Technik-Probe in 1a | mittel bis hoch |
 | 4 | **Kunde erhält nur das PDF** | ja | hoch |
 
 ### 2.2 Annahmen (nur bei Einspruch melden)
@@ -168,11 +168,39 @@ Datenschutz (DSG):
 - Logo (1200 × 314 px PNG) nur auf Seite 1, 47.6 mm breit, 9.1 mm vom oberen Rand.
 - Fusszeile auf jeder Seite: Adresszeile 8 pt, QR-Code als Vektor (25 × 25 Module, 14.7 mm) bei 166 mm von links.
 - Ränder: links 29.2 mm, rechts 18 mm, oben 24 mm, unten 34 mm.
-- Titel in Reem Kufi Bold, Versalien. pdfmake kennt kein `text-transform`, die Versalien setze ich im Code (das «Ü» ist in der Schrift enthalten).
+- Titel in Reem Kufi Bold, Versalien. pdfmake kennt kein `text-transform`, die Versalien setze ich im Code (das «Ü» ist in der Schrift enthalten). Schriftgrössen aus dem `@media print`-Block des Legacy-CSS (siehe 6.3).
 
-### 6.3 Ergebnis der Machbarkeitsprobe
+### 6.3 Ergebnis der Machbarkeitsprobe (Opus, Wegwerfcode, nur Chromium)
 
-*Wird nach Abschluss der Probe ergänzt.*
+pdfmake 0.3.16 baut den Druckstil gut nach: Briefbogen auf jeder Seite, Logo nur auf Seite 1, QR als Vektor, Gewerke-Tabellen mit Statusmarken, Mangelkarten mit Fotos, Unterschriften, Sperrvermerk. Konfidenz **hoch für Chromium, mittel für iOS** (dort nichts getestet).
+
+| Fall | PDF-Erzeugung | Foto-Bytes | PDF-Grösse | Seiten |
+|---|---|---|---|---|
+| 6 Mängel, 20 Fotos à 1600 px, 13 Gewerke | 0.5 s | 5.9 MB | 6.05 MB | 8 |
+| dasselbe, CPU 4-fach gedrosselt (grobe Handy-Annäherung) | 2.3 s | 5.9 MB | 6.05 MB | 8 |
+| Fotos erzeugen (Canvas, 20 Stück) | 1.4 s, gedrosselt 7.2 s | | | |
+
+Von mir nachgeprüft: 8 Seiten und 6'054'986 Bytes stimmen, die Schriften sind eingebettet, 20 verschiedene Fotos liegen als unveränderte JPEG-Datenströme im PDF (keine Neukomprimierung), der Briefbogen liegt nur einmal im PDF. Die Zeit bis zum PDF ist für das Ziel «unter einer Minute» unkritisch.
+
+Einschränkungen und Workarounds:
+
+1. **Kein Schrift-Fallback.** Fehlende Zeichen erscheinen als leere Kästchen, auch in der Textsuche, ohne Warnung. Das bestätigt Abweichung 12: Inter vollständig einbinden. Zusätzlich ein kleiner Splitter, der Zeichen ausserhalb der Schrift in einen eigenen Textlauf mit Ersatzschrift setzt (Opus hat das mit einer Systemschrift getestet).
+2. **Kein `text-transform`.** Versalien mit `toLocaleUpperCase('de-CH')` im Code.
+3. **Fusszeilentext mit `absolutePosition` wurde nicht gedruckt** (das SVG schon). Text mit Abständen im Fluss der Fusszeile setzen.
+4. **Zusammenhalt:** `unbreakable` gilt nur pro Knoten. Überschrift und Folgeblock gehören in einen gemeinsamen `unbreakable`-Stack. Ein Block, der grösser als eine Seite ist, wird still umgebrochen, ohne Fehler.
+5. **Fotoraster selbst rechnen**, höchstens 3 pro Zeile (bei 4 Fotos liefen sie rechts aus dem Rand, im Testdokument noch sichtbar).
+6. **Breiten zentral berechnen**, Tabellen-Padding kommt zu fixen Breiten dazu.
+7. **Schriften einbinden:** Relative Pfade gehen nicht. Entweder virtuelles Dateisystem oder absolute URL. Ich nehme das Dateisystem: die Dateien einmal aus dem Service-Worker-Cache lesen und übergeben, dann braucht pdfmake zur Laufzeit keinen Abruf. Offline aus dem Cache ist nicht getestet.
+8. **Hauptthread** ist bei der Erzeugung 0.5 s blockiert, gedrosselt 2.3 s. Ein Web Worker ginge (getestet), ist aber für den Anfang nicht nötig: Anzeige «PDF wird erstellt» genügt (Konfidenz mittel).
+9. **Teilen:** `getBlob()` liefert in 0.3.16 ein Promise mit `application/pdf`, `new File(...)` funktioniert. `navigator.canShare` gibt es in headless Chromium nicht, das Teilen bleibt also ungetestet.
+
+Zwei Masse, die in meiner Vorgabe falsch waren, und die richtige Regel:
+
+- Der **Titel** hat im Druck-CSS 2.5 × 11 px = 27.5 px, das sind rund 20.6 pt. Ich hatte «35 pt» vorgegeben, das war die Bildschirmgrösse in px. Deshalb brach der Titel im Test um.
+- Der **Beige-Hinweisblock** hat im Legacy-CSS einen linken Rand von **3 px** (rund 0.8 mm), nicht 3 mm.
+- **Regel für Phase 4:** alle Grössen aus dem `@media print`-Block des Legacy-CSS nehmen (`--x:11px`, `--s:10px`, `--xs:9.5px`) und mit px × 0.75 in pt umrechnen. Damit entscheidet kein Schätzwert, sondern die bestehende Vorlage.
+
+Empfohlene Struktur von `pdf.js`: (1) reine Funktion `buildDocDefinition(datensatz, assets)`, testbar ohne Browser. (2) Ein zentrales Mass- und Stilmodul (mm in pt, Ränder, Inhaltsbreite, Farben, Bausteine wie `abschnitt`, `feld`, `chip`, `mangelBlock`). (3) Schriften und Bilder einmal laden und übergeben. (4) Fotos beim Erfassen verkleinern und im PDF per Schlüssel verwenden, Schrift-Fallback und Versalien zentral. (5) Erst danach `getBlob()` und `File` fürs Teilen.
 
 ## 7. Risiken
 
@@ -188,6 +216,8 @@ Datenschutz (DSG):
 | PDF-Vorschau in der installierten iOS-App hat keinen Zurück-Button | Nutzer sitzt fest | Ansicht im Protokoll selbst, PDF nur über Teilen | mittel |
 | Alle Pages-Projekte eines Kontos teilen sich den Speicher-Origin | fremdes Projekt kann Daten lesen | eigene Organisation oder Subdomain | hoch |
 | Blobs in IndexedDB fehleranfällig in WebKit | Fotos defekt | ArrayBuffer, Probe in 1a mit 20 Bildern und Geräteneustart | mittel |
+| pdfmake ersetzt fehlende Zeichen still durch Kästchen | Namen mit š, č, ł unlesbar im PDF | Inter vollständig, Splitter mit Ersatzschrift, Testnamen in jeder Phase | hoch |
+| Fotoraster oder Mangelblock bricht schlecht um | Fotos laufen aus dem Rand, grosse Leerflächen | höchstens 3 Fotos pro Zeile, Breiten zentral berechnen, Layout in Phase 4 mit 0, 1, 4 und 10 Fotos testen | hoch |
 
 ## 8. Phasenplan mit Testanleitung
 
@@ -206,6 +236,7 @@ Datenschutz (DSG):
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
 - npm-Registry 16.12.2026: pdfmake 0.3.16 (4.12.2026), jsPDF 4.2.1 (17.3.2026), jspdf-autotable 5.0.9 (15.10.2026), pdf-lib 1.17.1 (6.11.2021), pdfkit 0.21.0 (20.11.2026).
 - Glyphen der Schriften mit fontTools geprüft.
+- Machbarkeitsprobe pdfmake 0.3.16 in headless Chromium (Opus, 16.12.2026, Wegwerfcode im Arbeitsordner, nicht im Repo). Zahlen zu Seiten, Dateigrösse, Schriften und JPEG-Durchreichung von mir nachgemessen. Alles iOS-Spezifische ungetestet.
 - Gegenprüfung des Plans durch einen zweiten Durchgang (Fable 5.2) am 16.12.2026, Befunde eingearbeitet.
 - iOS- und Speicher-Verhalten: Quellen aus dem Briefing (Firtman 13.10.2026, WebKit Storage Policy). Nicht selbst auf Geräten geprüft.
 - Rechtliche Hinweise (OR, DSG) sind meine Einschätzung und keine Rechtsberatung. Sie gehören in die juristische Gegenlesung.
