@@ -1,24 +1,43 @@
 # Phase 0: Analyse und Plan, Standübergabeprotokoll als PWA
 
-Stand 16.12.2026. Grundlage: `CLAUDE.md` (Briefing) und `legacy/Standuebergabeprotokoll_EVENOMENT.html` (Stand 07.10.2026, 781 Zeilen, 253 KB, davon rund 200 KB Base64). Es wurde kein Produktcode geschrieben. Zum Prüfen von Annahmen habe ich Schriften, Bilder und Texte aus der Legacy-Datei in einen Arbeitsordner extrahiert (nicht im Repo).
+Stand 16.12.2026, Fassung 2 (nach Gegenprüfung). Grundlage: `CLAUDE.md` (Briefing) und `legacy/Standuebergabeprotokoll_EVENOMENT.html` (Stand 07.10.2026, 781 Zeilen, 253 KB, davon rund 200 KB Base64). Es wurde kein Produktcode geschrieben. Zum Prüfen von Annahmen habe ich Schriften, Bilder und Texte aus der Legacy-Datei in einen Arbeitsordner extrahiert (nicht im Repo).
+
+Zeilenangaben «L123» beziehen sich auf die Legacy-Datei.
 
 ## 1. Kernaussage
 
 Der Umbau ist wie im Briefing beschrieben machbar. Ich empfehle:
 
-- **Vanilla JavaScript mit ES-Modulen, kein Build-Tool.** Dazu ein kleines Python-Skript, das die Precache-Liste des Service Workers samt Versions-Hash erzeugt (Konfidenz hoch).
-- **Eine einzige Quelle für alle Texte und Strukturen** (`js/schema.js`): Formular, PDF und leere Druckvorlage lesen daraus. Damit läuft nichts mehr auseinander (Stolperstein «Zwei Fassungen»). Konfidenz hoch.
+- **Vanilla JavaScript mit ES-Modulen, kein Build-Tool.** Dazu ein kleines Python-Skript, das die Dateiliste mit Inhalts-Hashes direkt in `sw.js` schreibt (Konfidenz hoch).
+- **`js/schema.js` als einzige Quelle für alle Texte, IDs und Auswahllisten.** Die Darstellung (Formular, PDF, leere Druckvorlage) schreibe ich je Abschnitt von Hand. Ein vollständig aus dem Schema erzeugtes Formular wäre zu starr: Der Abnahmeentscheid hat ein Eingabefeld mitten im Satz (L358), der Rechtsblock fette Zwischentitel, die Mängel sind Karten mit Fotos (Konfidenz mittel).
 - **pdfmake** als PDF-Bibliothek (Konfidenz mittel, bis die Technik-Probe auf deinen Geräten bestanden ist).
-- **Phase 1 in zwei Schritte teilen:** 1a Hülle mit Technik-Probe, 1b Formular. Installation, Kamera, PDF und Teilen aus der installierten iOS-App sind das grösste Risiko und sollen nicht erst in Phase 4 auffallen.
-- **Abschliessen erzeugt das PDF einmal und legt es mit dem Datensatz ab.** Das Beweisdokument ändert sich danach nie mehr, auch nicht durch App-Updates.
+- **Phase 1 in zwei Schritte teilen** und die Update-Mechanik sowie den Autosave nach vorne ziehen (Abschnitt 8).
+- **Unterschreiben ist der letzte Schritt.** Jede Änderung nach einer Unterschrift löscht beide Unterschriften. Abschliessen erzeugt das PDF einmal und legt es mit dem Datensatz ab.
 
-## 2. Annahmen, die ich getroffen habe (bitte korrigieren)
+## 2. Was ich von dir brauche, und was ich annehme
 
-1. Legacy-Datei ist inhaltlich massgebend. Wo Briefing und Code abweichen, gilt der Code (Tabelle in Abschnitt 3).
-2. Die Nummerierung der Abschnitte bleibt wie im Code (01 bis 09).
-3. Ein abgeschlossenes Protokoll wird nie wieder bearbeitbar. Korrekturen laufen über «Duplizieren».
-4. Die App ist deutschsprachig, nur Hochformat-Layout muss auf Handy und Tablet sauber sein, Querformat darf einfach mitlaufen.
-5. Mindestversionen: iOS und iPadOS 16.4 oder neuer, Android mit aktuellem Chrome. Das deckt Service Worker, Web Share mit Dateien und Manifest-Icons ab. Welche iOS-Version deine Geräte haben, kenne ich nicht.
+### 2.1 Entscheide, bevor Phase 1a startet
+
+| # | Frage | Meine Empfehlung | Konfidenz |
+|---|---|---|---|
+| 1 | **Testbetrieb:** Das Repo ist privat. Pages mit GitHub Free braucht ein öffentliches Repo. Darf es für die Tests öffentlich werden (nach deiner Durchsicht von `CLAUDE.md`, `legacy/`, `docs/`)? Die URL bleibt Wegwerf, Entwürfe aus dem Testbetrieb gehen beim späteren Wechsel verloren. | ja, nur Test | hoch |
+| 2 | **«Erledigt am» und «Sichtvermerk» in der Mängelliste** (L573, L574) werden erst nach der Übergabe ausgefüllt, wenn der Mangel behoben ist. Ein gesperrtes Protokoll lässt das nicht zu. Wie läuft das heute? | A: «Nachtrag», der nur anfügt, mit eigenem Zeitstempel und neuer PDF-Fassung, das Original bleibt unverändert. Alternativen: B: Folgeprotokoll über «Duplizieren», C: auf Papier vermerken. Ich plane A nach Phase 5 ein, wenn du es brauchst | hoch, dass das Problem real ist, mittel bei A |
+| 3 | **PDF-Bibliothek** | pdfmake, nach der Technik-Probe bestätigen | mittel |
+| 4 | **Kunde erhält nur das PDF** | ja | hoch |
+
+### 2.2 Annahmen (nur bei Einspruch melden)
+
+1. Legacy-Datei ist inhaltlich massgebend. Wo Briefing und Code abweichen, gilt der Code (Abschnitt 3). Feldbeschriftungen kommen aus dem Code, das Briefing fasst sie nur zusammen («Mobile», «Kontaktperson vor Ort», «Lieferung bis», «Name in Blockschrift» u. a.).
+2. Nummerierung der Abschnitte wie im Code (01 bis 09).
+3. **Abgeschlossen heisst unveränderlich.** Kein Wiedereröffnen. Korrekturen laufen über «Duplizieren» (neues Protokoll).
+4. **Duplizieren übernimmt nur Stammdaten:** Messe, Veranstaltungsort, Messebeginn und Abbaubeginn, Kundenfirma und Kontakt, EVENOMENT-Kontakte, Namen eigener Positionen. Nicht übernommen werden Halle, Standnummer, Standname, Projekt-Nr., Datum und Uhrzeit, Status, Mängel, Fotos, Nachbestellungen, Entscheid, Vereinbarungen und Unterschriften. Übernommene Häkchen oder ein vorgewählter Entscheid wären vorangekreuzte Rechtserklärungen.
+5. **Reihenfolge Unterschriften:** Sobald eine Unterschrift vorhanden ist, löscht jede Änderung an Inhalt oder Entscheid beide Unterschriften (mit Rückfrage).
+6. **Prüfhinweis statt Zwang beim Abschliessen:** Hinweis, wenn Abnahmeentscheid fehlt, eine Unterschrift fehlt, die E-Mail des Kunden fehlt oder wenn «Abnahme ohne Mängel» gewählt ist, obwohl die Checkliste «Mangel» enthält oder die Mängelliste Einträge hat. Abschliessen bleibt möglich.
+7. **«Alle i.O.» überschreibt nicht mehr stillschweigend** gesetzte «Mangel» (L495): Es setzt nur Positionen ohne Status. Das ist eine Verhaltensänderung gegenüber Legacy, die ich dir zur Bestätigung vorlege.
+8. **Neuer Mangel hat keine vorgewählte Priorität** (Legacy: Priorität 1, L761). Eine Vorgabe widerspricht dem Grundsatz «keine Vorgaben im Feld».
+9. Dateiname: Datum in lokaler Zeit statt UTC (Legacy L622 nimmt UTC, zwischen 0 und 1 Uhr entsteht das Datum des Vortags). Ablauf sonst wie Legacy, auch der Rückfall auf den Standnamen, wenn die Kundenfirma fehlt (L623).
+10. Leere Vorgabezeilen bei Schlüsseln und Anwesenden (L649, L650) fallen im PDF weg, wenn nur die Vorgabebezeichnung ausgefüllt ist.
+11. Mindestversionen: iOS und iPadOS 16.4 oder neuer, Android mit aktuellem Chrome (Konfidenz mittel bis hoch). Deine Geräteversionen kenne ich nicht.
 
 ## 3. Abweichungen zwischen Briefing und Legacy-Code
 
@@ -26,34 +45,39 @@ Der Umbau ist wie im Briefing beschrieben machbar. Ich empfehle:
 |---|---|---|---|
 | 1 | Abschnitte 01 bis 08, Nachbestellungen ohne Nummer | 01 bis 09: 07 Nachbestellungen, 08 Abnahmeentscheid, 09 Unterschriften | Code übernehmen |
 | 2 | Standdaten ohne Messe- und Abbaubeginn | Zusätzlich «Messebeginn (Datum)» und «Abbaubeginn (Info)» | übernehmen |
-| 3 | Kontakte: Firma, Kontaktperson, Telefon, E-Mail | Zusätzlich Funktion (Kunde), «Mobile Projektleitung», «Ansprechperson Nachbestellungen» | übernehmen |
-| 4 | 13 Gewerke A bis M («u. a.») | Bestätigt: 13 Gewerke, **71 feste Positionen**. K Drittleistungen / Subunternehmer, L Kundenmaterial und M Bestellungen beim Messeplatz stehen nicht im Briefing | alle übernehmen |
-| 5 | Bemerkung pro Gewerk nicht erwähnt | Vorhanden, dazu «Bemerkungen zur Einweisung» | übernehmen |
-| 6 | AGB-Bezüge: 1.4, 2.1, 2.2, 2.5, 2.8, 5.3, 6.1 bis 6.3, 9 | Zusätzlich Ziff. **2.10** (Leergut), **6.5** (Lieferant des Kunden) und **6.6** (Gebrauchsspuren, Priorität 3) | der Gegenlesung mitgeben |
-| 7 | Keine eingegrauten Beispiele | Platzhalter «vor Messebeginn» im Feld Frist ist ein Beispielwert, der als Vorgabe gelesen werden kann. Weitere Platzhalter («Datum / Uhrzeit», «Eigene Position beschreiben», «Bemerkung zu …») sind Bedienhinweise | «vor Messebeginn» entfernen, Rest belassen. Dein Entscheid, ich ändere nichts eigenmächtig |
-| 8 | Rechtsblock unverändert übernehmen | Satz «Das Protokoll wird in zwei Exemplaren erstellt.» passt nicht zu einem PDF | Text bleibt, Punkt kommt auf die Liste für die Gegenlesung |
-| 9 | Sperrvermerk mit Zeitstempel | Text lautet «… gespeichert und ist schreibgeschützt. Drucken und Versenden sind weiterhin möglich.» Das beschreibt die HTML-Datei, nicht die App | neuer Text nötig, Vorschlag folgt in Phase 2, du entscheidest |
-| 10 | `robots.txt` im Repo | Crawler lesen `robots.txt` nur im Wurzelverzeichnis der Domain. Unter `konto.github.io/repo/` wird sie ignoriert (Konfidenz hoch) | nur `<meta name="robots" content="noindex">`, das genügt |
-| 11 | Schriften lokal einbetten | Die eingebetteten woff2 sind Latin-Teilmengen. Umlaute, « », ², × sind drin, **š ž č ć đ ő ł ą ę ğ ş fehlen**. Im Browser springt eine Systemschrift ein, im PDF entstehen sichtbare Lücken | Inter vollständig (Latin und Latin Extended-A) neu beschaffen, Lizenz OFL. Für Reem Kufi nicht nötig, die Schrift steht nur in festen Titeln |
-| 12 | App-Icons aus dem Logo | Logo-PNG ist 1200 × 314 px, die Bildmarke darin nur rund 145 px breit. Für ein 512-px-Icon wird das unscharf | Vektor-Logo oder grössere Bildmarke aus dem CI-Manual (`_referenz/`, lokal) |
-| 13 | Foto: Kamera und Galerie getrennt | Legacy nutzt ein Feld mit `capture` und `multiple`. Auf iOS öffnet `capture` direkt die Kamera, die Galerie fehlt (Konfidenz mittel) | zwei Buttons, wie im Briefing |
-| 14 | Abschliessen sperrt | Im Legacy-Code sperrt nur die exportierte Kopie, das offene Formular bleibt bearbeitbar. Ausserdem werden Häkchen unter Schlüsseln wie `A0`, `A1` (Position in der Liste) und `unterlagen[3]` gespeichert | App: der Datensatz selbst sperrt. Positionen bekommen **feste IDs** (`A01`), sonst verschiebt eine spätere Ergänzung alte Protokolle |
+| 3 | Kunde: Firma, Kontaktperson, Telefon, E-Mail. EVENOMENT: Projektleitung, Telefon, Bauleitung, Notfallnummer | Zusätzlich «Funktion» (Kunde) und «Ansprechperson Nachbestellungen» (EVENOMENT). «Mobile Projektleitung» ist das «Telefon» des Briefings | übernehmen |
+| 4 | 13 Gewerke A bis M, «Drittleistungen» genannt | Bestätigt: 13 Gewerke, **71 feste Positionen**. Im Briefing fehlen L Kundenmaterial und M Bestellungen beim Messeplatz | alle übernehmen |
+| 5 | Bemerkung pro Gewerk genannt | Vorhanden. Zusätzlich «Bemerkungen zur Einweisung» (L335), im Briefing nicht erwähnt | übernehmen |
+| 6 | AGB-Bezüge: 1.4, 2.1, 2.2, 2.5, 2.8, 5.3, 6.1 bis 6.3, 9, Art. 367 und 370 OR | Zusätzlich Ziff. **2.10** (Leergut), **6.5** (Lieferant des Kunden), **6.6** (Gebrauchsspuren) und die Zeile «OR Art. 363 ff.» (L390) | der Gegenlesung mitgeben |
+| 7 | Checkliste: «Alle i.O.» | Zusätzlich «Alle n.A.» (L463), im Briefing nicht genannt | übernehmen |
+| 8 | Keine eingegrauten Beispiele | Platzhalter «vor Messebeginn» im Feld Frist ist ein Beispielwert. «Datum / Uhrzeit», «Eigene Position beschreiben», «Bemerkung zu …» sind Bedienhinweise | «vor Messebeginn» entfernen, Rest belassen. Dein Entscheid |
+| 9 | Rechtsblock unverändert | «Das Protokoll wird in zwei Exemplaren erstellt.» passt nicht zu einem PDF | Text bleibt, Punkt kommt in die Gegenlesung |
+| 10 | Sperrvermerk mit Zeitstempel | Text lautet «… gespeichert und ist schreibgeschützt. Drucken und Versenden sind weiterhin möglich.» (L706) Ebenso passen L258, L339 und L716 nicht zur App | Bedien- und Statustexte schreibe ich neu, Rechtstexte bleiben. Vorschläge zur Freigabe |
+| 11 | `robots.txt` im Repo | Crawler lesen `robots.txt` nur im Wurzelverzeichnis der Domain, unter `konto.github.io/repo/` wird sie ignoriert (Konfidenz hoch) | nur `<meta name="robots" content="noindex">` |
+| 12 | Schriften lokal einbetten | Die eingebetteten woff2 sind Latin-Teilmengen. Umlaute, « », ², × sind drin, **š ž č ć đ ő ł ą ę ğ ş fehlen** (mit fontTools geprüft). Im Browser springt eine Systemschrift ein, im PDF entstehen Lücken bei Namen wie «Čolić» oder «Łukasz» | Inter vollständig (Latin und Latin Extended-A) beschaffen, Lizenz OFL. Reem Kufi nicht nötig, steht nur in festen Titeln |
+| 13 | App-Icons aus dem Logo | Logo-PNG 1200 × 314 px, die Bildmarke darin nur rund 145 px breit. Für ein 512-px-Icon zu unscharf | Vektor-Logo oder grössere Bildmarke aus dem CI-Manual (`_referenz/`, lokal) |
+| 14 | Foto: Kamera und Galerie getrennt | Ein Feld mit `capture` und `multiple` (L577). Auf iOS öffnet `capture` direkt die Kamera ohne Galerie (Konfidenz mittel) | zwei Buttons |
+| 15 | Abschliessen sperrt | Nur die exportierte Kopie ist gesperrt, das offene Formular bleibt bearbeitbar: `S.locked` wird im offenen Formular nie gesetzt | Der Datensatz selbst sperrt (2.2 Nr. 3) |
+| 16 | Häkchen speichern | Schlüssel wie `A0`, `A1` (Position in der Liste) und `unterlagen[3]`. Eine spätere Ergänzung verschiebt alte Protokolle | **feste IDs** (`A01`), nie wiederverwenden |
+| 17 | Unterschriftsdatum «Kalender und tippbar» | `type="date"` (L375, L382). Ob das auf iOS tippbar ist, hängt vom Gerät ab | auf den Geräten prüfen, sonst Textfeld mit Datumswähler |
+| 18 | `Abnahme zurückgestellt` | Interner Wert heisst `verweigert` (L358) | neuer interner Name, hat keine Auswirkung auf Texte |
+| 19 | – | Keine Plausibilitätsprüfung Checkliste gegen Mängelliste gegen Entscheid | Prüfhinweis (2.2 Nr. 6) |
 
 ## 4. Funktionsinventar der Legacy-Datei
 
 | Funktion | Legacy | In der App | Phase |
 |---|---|---|---|
-| 31 Formularfelder (`data-k`), Datalist Veranstaltungsort | Vanilla JS, Objekt `S` | aus `schema.js` erzeugt | 1b |
+| 31 Formularfelder (`data-k`), Datalist Veranstaltungsort | Vanilla JS, Objekt `S` | Texte aus `schema.js`, Darstellung von Hand | 1b |
 | Checkliste 13 Gewerke, 71 Positionen, i.O. / Mangel / n.A., «Alle i.O.», «Alle n.A.», Zähler, eigene Positionen, Bemerkung | `renderCheckliste()` | wie Legacy, feste IDs | 1b |
 | Anwesende, Schlüssel (4 Vorgaben), Unterlagen (9), Nachbestellungen | `renderAnw()` usw. | wie Legacy | 1b |
-| Mängelliste mit Priorität 1 bis 3, Verantwortlich (5 Optionen), Fotos | Foto als Base64 im State, 1200 px, JPEG 0.72 | Fotos als Blob in IndexedDB, 1600 px | 1b ohne Fotos, 3 mit Fotos |
+| Mängelliste mit Priorität 1 bis 3, Verantwortlich (5 Optionen), Fotos | Foto als Base64 im State, 1200 px, JPEG 0.72 | Fotos als ArrayBuffer in IndexedDB, 1600 px | 1b ohne Fotos, 3 mit Fotos |
 | Abnahmeentscheid (3 Varianten), Rechtsblock | Markup | Texte in `schema.js`, wortgleich | 1b |
-| Unterschrift Kunde und EVENOMENT | Canvas, Maus und Touch | Pointer Events, PNG als Blob | 1b |
-| Dateiname `JJMMTT_Messe_Kunde_Übergabeprotokoll` | `fileName()` | Logik 1:1 | 4 |
+| Unterschrift Kunde und EVENOMENT | Canvas, Maus und Touch | Pointer Events, PNG | 1b |
+| Dateiname `JJMMTT_Messe_Kunde_Übergabeprotokoll` | `fileName()` | Logik wie Legacy, lokales Datum | 4 |
 | Mailbetreff und Mailtext (Sie-Form, Notfallnummer) | `sendMail()` | Texte 1:1, Datum bleibt `08.12.2026` mit führender Null wie im Code | 4 |
-| Sperre mit Zeitstempel, bleibt beim erneuten Versand | `buildFile()` | Datensatz wird gesperrt, `lockedAt` einmalig | 2 |
+| Sperre mit Zeitstempel | `buildFile()` | Datensatz gesperrt, `lockedAt` einmalig | 2 (Sperre), 4 (PDF) |
 | Drucken / PDF | `window.print()` | PDF im Code | 4 |
-| Speichern als HTML | Download | entfällt, ersetzt durch Entwürfe und PDF | 2 |
+| Speichern als HTML | Download | entfällt, ersetzt durch Entwürfe, PDF und JSON-Export | 1b, 2 |
 | Teilen | Web Share mit HTML-Datei | Web Share mit PDF, zweistufig | 4 |
 | Auf- und Zuklappen | CSS-Klassen | wie Legacy | 1b |
 
@@ -64,46 +88,64 @@ Der Umbau ist wie im Briefing beschrieben machbar. Ich empfehle:
 ```
 index.html                  Einstieg, apple-touch-icon, meta noindex
 manifest.webmanifest        start_url "./", scope "./"
-sw.js                       Service Worker, relativer Pfad
-sw-manifest.js              erzeugt von tools/build_precache.py (Dateiliste + Hash)
+sw.js                       Service Worker mit eingetragener Dateiliste und Hash (von tools/build_sw.py)
 css/                        app.css (CI-Variablen aus Legacy), fonts.css
 js/
-  schema.js                 EINZIGE Quelle: Gewerke, Unterlagen, Felder, Rechtstexte, Mailtexte
-  app.js                    Start, Navigation, Update-Hinweis
-  db.js                     IndexedDB (Entwürfe, Fotos, PDFs), Migrationen
-  form.js                   Formular aus schema.js erzeugen
+  schema.js                 EINZIGE Quelle für Texte, IDs, Auswahllisten, Rechtstexte, Mailtexte
+  app.js                    Start, Navigation, Update-Hinweis, Versionsanzeige
+  db.js                     IndexedDB (Entwürfe, Fotos, PDFs), Migrationen, Export und Import
+  form.js                   Abschnitte des Formulars
   signature.js              Unterschriftenfeld
   photos.js                 Aufnehmen, verkleinern, Vorschau
   pdf.js                    PDF aus Datensatz (und leere Vorlage)
   share.js                  Teilen und mailto-Rückfall
 vendor/                     pdfmake (min), Lizenzdateien
 assets/                     Schriften (woff2 für die Oberfläche, TTF fürs PDF), Briefbogen JPEG, Logo, QR als SVG, Icons
-tools/                      build_precache.py, check_texte.py
+tools/                      build_sw.py, check_texte.py
 legacy/                     unverändert
 ```
 
 ### 5.2 Datenmodell (IndexedDB)
 
-- Store `protokolle`: ein Datensatz je Protokoll, mit `id`, `schema` (Datenversion), `status` (`entwurf` oder `abgeschlossen`), `createdAt`, `updatedAt`, `lockedAt`, `fields`, `check` (nach ID), `notes`, `extra`, `anw`, `keys`, `unterlagen` (nach ID), `maengel`, `nachbest`, Unterschriften als PNG-Blob.
-- Store `fotos`: `id`, `protokollId`, `mangelId`, `blob`, `bytes`, `caption`. Getrennt, damit die Liste «Meine Protokolle» schnell bleibt.
+- Store `protokolle`: `id`, `schema` (Datenversion), `status` (`entwurf` oder `abgeschlossen`), `createdAt`, `updatedAt`, `lockedAt`, `fields`, `check` (nach ID), `notes`, `extra`, `anw`, `keys`, `unterlagen` (nach ID), `maengel`, `nachbest`, Unterschriften mit je eigenem Zeitstempel samt Zeitzone.
+- Store `fotos`: `id`, `protokollId`, `mangelId`, `data` (**ArrayBuffer**, nicht Blob: Blobs in IndexedDB waren in WebKit wiederholt fehleranfällig, Konfidenz mittel), `bytes`, `caption`.
 - Store `pdfs`: das beim Abschliessen erzeugte PDF.
-- **Beim Abschliessen** werden die Klartexte aller Positionen und der Rechtstexte mit abgelegt (`snapshot`). Ein altes Protokoll zeigt dadurch immer, was damals unterschrieben wurde, auch wenn sich `schema.js` ändert.
-- Datenbankversion und Migrationsfunktionen von Anfang an. `versionchange` schliesst offene Verbindungen, damit ein Update nicht blockiert.
+- **Beim Abschliessen** werden die Klartexte aller Positionen und der Rechtstexte als `snapshot` mitgespeichert. Ein altes Protokoll zeigt dadurch, was damals unterschrieben wurde, auch wenn sich `schema.js` ändert.
+- Datenbankversion und Migrationsfunktionen von Anfang an. Bei `versionchange` schliesst die alte Verbindung, damit ein Update nicht blockiert.
+- **Autosave** schreibt bei jeder Eingabe verzögert (Entprellung) und zwingend **vor dem Öffnen der Kamera** und bei `visibilitychange`. Grund: iOS kann die App während der Kamera beenden, der Start danach ist ein Kaltstart (Konfidenz mittel).
 
-### 5.3 Service Worker
+### 5.3 Service Worker und Updates
 
-- Precache der App-Hülle, Cache-Name = Hash der Dateiliste (von `tools/build_precache.py`). So kann man das Hochzählen der Version nicht vergessen.
-- Kein automatisches `skipWaiting`. Neuer Service Worker bleibt «waiting», die App zeigt «Neue Version verfügbar» mit Button «Neu laden». Versionsnummer steht im Menü.
-- Alte Caches werden beim Aktivieren gelöscht.
+- Dateiliste und Hash der **Dateiinhalte** stehen direkt in `sw.js` (generiert von `tools/build_sw.py`). Eine separate Manifest-Datei könnte aus dem HTTP-Cache kommen (Pages liefert mit `max-age=600`), und ein Hash über die reine Dateiliste würde Inhaltsänderungen nicht erkennen.
+- Precache mit `cache: 'reload'`, Cache-Name enthält den Hash, alte Caches werden beim Aktivieren gelöscht.
+- Kein automatisches `skipWaiting`. Der neue Worker bleibt «waiting». Die App zeigt «Neue Version verfügbar». Der Button **«Neu laden» schickt `skipWaiting` und lädt bei `controllerchange` neu**; ein blosser Reload aktiviert den wartenden Worker nicht.
+- `registration.update()` beim Start und bei jeder Rückkehr in die App (`visibilitychange`), weil die installierte iOS-App selten von sich aus nach Updates sucht (Konfidenz mittel).
+- Versionsnummer im Menü.
 
-### 5.4 Hosting
+### 5.4 Unterschreiben, Abschliessen, Nachtrag
+
+1. Unterschriften stehen am Ende. Sobald eine vorhanden ist, löscht jede Änderung an Inhalt oder Entscheid beide Unterschriften (mit Rückfrage).
+2. Abschliessen: Prüfhinweis, dann Sperre, `lockedAt` setzen, PDF erzeugen und mit dem Datensatz ablegen. Der Zeitstempel kommt von der Geräteuhr.
+3. Der **Beweiswert entsteht durch den sofortigen Versand** (Mail mit Zeitstempel des Mailservers), nicht durch die Geräteuhr. Das gehört ins README für Kollegen.
+4. Eine gezeichnete Unterschrift ist keine qualifizierte elektronische Signatur im Sinn von Art. 14 Abs. 2bis OR. Ob das für Abnahmeprotokolle genügt, gehört in die juristische Gegenlesung (Formfreiheit nach Art. 11 OR: mein Verständnis, Konfidenz mittel, nicht geprüft).
+5. Nachtrag (falls Entscheid 2.1 Nr. 2 = A): fügt nur an, eigener Zeitstempel, neue PDF-Fassung, Original bleibt.
+
+### 5.5 Hosting und Datenschutz
 
 | Option | Nutzen | Aufwand | Risiko |
 |---|---|---|---|
-| A. App im Repo-Wurzelverzeichnis, Pages von Branch `main` | einfach, wie im Briefing | gering | `legacy/`, `CLAUDE.md` und `docs/` sind dann öffentlich abrufbar |
-| B. App in `app/`, Deployment per GitHub Actions (`deploy-pages`) | nur die App ist öffentlich, Prüfschritt für Precache-Liste möglich | mittel (eine Workflow-Datei) | Pages-Quelle muss auf «GitHub Actions» gestellt werden |
+| A. App im Repo-Wurzelverzeichnis, Pages von Branch `main` | einfach, wie im Briefing | gering | `legacy/`, `CLAUDE.md`, `docs/` werden mit ausgeliefert |
+| B. App in `app/`, Deployment per GitHub Actions | Seite liefert nur die App, Prüfschritt für die Dateiliste möglich | mittel | Pages-Quelle auf «GitHub Actions» stellen |
 
-Ich würde **B** wählen (Konfidenz mittel). Beide Optionen setzen ein öffentliches Repo voraus, solange das Konto GitHub Free hat.
+Korrektur zur ersten Fassung: Bei **beiden** Optionen ist das Repo öffentlich, solange das Konto GitHub Free hat. `CLAUDE.md`, `legacy/` und `docs/` liegen dann so oder so offen. B versteckt sie nur auf der Website, nicht im Repo. Ich empfehle deshalb **A** (Konfidenz mittel) und Inhaltsdisziplin im öffentlichen Repo: keine Kundendaten, nichts aus `_referenz/`, Durchsicht von `CLAUDE.md` vor dem Öffentlichmachen.
+
+Ein privates Repo mit Pages bräuchte einen bezahlten Plan. Die Seite wäre trotzdem für alle mit dem Link erreichbar (mein Stand, Konfidenz tief, in der GitHub-Dokumentation zu prüfen).
+
+Datenschutz (DSG):
+
+- Das Briefing sagt «Nichts geht an GitHub». Genauer: Personendaten verlassen das Gerät nicht, aber GitHub sieht beim Laden der App die IP-Adresse (keine Protokolldaten).
+- Daten liegen auf teils privaten Geräten. Aufbewahrung ist ungeregelt (Art. 6 Abs. 4 und Art. 8 DSG). Vorschlag fürs README: Gerätecode Pflicht, nach dem Versand und der Ablage im SharePoint Protokoll löschen, keine geteilten iPads. Die Liste zeigt ab einem einstellbaren Alter einen Löschhinweis.
+- Fotos: Hinweis im UI, dass keine Personen im Bild sein sollen. Fotos aus `capture` landen nicht in der Mediathek des Geräts.
 
 ## 6. PDF
 
@@ -118,62 +160,52 @@ Ich würde **B** wählen (Konfidenz mittel). Beide Optionen setzen ein öffentli
 | Pflege | 14 Releases 2026, letzter 4.12.2026 | letzter Release 17.3.2026 |
 | Risiko | 0.3er-Linie jung | mehr eigener Layout-Code |
 
-Empfehlung: **pdfmake.** `pdf-lib` fällt weg (letzter Release 2021).
+`pdf-lib` fällt weg (letzter Release 2021).
 
 ### 6.2 Was das PDF aus dem Legacy-Druckstil übernehmen muss
 
 - A4, Briefbogen als Vollseiten-JPEG (1653 × 2338 px, entspricht A4 bei 200 dpi, 66 KB) auf jeder Seite.
 - Logo (1200 × 314 px PNG) nur auf Seite 1, 47.6 mm breit, 9.1 mm vom oberen Rand.
 - Fusszeile auf jeder Seite: Adresszeile 8 pt, QR-Code als Vektor (25 × 25 Module, 14.7 mm) bei 166 mm von links.
-- Ränder: links 29.2 mm, rechts 18 mm, oben 24 mm, unten 34 mm (Fusszeile).
-- Titel in Reem Kufi Bold, Versalien. pdfmake kennt kein `text-transform`, die Versalien werden im Code gesetzt (das «Ü» ist in der Schrift enthalten).
+- Ränder: links 29.2 mm, rechts 18 mm, oben 24 mm, unten 34 mm.
+- Titel in Reem Kufi Bold, Versalien. pdfmake kennt kein `text-transform`, die Versalien setze ich im Code (das «Ü» ist in der Schrift enthalten).
 
-### 6.3 Technik-Probe (Teil von Phase 1a)
+### 6.3 Ergebnis der Machbarkeitsprobe
 
-Eine Testseite mit Muster-PDF: beide Schriften, Umlaute, « », Briefbogen, Logo, QR, eine Unterschrift, drei Testfotos. Messen: Erzeugungszeit, Dateigrösse, Teilen auf iPhone, iPad, S23 Ultra, Betreff und Text im Mailprogramm, Anzeige im Flugmodus.
+*Wird nach Abschluss der Probe ergänzt.*
 
 ## 7. Risiken
 
 | Risiko | Wirkung | Gegenmassnahme | Konfidenz |
 |---|---|---|---|
-| `share()` mit PDF aus der installierten iOS-App verhält sich anders als erwartet (Betreff, Text, Empfänger) | Versand umständlicher | Technik-Probe in 1a. Empfänger lässt sich über Web Share nicht vorbelegen: Adresse in der App anzeigen und per Tipp kopieren | mittel |
-| Fotos mit 48 MP (iPhone, S23 Ultra) sprengen die Canvas-Grenze von iOS | Foto leer oder App stürzt ab | `createImageBitmap` mit Zielgrösse, Test mit Maximalauflösung in Phase 3 | tief bis mittel |
-| PDF mit 20 Fotos zu gross oder zu langsam | Ziel «unter einer Minute» verfehlt | 1600 px, JPEG 0.75, Gesamtgrösse anzeigen, Warnung ab 15 MB (meine Annahme, Mailserver oft 20 bis 25 MB) | mittel |
+| `share()` mit PDF aus der installierten iOS-App verhält sich anders als erwartet (Betreff aus `title`, Text, Empfänger) | Versand umständlicher | Technik-Probe in 1a. Empfänger lässt sich über Web Share nicht vorbelegen: Adresse in der App anzeigen und per Tipp kopieren | tief bis mittel |
+| Fotos mit 48 MP (iPhone, S23 Ultra) sprengen Speicher oder Canvas-Grenze von iOS | Foto leer oder App stürzt ab | `createImageBitmap` mit Zielgrösse, Rückfall `img` plus Canvas wie Legacy (L594 bis L601), Test mit Maximalauflösung in Phase 3 | tief bis mittel |
+| PDF mit 20 Fotos zu gross oder zu langsam | Ziel «unter einer Minute» verfehlt | 1600 px, JPEG 0.75, Gesamtgrösse anzeigen, Warnung ab 15 MB (meine Annahme, Mailserver oft 20 bis 25 MB), Zeitmessung in 1a | mittel |
+| iOS beendet die App während der Kamera | Eingaben seit dem letzten Speichern weg | Speichern vor Kamera, Wiederaufnahme nach Kaltstart | mittel |
+| **App-Icon vom Home-Bildschirm löschen löscht alle Daten der App** | Datenverlust | README, JSON-Export, abgeschlossene Protokolle sofort per Mail senden | hoch |
+| Entwürfe gehen verloren (Adresse wechselt, Safari-Tab statt App) | Datenverlust | URL-Entscheid vor Einsatz, nur installierte App | hoch |
+| Update ändert Datenformat | alte Entwürfe unlesbar | Migrationen, Testdatensatz je Version, Test mit offenem Entwurf | hoch |
 | PDF-Vorschau in der installierten iOS-App hat keinen Zurück-Button | Nutzer sitzt fest | Ansicht im Protokoll selbst, PDF nur über Teilen | mittel |
-| Entwürfe gehen verloren (Adresse wechselt, Safari löscht Speicher) | Datenverlust | URL-Entscheid vor Einsatz, nur installierte App, Export als JSON | hoch |
-| Update ändert Datenformat | alte Entwürfe unlesbar | Migrationen, Testdatensatz je Version | hoch |
 | Alle Pages-Projekte eines Kontos teilen sich den Speicher-Origin | fremdes Projekt kann Daten lesen | eigene Organisation oder Subdomain | hoch |
+| Blobs in IndexedDB fehleranfällig in WebKit | Fotos defekt | ArrayBuffer, Probe in 1a mit 20 Bildern und Geräteneustart | mittel |
 
 ## 8. Phasenplan mit Testanleitung
 
 | Phase | Inhalt | Dein Test |
 |---|---|---|
-| 0 | dieses Dokument | lesen, Abschnitt 9 entscheiden |
-| 1a | Repo-Gerüst, Pages, Manifest, Service Worker, Icons, Technik-Probe (PDF, Teilen, Kamera, IndexedDB, `persist()`) | App auf iPhone, iPad, S23 Ultra installieren, Flugmodus, Probe-PDF erzeugen und per Mail senden |
-| 1b | Formular komplett nach Legacy (ohne Fotos, ohne Speichern) | ausfüllen, unterschreiben, Texte mit `tools/check_texte.py` gegen Legacy prüfen: 0 Abweichungen |
-| 2 | IndexedDB, Autosave, Liste «Meine Protokolle», Duplizieren, Löschen, Abschliessen und Sperren | App beenden, neu öffnen, alles noch da. Abgeschlossenes Protokoll lässt sich nicht ändern |
-| 3 | Kamera und Galerie pro Mangel, Verkleinerung, Gesamtgrösse | 10 Fotos aufnehmen, mindestens eines in voller Sensorauflösung |
-| 4 | PDF mit allem, Teilen, mailto-Rückfall | Mail aus Apple Mail, Outlook iOS, Gmail und Outlook Android, PDF am PC und iPhone öffnen |
-| 5 | Update-Hinweis, leere Druckvorlage, README für Kollegen | Probeübergabe an einem echten Stand |
+| 0 | dieses Dokument | lesen, Abschnitt 2.1 entscheiden |
+| 1a | Repo-Gerüst, Pages, Manifest, Service Worker **mit Update-Hinweis und Versionsanzeige**, Icons, Technik-Probe (PDF, Teilen, Kamera, IndexedDB, `persist()`) | App auf iPhone, iPad und S23 Ultra installieren, Flugmodus, Probe-PDF mit 20 Bildern erzeugen und per Mail senden, Gerät neu starten und prüfen, ob die Testdaten noch da sind, Update einspielen |
+| 1b | Formular komplett nach Legacy, **mit Autosave eines Entwurfs** (Grundgerüst `db.js`) | ausfüllen, App beenden, neu öffnen. Texte mit `tools/check_texte.py` gegen Legacy prüfen: 0 Abweichungen bei den geschützten Texten (Gewerke, Unterlagen, Entscheid, Rechtsblock, Feldbeschriftungen). Freigegebene Abweichungen stehen in einer Liste |
+| 2 | Liste «Meine Protokolle», Duplizieren (2.2 Nr. 4), Löschen, **JSON-Export und -Import**, Abschliessen und Sperren (noch ohne PDF), Unterschriften-Regel | Duplikat prüfen, abgeschlossenes Protokoll lässt sich nicht ändern, Änderung nach Unterschrift löscht beide Unterschriften, Update mit offenem Entwurf |
+| 3 | Kamera und Galerie pro Mangel, Verkleinerung, Gesamtgrösse | 10 Fotos aufnehmen, mindestens eines in voller Sensorauflösung, App während der Kamera beenden |
+| 4 | PDF mit allem, Abschliessen erzeugt und speichert das PDF, Teilen, mailto-Rückfall | Mail aus Apple Mail, Outlook iOS, Gmail und Outlook Android, PDF am PC und iPhone öffnen, Zeit bis zur Mail unter einer Minute |
+| 5 | leere Druckvorlage, README für Kollegen mit Datenschutzregeln, Nachtrag (falls gewünscht) | Probeübergabe an einem echten Stand, Apple Pencil und iPad-Tastatur |
 
-## 9. Offene Entscheide für dich
+## 9. Quellen und Stand
 
-| # | Frage | Meine Empfehlung | Konfidenz |
-|---|---|---|---|
-| 1 | Hosting, URL und Konto (vor produktivem Einsatz) | eigene GitHub-Organisation, später eigene Subdomain. Bis dahin nur Tests | hoch |
-| 2 | Layout des Repos (5.4): A oder B | B | mittel |
-| 3 | PDF-Bibliothek | pdfmake | mittel |
-| 4 | Kunde erhält nur PDF | nur PDF | hoch |
-| 5 | Allgemeine Fotodokumentation zusätzlich | erst nach Phase 3 entscheiden, Datenmodell lässt es offen | mittel |
-| 6 | «Wiedereröffnen» eines abgeschlossenen Protokolls | nein, nur Duplizieren (ohne Unterschriften und Sperrzeit) | mittel |
-| 7 | Abschliessen nur mit Prüfhinweis oder mit Pflichtfeldern | Hinweis (Abnahmeentscheid, beide Unterschriften, E-Mail Kunde), kein Zwang | mittel |
-| 8 | Platzhalter «vor Messebeginn» entfernen | ja | hoch |
-| 9 | Juristische Gegenlesung | Punkte aus Abschnitt 3 (Nr. 6, 8, 9) mitgeben | hoch |
-| 10 | Vektor-Logo / Bildmarke für Icons | aus `_referenz/` liefern | hoch |
-
-## 10. Quellen und Stand
-
-- Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig).
+- Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
 - npm-Registry 16.12.2026: pdfmake 0.3.16 (4.12.2026), jsPDF 4.2.1 (17.3.2026), jspdf-autotable 5.0.9 (15.10.2026), pdf-lib 1.17.1 (6.11.2021), pdfkit 0.21.0 (20.11.2026).
-- Funktionen im pdfmake-Bundle nachgeschlagen (Tabellenkopf wiederholen, Seitenhintergrund, `getBlob`, Schriften hinzufügen). Auf iOS noch nicht getestet.
+- Glyphen der Schriften mit fontTools geprüft.
+- Gegenprüfung des Plans durch einen zweiten Durchgang (Fable 5.2) am 16.12.2026, Befunde eingearbeitet.
 - iOS- und Speicher-Verhalten: Quellen aus dem Briefing (Firtman 13.10.2026, WebKit Storage Policy). Nicht selbst auf Geräten geprüft.
+- Rechtliche Hinweise (OR, DSG) sind meine Einschätzung und keine Rechtsberatung. Sie gehören in die juristische Gegenlesung.
