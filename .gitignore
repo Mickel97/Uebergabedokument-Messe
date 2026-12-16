@@ -4,3 +4,5 @@ _referenz/
 # Arbeitsdateien
 .DS_Store
 node_modules/
+__pycache__/
+.pytest_cache/
