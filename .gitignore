@@ -4,3 +4,12 @@ _referenz/
 # Arbeitsdateien
 .DS_Store
 node_modules/
+
+# Python und Werkzeuge
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Arbeitskopien der Entwicklungsumgebung
+.claude/worktrees/
+.superpowers/
