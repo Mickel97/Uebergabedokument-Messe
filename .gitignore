@@ -1,0 +1,6 @@
+# Nur lokal, nie committen (Repo wird öffentlich)
+_referenz/
+
+# Arbeitsdateien
+.DS_Store
+node_modules/
