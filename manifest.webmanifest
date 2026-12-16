@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Standübergabeprotokoll",
+  "short_name": "Übergabe",
+  "description": "Standübergabeprotokoll der EVENOMENT AG",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "de-CH",
+  "theme_color": "#101011",
+  "background_color": "#E7E6E6",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
