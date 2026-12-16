@@ -5,7 +5,7 @@
 
 /*PRECACHE-START*/
 // Generiert von tools/build_sw.py, nicht von Hand ändern.
-const CACHE = 'uebergabe-63beec31';
+const CACHE = 'uebergabe-a245d690';
 const FILES = [
   './',
   './assets/LICENSES.md',
@@ -24,9 +24,17 @@ const FILES = [
   './assets/img/qr.svg',
   './css/app.css',
   './css/fonts.css',
+  './css/probe.css',
   './index.html',
   './js/app.js',
+  './js/errors.js',
   './js/install-hint.js',
+  './js/probe/device.js',
+  './js/probe/idb.js',
+  './js/probe/index.js',
+  './js/probe/photos-section.js',
+  './js/probe/photos.js',
+  './js/probe/report.js',
   './js/update.js',
   './js/version.js',
   './manifest.webmanifest',
