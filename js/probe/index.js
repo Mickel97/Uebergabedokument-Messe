@@ -2,10 +2,11 @@
 // Wegwerfcode, wird in Phase 5 entfernt.
 import { deviceSection } from './device.js';
 import { createProbeDb } from './idb.js';
+import { pdfSection } from './pdf-section.js';
 import { fotosSection, kameraSection } from './photos-section.js';
 import { createReport, ladeBericht, speichereBericht } from './report.js';
 
-export const sections = [deviceSection, fotosSection, kameraSection];
+export const sections = [deviceSection, fotosSection, kameraSection, pdfSection];
 
 function stile() {
   if (document.querySelector('link[data-probe]')) return;
