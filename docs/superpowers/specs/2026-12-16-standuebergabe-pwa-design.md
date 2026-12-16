@@ -231,6 +231,17 @@ Empfohlene Struktur von `pdf.js`: (1) reine Funktion `buildDocDefinition(datensa
 | 4 | PDF mit allem, Abschliessen erzeugt und speichert das PDF, Teilen, mailto-Rückfall | Mail aus Apple Mail, Outlook iOS, Gmail und Outlook Android, PDF am PC und iPhone öffnen, Zeit bis zur Mail unter einer Minute |
 | 5 | leere Druckvorlage, README für Kollegen mit Datenschutzregeln, Nachtrag (falls gewünscht) | Probeübergabe an einem echten Stand, Apple Pencil und iPad-Tastatur |
 
+## 8a. Stand Phase 1a (16.12.2026)
+
+Gebaut und in Chromium geprüft, wartet auf den Gerätetest durch dich: App-Hülle, Service Worker mit Update-Hinweis und Versionsanzeige, Icons, Technik-Probe (Gerät und Speicher, 20 Testbilder in IndexedDB, Kamera und Galerie, PDF, Teilen). Unabhängige Prüfung durch Fable 5.2: kein kritischer Fehler, zwei Korrekturen eingearbeitet.
+
+Entscheide, die sich beim Bauen ergeben haben:
+
+- Der Standardbranch des Repos ist `claude/clever-bell-0p5pgt` (erster gepushter Branch). GitHub Pages deployt direkt davon, ein `main` braucht es für die Tests nicht. `.nojekyll` sorgt dafür, dass Pages die Dateien unverändert ausliefert.
+- `python3 tools/build_sw.py --label 1a` muss nach jeder Änderung an App-Dateien laufen. `--check` meldet veraltete Dateilisten und Dateien im Precache, die nicht committet sind.
+- Offen für Phase 4: Zeichen-Ersatz im PDF braucht `normalize('NFC')`, der Dateiname des PDFs folgt dem Altformular mit «Ü».
+- Offen für Phase 1b und später: Update-Hinweis fest am Bildschirmrand, mehrere Fenster auf Android, IndexedDB-Verbindung bei Fehlern neu öffnen.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
