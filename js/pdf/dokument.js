@@ -1,0 +1,387 @@
+// Dokumentbeschreibung des Standübergabeprotokolls für pdfmake. Reine Funktion ohne DOM und ohne Netz.
+// Aufbau und Gestaltung nach dem Druck des Altformulars, alle geschützten Texte aus js/schema.js.
+import {
+  ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, MANGEL_FELDER, PRIORITAETEN, RECHTSTEXT, SCHLUESSEL_VORGABEN, STATUS, TEXTE, UNTERLAGEN,
+} from '../schema.js';
+import { zaehler } from '../protokoll.js';
+import {
+  abschnittKopf, auswahlpunkt, beigeBlock, feld, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
+  ohneRahmenLayout, prioMarke, raster, zeilenabstand, zwischentitel,
+} from './bausteine.js';
+import { ABSTAND, DECKKRAFT, FARBE, INHALT, LOGO, PT, RAND, SEITE, px } from './masse.js';
+import { formatDatum, formatZeit, gross, textSammler } from './text.js';
+
+// Texte, die das Schema (noch) nicht hat. Sobald js/schema.js sie führt, gilt der Wert aus dem Schema.
+const TITEL = TEXTE.titel ?? 'Standübergabeprotokoll';
+const ENTWURF = APP_TEXTE.entwurfHinweis ?? 'Entwurf, noch nicht abgeschlossen';
+const KEINE_MAENGEL = APP_TEXTE.keineMaengel ?? 'Keine Mängel erfasst.';
+const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen ?? 'Keine Nachbestellungen erfasst.';
+const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
+
+const abschnitt = Object.fromEntries(ABSCHNITTE.map((a) => [a.id, a]));
+const kopf = (id) => abschnittKopf(abschnitt[id].nr, abschnitt[id].titel);
+const zwei = (n) => String(n).padStart(2, '0');
+
+// Nur Bilder als Daten-URL (PNG oder JPEG) werden eingebettet, alles andere gilt als keine Unterschrift
+const BILD = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+// Ein sehr langer Block, der nicht auf eine Seite passt, wird von pdfmake still umgebrochen. Grosse Mängel werden
+// deshalb nicht zusammengehalten, damit sie normal über die Seite laufen.
+const ZUSAMMENHALTEN_BIS = 1200;
+
+function standdaten(f, t) {
+  const w = (k) => t(f[k]);
+  const d = (k) => formatDatum(f[k]);
+  const z = (titel, wert, spanne, opts = {}) => ({ titel: FELDER[titel].label, wert, spanne, ...opts });
+  return raster([
+    [z('messe', w('messe'), 6), z('gelaende', w('gelaende'), 6)],
+    [z('halle', w('halle'), 3), z('standnr', w('standnr'), 3), z('standname', w('standname'), 6)],
+    [z('groesse', w('groesse'), 4), z('standtyp', w('standtyp'), 4), z('projekt', w('projekt'), 4, { intern: true })],
+    [z('datum', d('datum'), 3), z('zeit', formatZeit(f.zeit), 3), z('messestart', d('messestart'), 3), z('abbau', d('abbau'), 3)],
+  ]);
+}
+
+function kontakte(p, t) {
+  const f = p.fields;
+  const z = (k, spanne) => ({ titel: FELDER[k].label, wert: t(f[k]), spanne });
+  const anwesende = p.anw.filter((a) => a.name || a.firma || a.funktion).map((a) => [t(a.name), t(a.firma), t(a.funktion)]);
+  return [
+    zwischentitel(TEXTE.kopfKunde),
+    ...raster([[z('k_firma', 6), z('k_name', 6)], [z('k_funktion', 4), z('k_tel', 4), z('k_mail', 4)]]),
+    zwischentitel(TEXTE.kopfEvenoment, [0, px(8), 0, px(6)]),
+    ...raster([[z('e_pl', 4), z('e_tel', 4), z('e_notfall', 4)], [z('e_bau', 6), z('e_nachbest', 6)]]),
+    {
+      stack: [
+        zwischentitel(TEXTE.anwesende, [0, px(14), 0, px(6)]),
+        liste('anwesende', TEXTE.anwesendeSpalten, [35, 30], anwesende.length ? anwesende : [['', '', '']]),
+      ],
+      unbreakable: anwesende.length < 12,
+    },
+  ];
+}
+
+function legende() {
+  return {
+    stack: STATUS.map((s) => ({
+      columns: [
+        { width: MARKE_BREITE, stack: [marke(s.wert, s.label)] },
+        { width: '*', text: s.beschreibung, fontSize: PT.hinweis, color: FARBE.grau, margin: [px(8), px(2.5), 0, 0] },
+      ],
+      columnGap: 0,
+      margin: [0, 0, 0, px(4)],
+    })),
+    margin: [0, px(2), 0, px(4)],
+  };
+}
+
+const STATUS_LABEL = Object.fromEntries(STATUS.map((s) => [s.wert, s.label]));
+
+function gewerk(p, g, t) {
+  const z = zaehler(p, g.code);
+  const statusSpalte = MARKE_BREITE + px(10);
+  const zeile = (text, wert) => [
+    { text, margin: [px(10), px(2), px(6), px(2)] },
+    { stack: [marke(wert, STATUS_LABEL[wert])], margin: [0, 0, px(10), 0] },
+  ];
+  const koerper = [
+    ...g.positionen.map((pos) => zeile(pos.text, p.check[pos.id] || '')),
+    ...(p.extra[g.code] ?? []).filter((e) => e.name || e.v).map((e) => zeile(t(e.name), e.v || '')),
+  ];
+  const bemerkung = t(p.notes[g.code]);
+  if (bemerkung.trim()) {
+    koerper.push([
+      { colSpan: 2, stack: [label(`${TEXTE.platzhalterBemerkungZu} ${g.titel}`), { text: bemerkung }], margin: [px(10), px(4), px(10), px(4)] },
+      {},
+    ]);
+  }
+  const kopfzeile = [
+    {
+      colSpan: 2,
+      fillColor: FARBE.schwarz,
+      table: {
+        widths: [px(26), INHALT - 2 * px(1) - px(26)],
+        body: [[
+          { text: g.code, font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.weiss, fillColor: FARBE.violett, alignment: 'center', margin: [0, px(5.5), 0, px(4.5)] },
+          {
+            text: [
+              { text: gross(g.titel), font: 'ReemKufi', characterSpacing: 0.05 * PT.zwischentitel },
+              { text: '   ' },
+              { text: z.text, fontSize: PT.hinweis, color: z.hatMangel ? FARBE.weiss : FARBE.zaehler, bold: z.hatMangel },
+            ],
+            fontSize: PT.zwischentitel, color: FARBE.weiss, margin: [px(10), px(5.5), px(10), px(4.5)],
+          },
+        ]],
+      },
+      layout: ohneRahmenLayout,
+    },
+    {},
+  ];
+  return {
+    id: `gewerk-${g.code}`,
+    unbreakable: koerper.length < 40,
+    margin: [0, ABSTAND.gewerk, 0, 0],
+    stack: [{
+      id: `gewerk-${g.code}-tabelle`,
+      table: { headerRows: 1, dontBreakRows: true, widths: [INHALT - 2 * px(1) - statusSpalte, statusSpalte], body: [kopfzeile, ...koerper] },
+      layout: {
+        hLineWidth: () => px(1),
+        vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length ? px(1) : 0),
+        hLineColor: (i, node) => (i <= 1 || i === node.table.body.length ? FARBE.schwarz : FARBE.linieFein),
+        vLineColor: () => FARBE.schwarz,
+        paddingLeft: () => 0, paddingRight: () => 0,
+        paddingTop: (i) => (i === 0 ? 0 : px(3)), paddingBottom: (i) => (i === 0 ? 0 : px(3)),
+      },
+    }],
+  };
+}
+
+function unterlagen(p, t) {
+  return [
+    {
+      id: 'unterlagen',
+      table: {
+        dontBreakRows: true,
+        widths: [px(16), INHALT - px(16) - px(2) - px(8) - 2 * px(2)],
+        body: UNTERLAGEN.map((u) => [{ ...kaestchen(Boolean(p.unterlagen[u.id])), margin: [0, px(1), 0, 0] }, { text: u.text }]),
+      },
+      layout: {
+        hLineWidth: () => px(1), vLineWidth: () => 0, hLineColor: () => FARBE.linieFein,
+        paddingLeft: (i) => (i === 0 ? px(2) : px(8)), paddingRight: () => px(2), paddingTop: () => px(4), paddingBottom: () => px(4),
+      },
+    },
+    { ...feld(FELDER.einweisung_bem.label, t(p.fields.einweisung_bem), INHALT), margin: [0, px(10), 0, 0] },
+  ];
+}
+
+function prioLegende() {
+  return {
+    stack: [
+      label(TEXTE.prioTitel, { margin: [0, 0, 0, px(2)] }),
+      ...PRIORITAETEN.map((pr) => ({
+        columns: [{ width: px(20), stack: [prioMarke(pr.nr)] }, { width: '*', text: pr.text, fontSize: PT.hinweis, color: FARBE.grau, margin: [px(10), px(2.5), 0, 0] }],
+        columnGap: 0,
+        margin: [0, 0, 0, px(5)],
+      })),
+    ],
+    margin: [0, px(2), 0, px(4)],
+  };
+}
+
+function gewerkName(code) {
+  const g = GEWERKE.find((x) => x.code === code);
+  return g ? `${g.code} ${g.titel}` : code;
+}
+
+function mangelKarte(m, nummer, t) {
+  const innen = INHALT - px(4) - px(1) - 2 * px(14);
+  const z = (k, wert, spanne, inhalt) => ({ titel: MANGEL_FELDER[k], wert, spanne, inhalt });
+  const prio = PRIORITAETEN.some((pr) => pr.nr === m.prio) ? m.prio : '';
+  const text = t(m.text);
+  return karte([
+    { text: gross(`${MANGEL} ${nummer}`), font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.violett, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(10)] },
+    ...raster([
+      [z('gewerk', t(gewerkName(m.gewerk)), 4), z('ort', t(m.ort), 8)],
+      [z('text', text, 12)],
+      [z('prio', prio, 4, prio ? { stack: [prioMarke(prio)], margin: [0, px(3), 0, 0] } : undefined), z('frist', t(m.frist), 4), z('verantw', t(m.verantw), 4)],
+      [z('erledigt', t(m.erledigt), 4), z('visum', t(m.visum), 4)],
+    ], innen),
+  ], {
+    id: `mangel-${nummer}`, links: px(4), linksFarbe: FARBE.schwarz, margin: [0, px(12), 0, 0],
+    unbreakable: text.length < ZUSAMMENHALTEN_BIS && text.split('\n').length < 25,
+  });
+}
+
+function maengel(p, t) {
+  const legende = prioLegende();
+  if (!p.maengel.length) return [mitKopf(kopf('maengel'), legende, { id: 'keine-maengel', text: KEINE_MAENGEL, color: FARBE.grau, margin: [0, px(4), 0, 0] })];
+  const karten = p.maengel.map((m, i) => mangelKarte(m, i + 1, t));
+  // Kopf, Legende und erste Karte zusammen; ist die erste Karte zu lang, bleibt nur die Legende beim Kopf
+  return karten[0].unbreakable ? [mitKopf(kopf('maengel'), legende, karten[0]), ...karten.slice(1)] : [mitKopf(kopf('maengel'), legende), ...karten];
+}
+
+function nachbestellungen(p, t) {
+  const zeilen = p.nachbest.filter((n) => n.was || n.menge || n.bis || n.durch).map((n) => [t(n.was), t(n.menge), t(n.bis), t(n.durch)]);
+  const hinweis = { text: TEXTE.hinweisNachbestellungen, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(4), 0, px(8)] };
+  if (!zeilen.length) return [mitKopf(kopf('nachbestellungen'), hinweis, { id: 'keine-nachbestellungen', text: KEINE_NACHBESTELLUNGEN, color: FARBE.grau })];
+  return [mitKopf(kopf('nachbestellungen'), hinweis, liste('nachbestellungen', TEXTE.nachbestSpalten, [38, 12, 20], zeilen))];
+}
+
+function entscheid(e, gewaehlt, termin) {
+  const text = [{ text: e.text }];
+  if (e.terminLabel) text.push({ text: ' ' }, { text: e.terminLabel }, { text: ' ' }, { text: termin || LEER_TERMIN, bold: Boolean(termin) });
+  const rand = gewaehlt ? px(2) : px(1);
+  return {
+    id: `entscheid-${e.wert}`,
+    gewaehlt,
+    unbreakable: true,
+    margin: [0, 0, 0, px(8)],
+    table: {
+      // innen: Inhaltsbreite minus Rand und Innenabstand (je 14 px), damit lange Termine umbrechen
+      widths: [INHALT - 2 * px(14)],
+      body: [[{
+        fillColor: gewaehlt ? FARBE.violett : null,
+        fillOpacity: gewaehlt ? DECKKRAFT.violettHell : 1,
+        columns: [
+          { ...auswahlpunkt(gewaehlt), margin: [0, px(1), 0, 0] },
+          {
+            width: INHALT - 2 * px(14) - auswahlpunkt(false).width - px(12),
+            stack: [
+              { text: gross(e.titel), font: 'ReemKufi', fontSize: PT.zwischentitel, color: gewaehlt ? FARBE.violett : FARBE.schwarz, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(3)] },
+              { text },
+            ],
+          },
+        ],
+        columnGap: px(12),
+      }]],
+    },
+    layout: {
+      hLineWidth: () => rand, vLineWidth: () => rand, hLineColor: () => (gewaehlt ? FARBE.violett : FARBE.linie), vLineColor: () => (gewaehlt ? FARBE.violett : FARBE.linie),
+      paddingLeft: () => px(14) - rand, paddingRight: () => px(14) - rand, paddingTop: () => px(12) - rand, paddingBottom: () => px(12) - rand,
+    },
+  };
+}
+// Leerer neuer Termin: Platz zum Nachtragen von Hand, wie das leere Eingabefeld im Altformular
+const LEER_TERMIN = '____________________';
+
+function rechtstext() {
+  return beigeBlock(
+    RECHTSTEXT.map((r, i) => ({
+      text: r.titel ? [{ text: r.titel, bold: true, color: FARBE.schwarz }, { text: ` ${r.text}` }] : [{ text: r.text }],
+      margin: [0, 0, 0, i === RECHTSTEXT.length - 1 ? 0 : px(7)],
+    })),
+    { id: 'rechtstext', unbreakable: true },
+  );
+}
+
+function abnahme(p, t) {
+  const wert = p.fields.entscheid;
+  const varianten = ENTSCHEIDE.map((e) => entscheid(e, e.wert === wert, t(p.fields.neuer_termin)));
+  const recht = rechtstext();
+  recht.table.body[0][0].fontSize = PT.hinweis;
+  recht.table.body[0][0].color = FARBE.grau;
+  recht.table.body[0][0].lineHeight = zeilenabstand(1.55);
+  return [
+    mitKopf(kopf('abnahme'), varianten[0]),
+    ...varianten.slice(1),
+    { ...feld(FELDER.vereinbarungen.label, t(p.fields.vereinbarungen), INHALT), margin: [0, px(4), 0, 0] },
+    recht,
+  ];
+}
+
+function unterschriftBox(titel, art, f, bild, t, breite) {
+  const innen = breite - 2 * px(1) - 2 * px(14);
+  const sigHoehe = px(150);
+  const feldOrt = { titel: FELDER[`sig_${art}_ort`].label, wert: t(f[`sig_${art}_ort`]), spanne: 6 };
+  const feldDatum = { titel: FELDER[`sig_${art}_datum`].label, wert: formatDatum(f[`sig_${art}_datum`]), spanne: 6 };
+  const flaeche = bild
+    ? { image: bild, fit: [innen - 2 * px(8), sigHoehe - 2 * px(6)], alignment: 'center' }
+    : { text: '\u00A0' };
+  return {
+    width: breite,
+    stack: [karte([
+      { text: gross(titel), font: 'ReemKufi', fontSize: PT.zwischentitel, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(10)] },
+      feld(FELDER[`sig_${art}_name`].label, t(f[`sig_${art}_name`]), innen),
+      { stack: raster([[feldOrt, feldDatum]], innen), margin: [0, px(6), 0, 0] },
+      {
+        table: { widths: [innen - 2 * px(8) - 2 * px(1)], heights: [sigHoehe], body: [[flaeche]] },
+        layout: { hLineWidth: () => px(1), vLineWidth: () => px(1), hLineColor: () => FARBE.linie, vLineColor: () => FARBE.linie, paddingLeft: () => px(8), paddingRight: () => px(8), paddingTop: () => px(4), paddingBottom: () => px(4) },
+      },
+    ], { breite, innen: [px(14), px(14)] })],
+  };
+}
+
+function unterschriften(p, t, bilder) {
+  const abstand = px(20);
+  const breite = (INHALT - abstand) / 2;
+  return mitKopf(kopf('unterschriften'), {
+    id: 'unterschriften',
+    columns: [
+      unterschriftBox(TEXTE.sigEvenoment, 'e', p.fields, bilder.E, t, breite),
+      unterschriftBox(TEXTE.sigKunde, 'k', p.fields, bilder.K, t, breite),
+    ],
+    columnGap: abstand,
+  });
+}
+
+function entwurfHinweis(zeit) {
+  const stand = zeit instanceof Date && !Number.isNaN(zeit.getTime())
+    ? `Stand ${zwei(zeit.getDate())}.${zwei(zeit.getMonth() + 1)}.${zeit.getFullYear()}, ${zwei(zeit.getHours())}:${zwei(zeit.getMinutes())} Uhr`
+    : '';
+  return beigeBlock([
+    { text: gross(ENTWURF), font: 'ReemKufi', fontSize: PT.zwischentitel, characterSpacing: 0.07 * PT.zwischentitel },
+    ...(stand ? [{ text: stand, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(2), 0, 0] }] : []),
+  ], { id: 'entwurf', margin: [0, px(12), 0, 0], unbreakable: true });
+}
+
+// Unterschriften: zuerst aus assets, sonst aus dem Protokoll. Nur gültige Bild-Daten-URLs.
+function unterschriftBilder(protokoll, assets) {
+  const aus = {};
+  for (const art of ['E', 'K']) {
+    const bild = assets.unterschriften?.[art] ?? protokoll[`sig${art}`]?.bild;
+    if (typeof bild === 'string' && BILD.test(bild)) aus[art] = bild;
+  }
+  return aus;
+}
+
+export function buildDokument({ protokoll, assets, zeit = new Date() }) {
+  const { t, ersetzt } = textSammler();
+  const p = protokoll;
+  const sig = unterschriftBilder(p, assets);
+  const images = { briefbogen: assets.briefbogen, logo: assets.logo };
+  const bilder = {};
+  if (sig.E) {
+    images.sigE = sig.E;
+    bilder.E = 'sigE';
+  }
+  if (sig.K) {
+    images.sigK = sig.K;
+    bilder.K = 'sigK';
+  }
+
+  const teilKontakte = kontakte(p, t);
+  const content = [
+    { image: 'logo', width: LOGO.breite, margin: [0, LOGO.abstandOben, 0, 0] },
+    { text: gross(TITEL), font: 'ReemKufi', fontSize: PT.titel, characterSpacing: 0.02 * PT.titel, lineHeight: 1.05, margin: [0, LOGO.abstandTitel, 0, 0] },
+    { text: TEXTE.untertitel, fontSize: PT.text, color: FARBE.grau, margin: [0, px(6), 0, 0] },
+    ...(p.status === 'entwurf' ? [entwurfHinweis(zeit)] : []),
+
+    mitKopf(kopf('standdaten'), ...standdaten(p.fields, t)),
+
+    mitKopf(kopf('kontakte'), ...teilKontakte.slice(0, 3)),
+    ...teilKontakte.slice(3),
+
+    mitKopf(kopf('checkliste'), legende(), gewerk(p, GEWERKE[0], t)),
+    ...GEWERKE.slice(1).map((g) => gewerk(p, g, t)),
+
+    mitKopf(kopf('schluessel'), liste(
+      'schluessel',
+      TEXTE.schluesselSpalten,
+      [45, 15],
+      (() => {
+        const z = p.keys.filter((k) => k.anz || k.bem || (k.bez && !SCHLUESSEL_VORGABEN.includes(k.bez))).map((k) => [t(k.bez), t(k.anz), t(k.bem)]);
+        return z.length ? z : [['', '', '']];
+      })(),
+    )),
+
+    mitKopf(kopf('unterlagen'), ...unterlagen(p, t)),
+
+    ...maengel(p, t),
+    ...nachbestellungen(p, t),
+    ...abnahme(p, t),
+    unterschriften(p, t, bilder),
+
+    { text: TEXTE.grundlage, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(28), 0, 0] },
+  ];
+
+  const definition = {
+    pageSize: 'A4',
+    pageMargins: [RAND.links, RAND.oben, RAND.rechts, RAND.unten],
+    info: { title: 'Standübergabeprotokoll EVENOMENT AG', author: 'EVENOMENT AG', creator: 'Standübergabeprotokoll App', producer: 'pdfmake', creationDate: zeit },
+    defaultStyle: { font: 'Inter', fontSize: PT.text, lineHeight: zeilenabstand(1.3), color: FARBE.schwarz },
+    images,
+    background: () => ({ image: 'briefbogen', width: SEITE.breite, height: SEITE.hoehe }),
+    footer: fusszeile(assets.qr),
+    content,
+  };
+  return { definition, ersetzt };
+}
