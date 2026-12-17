@@ -3,7 +3,7 @@
 import { flushMitZeitgrenze } from '../autosave.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
-import { betreff, dateiname, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
+import { betreff, betreffInTextZeile, dateiname, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
 import { APP_TEXTE } from '../schema.js';
 import { el } from './dom.js';
 
@@ -40,6 +40,7 @@ export function baueVersand(ctx, { flush }) {
   const laden = knopf('pdf-laden', APP_TEXTE.knopfPdfHerunterladen);
   const mail = knopf('pdf-mail', APP_TEXTE.knopfMailOeffnen, 'ghost');
   const kopieren = knopf('pdf-adresse-kopieren', APP_TEXTE.knopfAdresseKopieren, 'ghost small');
+  const betreffKopieren = knopf('pdf-betreff-kopieren', APP_TEXTE.knopfBetreffKopieren, 'ghost small');
 
   const status = el('p', { id: 'pdf-status', class: 'status', role: 'status' });
   const fehler = el('p', { id: 'pdf-fehler', class: 'speicherfehler', role: 'alert', hidden: true });
@@ -50,6 +51,9 @@ export function baueVersand(ctx, { flush }) {
   const hinweisListe = el('ul', { id: 'pdf-hinweise', class: 'pruefhinweise' });
   const adresse = el('span', { id: 'pdf-adresse' });
   const adressZeile = el('p', { class: 'empfaenger' }, el('b', { text: `${APP_TEXTE.empfaenger}: ` }), adresse, ' ', kopieren);
+  // Der PC-Teilen-Dialog übernimmt den Betreff nicht: Er steht hier zum Kopieren bereit.
+  const betreffAnzeige = el('span', { id: 'pdf-betreff' });
+  const betreffZeile = el('p', { class: 'empfaenger' }, el('b', { text: `${APP_TEXTE.betreffLabel}: ` }), betreffAnzeige, ' ', betreffKopieren);
   const empfaengerHinweis = el('p', { class: 'status', text: APP_TEXTE.empfaengerHinweis });
   const kopierStatus = el('span', { class: 'status', role: 'status' });
   const mailHinweis = el('p', { class: 'status', text: APP_TEXTE.mailAnhangHinweis });
@@ -61,6 +65,7 @@ export function baueVersand(ctx, { flush }) {
     veraltetHinweis,
     ersetztHinweis,
     hinweisListe,
+    betreffZeile,
     adressZeile,
     kopierStatus,
     empfaengerHinweis,
@@ -150,6 +155,7 @@ export function baueVersand(ctx, { flush }) {
       adressZeile.hidden = !mailAn;
       kopierStatus.textContent = '';
       adresse.textContent = mailAn;
+      betreffAnzeige.textContent = betr;
       mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
       status.textContent = veraltet ? '' : `${APP_TEXTE.pdfBereit}${gespeichert ? '' : ` ${APP_TEXTE.pdfOhneSpeichern}`}`;
     } catch (e) {
@@ -176,7 +182,7 @@ export function baueVersand(ctx, { flush }) {
       const res = await shareOrDownload({
         file: pdf.datei,
         title: pdf.betreff,
-        text: teilenText(pdf.betreff, pdf.text),
+        text: teilenText(pdf.betreff, pdf.text, { betreffZeile: betreffInTextZeile() }),
         nav: navigator,
         download: herunterladen,
       });
@@ -206,14 +212,17 @@ export function baueVersand(ctx, { flush }) {
     window.location.href = mail.dataset.href;
   });
 
-  kopieren.addEventListener('click', async () => {
+  // Kopieren in die Zwischenablage. Ohne Zwischenablage oder bei Ablehnung steht eine Meldung da, der Rest bleibt bedienbar.
+  async function kopiereText(text, erfolg) {
     try {
-      await navigator.clipboard.writeText(adresse.textContent);
-      kopierStatus.textContent = APP_TEXTE.adresseKopiert;
+      await navigator.clipboard.writeText(text);
+      kopierStatus.textContent = erfolg;
     } catch {
       kopierStatus.textContent = APP_TEXTE.kopierenNichtMoeglich;
     }
-  });
+  }
+  kopieren.addEventListener('click', () => kopiereText(adresse.textContent, APP_TEXTE.adresseKopiert));
+  betreffKopieren.addEventListener('click', () => kopiereText(betreffAnzeige.textContent, APP_TEXTE.betreffKopiert));
 
   zeichne();
 

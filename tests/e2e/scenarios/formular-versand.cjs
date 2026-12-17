@@ -9,7 +9,20 @@ const DATEI = '261217_Probemesse-2027_Muster-AG_Übergabeprotokoll.pdf';
 // Ersetzt PDF-Erzeugung und Teilen-Menü. Optionen steuern Verzögerung, Fehler und ersetzte Zeichen.
 async function haken(page, opt = {}) {
   await page.addInitScript((o) => {
-    window.__test = { erzeugt: 0, geteilt: [], downloads: [], letztesProtokoll: null };
+    window.__test = { erzeugt: 0, geteilt: [], downloads: [], letztesProtokoll: null, kopiert: [] };
+    if (o.clipboard !== 'weg') {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (t) => {
+            if (o.clipboard === 'fehler') throw Object.assign(new Error('abgelehnt'), { name: 'NotAllowedError' });
+            window.__test.kopiert.push(t);
+          },
+        },
+      });
+    } else {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    }
     window.__uebergabeTest = {
       autosaveMs: 100,
       erzeugePdf: async (protokoll) => {
@@ -58,7 +71,7 @@ async function seed(page, baseUrl, art = 'beispiel') {
 }
 
 async function neueSeite(browser, opt, art) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true, ...(opt.userAgent ? { userAgent: opt.userAgent } : {}) });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await haken(page, opt);
@@ -227,6 +240,48 @@ module.exports = {
     await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true, 'Teilen nach neuem PDF weiter gesperrt');
     await s.context.close();
+
+    // ---- (m) Android: der Titel liefert den Betreff, im Text steht die Betreffzeile nicht noch einmal
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+    s = await neueSeite(browser, { userAgent: ANDROID });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    await page.locator('#pdf-teilen').click();
+    await page.locator('#pdf-status', { hasText: 'PDF an das Teilen-Menü übergeben.' }).waitFor();
+    const android = (await page.evaluate(() => window.__test.geteilt))[0];
+    assert.equal(android.title, BETREFF, 'Titel ist der Betreff');
+    assert.equal(android.text.split('\n')[0], 'Guten Tag Regula Brändli', 'Text beginnt mit der Anrede');
+    assert.ok(!android.text.includes(BETREFF), 'Betreff steht doppelt im Text');
+    assert.ok(android.text.endsWith('Freundliche Grüsse\nMax Beispiel\nEVENOMENT AG'));
+    await s.context.close();
+
+    // ---- (n) Betreff und Adresse kopieren, auch wenn die Zwischenablage fehlt oder ablehnt
+    s = await neueSeite(browser, {});
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#pdf-betreff').textContent(), BETREFF, 'Betreff wird angezeigt');
+    await page.locator('#pdf-betreff-kopieren').click();
+    await page.locator('#pdf-karte', { hasText: 'Betreff kopiert.' }).waitFor();
+    await page.locator('#pdf-adresse-kopieren').click();
+    await page.locator('#pdf-karte', { hasText: 'Adresse kopiert.' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__test.kopiert), [BETREFF, 'kundin@example.com']);
+    // Kopieren ändert nichts am PDF: Teilen bleibt aktiv
+    assert.equal(await page.locator('#pdf-teilen').isEnabled(), true);
+    await s.context.close();
+    for (const clipboard of ['fehler', 'weg']) {
+      s = await neueSeite(browser, { clipboard });
+      page = s.page;
+      await s.seed(baseUrl);
+      await page.locator('#pdf-erstellen').click();
+      await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+      await page.locator('#pdf-betreff-kopieren').click();
+      await page.locator('#pdf-karte', { hasText: 'Kopieren ist hier nicht möglich.' }).waitFor();
+      await s.context.close();
+    }
 
     // ---- (j) Fehler bei der Erstellung: Meldung, App bleibt bedienbar
     s = await neueSeite(browser, { fehler: 'Kaputt' });

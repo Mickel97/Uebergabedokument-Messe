@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { betreff, dateiname, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
+import { betreff, betreffInTextZeile, dateiname, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
 import { APP_TEXTE } from '../../js/schema.js';
 import { setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
 import { beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
@@ -80,6 +80,33 @@ test('teilenText: der Betreff steht als erste Zeile, dann eine Leerzeile', () =>
   const t = teilenText('Betreff X', 'Text Y');
   assert.equal(t, 'Betreff X\n\nText Y');
   assert.equal(t.split('\n')[0], 'Betreff X');
+});
+
+test('teilenText: ohne Betreffzeile steht nur der Text da (Android liefert den Betreff aus dem Titel)', () => {
+  assert.equal(teilenText('Betreff X', 'Text Y', { betreffZeile: false }), 'Text Y');
+  assert.equal(teilenText('Betreff X', 'Text Y', { betreffZeile: true }), 'Betreff X\n\nText Y');
+  assert.equal(teilenText('Betreff X', 'Text Y', {}), 'Betreff X\n\nText Y', 'Standard bleibt die Betreffzeile (iPhone)');
+});
+
+test('betreffInTextZeile: nur auf Android entfällt die Zeile, auf iPhone, iPad, Windows und Mac bleibt sie', () => {
+  const ua = {
+    s23: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+    iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1',
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Safari/605.1.15',
+    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+  };
+  assert.equal(betreffInTextZeile({ userAgent: ua.s23 }), false);
+  assert.equal(betreffInTextZeile({ userAgent: ua.iphone }), true);
+  assert.equal(betreffInTextZeile({ userAgent: ua.ipad }), true);
+  assert.equal(betreffInTextZeile({ userAgent: ua.windows }), true);
+});
+
+test('betreffInTextZeile: auch die Plattform der Client Hints zählt (Android im Desktop-Modus), fehlende Angaben ergeben die Zeile', () => {
+  assert.equal(betreffInTextZeile({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130', userAgentData: { platform: 'Android' } }), false);
+  assert.equal(betreffInTextZeile({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', userAgentData: { platform: 'Windows' } }), true);
+  assert.equal(betreffInTextZeile({}), true);
+  assert.equal(betreffInTextZeile(undefined), true);
+  assert.equal(betreffInTextZeile({ userAgent: 42 }), true);
 });
 
 test('mailtoUrl: Adresse, Umlaute und Zeilenumbrüche sind kodiert', () => {

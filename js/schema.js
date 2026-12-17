@@ -796,5 +796,8 @@ export const APP_TEXTE = {
   "empfaengerHinweis": "Beim Teilen wird der Empfänger in der Mail-App gewählt.",
   "empfaenger": "Empfänger",
   "adresseKopiert": "Adresse kopiert.",
+  "betreffLabel": "Betreff",
+  "knopfBetreffKopieren": "Betreff kopieren",
+  "betreffKopiert": "Betreff kopiert.",
   "kopierenNichtMoeglich": "Kopieren ist hier nicht möglich."
 };
