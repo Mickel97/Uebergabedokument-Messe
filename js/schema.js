@@ -746,7 +746,8 @@ export const TEXTE = {
   "sigEvenoment": "EVENOMENT AG",
   "sigKunde": "Kunde",
   "knopfAllesZuklappen": "Alles zuklappen",
-  "knopfAllesAufklappen": "Alles aufklappen"
+  "knopfAllesAufklappen": "Alles aufklappen",
+  "keineNachbestellungen": "Keine Nachbestellungen erfasst."
 };
 
 // Neue Texte der App, nicht aus dem Altformular
@@ -759,5 +760,14 @@ export const APP_TEXTE = {
   "erneutVersuchen": "Erneut versuchen",
   "hinweisAlleStatus": "Bereits gesetzte Status bleiben bei «Alle i.O.» und «Alle n.A.» unverändert.",
   "protokollOeffnen": "Protokoll öffnen",
-  "menuProtokoll": "Protokoll"
+  "menuProtokoll": "Protokoll",
+  "entwurfHinweis": "Entwurf, noch nicht abgeschlossen",
+  "keineMaengel": "Keine Mängel erfasst.",
+  "hinweisKeinEntscheid": "Es ist noch kein Abnahmeentscheid gewählt.",
+  "hinweisUnterschriftKunde": "Die Unterschrift des Kunden fehlt.",
+  "hinweisUnterschriftEvenoment": "Die Unterschrift von EVENOMENT fehlt.",
+  "hinweisKeineMail": "Die E-Mail-Adresse des Kunden fehlt. Der Empfänger muss in der Mail-App von Hand gewählt werden.",
+  "hinweisOhneMaengelWiderspruch": "Gewählt ist «Abnahme ohne Mängel», es sind aber Mängel erfasst.",
+  "hinweisPrioFehlt": "Mängel ohne Priorität: {n}.",
+  "hinweisMaengelZuWenig": "Mängel in der Checkliste: {a}. Einträge in der Mängelliste: {b}. Bitte prüfen, ob alle Mängel erfasst sind."
 };

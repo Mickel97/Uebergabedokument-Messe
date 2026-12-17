@@ -148,6 +148,7 @@ def lese_legacy(legacy_html: str) -> dict:
     }
     erwartet["TEXTE"]["knopfAllesZuklappen"] = "Alles zuklappen"
     erwartet["TEXTE"]["knopfAllesAufklappen"] = "Alles aufklappen"
+    erwartet["TEXTE"]["keineNachbestellungen"] = _erster(r'<p class="leer" id="nachLeer">(.*?)</p>', h)
     return erwartet
 
 

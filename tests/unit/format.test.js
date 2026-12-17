@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { formatDatum, formatZeit, heuteJJMMTT } from '../../js/format.js';
+
+test('formatDatum: ISO wird zu tt.mm.jjjj, ohne Nullen vorne zu verlieren', () => {
+  assert.equal(formatDatum('2026-12-17'), '17.12.2026');
+  assert.equal(formatDatum('2027-01-05'), '05.01.2027');
+});
+
+test('formatDatum: leer, ungültig oder nicht übliches Format gibt einen leeren Text', () => {
+  assert.equal(formatDatum(''), '');
+  assert.equal(formatDatum(undefined), '');
+  assert.equal(formatDatum('abc'), '');
+  assert.equal(formatDatum('17.12.2026'), '');
+  assert.equal(formatDatum('2026-13-45'), '');
+});
+
+test('formatDatum: kein Datumsparsing, also keine Zeitzonenverschiebung', () => {
+  const alt = process.env.TZ;
+  for (const tz of ['Pacific/Auckland', 'America/Los_Angeles', 'Europe/Zurich']) {
+    process.env.TZ = tz;
+    assert.equal(formatDatum('2026-12-17'), '17.12.2026', tz);
+  }
+  process.env.TZ = alt;
+});
+
+test('formatZeit: nur HH:MM bleibt, sonst leer', () => {
+  assert.equal(formatZeit('09:30'), '09:30');
+  assert.equal(formatZeit('9:30'), '');
+  assert.equal(formatZeit(''), '');
+  assert.equal(formatZeit('25:00'), '');
+  assert.equal(formatZeit(undefined), '');
+});
+
+test('heuteJJMMTT: lokales Datum, auch kurz nach Mitternacht', () => {
+  assert.equal(heuteJJMMTT(new Date(2026, 11, 18, 0, 30)), '261218');
+  assert.equal(heuteJJMMTT(new Date(2026, 11, 17, 23, 59)), '261217');
+  assert.equal(heuteJJMMTT(new Date(2027, 0, 5, 12, 0)), '270105');
+});

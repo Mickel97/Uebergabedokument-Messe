@@ -1,0 +1,212 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { betreff, dateiname, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
+import { APP_TEXTE } from '../../js/schema.js';
+import { setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
+import { beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
+
+const JETZT = new Date(2026, 11, 17, 10, 0);
+
+// ---------- Dateiname ----------
+
+test('dateiname: Datum der Übergabe, Messe und Kunde mit Bindestrichen, Ü im Namen', () => {
+  const f = { datum: '2026-12-17', messe: 'Probemesse 2027', k_firma: 'Muster AG' };
+  assert.equal(dateiname(f, JETZT), '261217_Probemesse-2027_Muster-AG_Übergabeprotokoll.pdf');
+});
+
+test('dateiname: leere Felder ergeben die Platzhalter und das lokale Datum von jetzt', () => {
+  assert.equal(dateiname({}, JETZT), '261217_Messe_Kunde_Übergabeprotokoll.pdf');
+  assert.equal(dateiname({}, new Date(2026, 11, 18, 0, 30)), '261218_Messe_Kunde_Übergabeprotokoll.pdf');
+});
+
+test('dateiname: ohne Firma gilt der Standname', () => {
+  assert.equal(dateiname({ datum: '2026-12-17', messe: 'X', standname: 'Bäckerei Müller' }, JETZT), '261217_X_Bäckerei-Müller_Übergabeprotokoll.pdf');
+});
+
+test('dateiname: verbotene Zeichen entfallen, Unterstriche werden Bindestriche, Leerraum wird ein Bindestrich', () => {
+  const f = { datum: '2026-12-17', messe: 'a/b:c*d?"e<f>g|h', k_firma: '  Muster_AG   Bern  ' };
+  assert.equal(dateiname(f, JETZT), '261217_abcdefgh_Muster-AG-Bern_Übergabeprotokoll.pdf');
+});
+
+test('dateiname: Bausteine aus nur verbotenen Zeichen fallen auf den Platzhalter zurück', () => {
+  assert.equal(dateiname({ datum: '2026-12-17', messe: '///', k_firma: '??' }, JETZT), '261217_Messe_Kunde_Übergabeprotokoll.pdf');
+});
+
+test('dateiname: ein ungültiges Datum wird ignoriert', () => {
+  assert.equal(dateiname({ datum: 'gestern' }, JETZT), '261217_Messe_Kunde_Übergabeprotokoll.pdf');
+});
+
+// ---------- Betreff und Mailtext ----------
+
+const FELDER = {
+  messe: 'Probemesse 2027', halle: '5', standnr: 'C 117', k_firma: 'Muster AG', k_name: 'Regula Brändli', datum: '2026-12-17',
+  e_pl: 'Max Beispiel', e_tel: '+41 79 000 00 02', e_notfall: '+41 79 000 00 03',
+};
+
+test('betreff: Messe, Stand und Firma, fehlende Teile entfallen', () => {
+  assert.equal(betreff(FELDER), 'Standübergabeprotokoll Probemesse 2027, Stand C 117, Muster AG');
+  assert.equal(betreff({}), 'Standübergabeprotokoll');
+  assert.equal(betreff({ messe: 'X', k_firma: 'Y' }), 'Standübergabeprotokoll X, Y');
+  assert.equal(betreff({ standnr: '12' }), 'Standübergabeprotokoll, Stand 12');
+});
+
+test('mailText: Text wie im Altformular, Sie-Form, Notfallnummer, Datum tt.mm.jjjj', () => {
+  const t = mailText(FELDER);
+  assert.equal(t.split('\n')[0], 'Guten Tag Regula Brändli');
+  assert.ok(t.includes('Im Anhang finden Sie das Standübergabeprotokoll zur Probemesse 2027 (Halle 5, Stand C 117) vom 17.12.2026.'));
+  assert.ok(t.includes('Bei Fragen zum Stand während der Messe erreichen Sie uns unter +41 79 000 00 03.'));
+  assert.ok(t.endsWith('Freundliche Grüsse\nMax Beispiel\nEVENOMENT AG'));
+});
+
+test('mailText: ohne Notfallnummer die Telefonnummer, ohne beide «der bekannten Nummer»', () => {
+  assert.ok(mailText({ ...FELDER, e_notfall: '' }).includes('unter +41 79 000 00 02.'));
+  assert.ok(mailText({ ...FELDER, e_notfall: '', e_tel: '' }).includes('unter der bekannten Nummer.'));
+});
+
+test('mailText: leeres Protokoll bleibt ein gültiger Text ohne «undefined»', () => {
+  const t = mailText({});
+  assert.ok(t.startsWith('Guten Tag\n\nIm Anhang finden Sie das Standübergabeprotokoll.'));
+  assert.ok(!t.includes('undefined'));
+  assert.ok(!t.includes('null'));
+  assert.ok(t.endsWith('EVENOMENT AG'));
+});
+
+test('mailText: nur Halle oder nur Stand in der Klammer', () => {
+  assert.ok(mailText({ halle: '5' }).includes('Standübergabeprotokoll (Halle 5).'));
+  assert.ok(mailText({ standnr: 'C 117' }).includes('Standübergabeprotokoll (Stand C 117).'));
+});
+
+test('teilenText: der Betreff steht als erste Zeile, dann eine Leerzeile', () => {
+  const t = teilenText('Betreff X', 'Text Y');
+  assert.equal(t, 'Betreff X\n\nText Y');
+  assert.equal(t.split('\n')[0], 'Betreff X');
+});
+
+test('mailtoUrl: Adresse, Umlaute und Zeilenumbrüche sind kodiert', () => {
+  const u = mailtoUrl('kundin@example.com', 'Übergabe, Stand C 117', 'Zeile 1\nGrüsse & Dank');
+  assert.ok(u.startsWith('mailto:kundin%40example.com?subject='));
+  assert.ok(u.includes('subject=%C3%9Cbergabe%2C%20Stand%20C%20117'));
+  assert.ok(u.includes('&body=Zeile%201%0AGr%C3%BCsse%20%26%20Dank'));
+  assert.ok(!u.includes('\n'));
+});
+
+// ---------- Teilen ----------
+
+const datei = { name: 'x.pdf', type: 'application/pdf' };
+const fehler = (name) => Object.assign(new Error(name), { name });
+function aufbau(nav) {
+  const heruntergeladen = [];
+  return { deps: { file: datei, title: 'T', text: 'X', nav, download: (f) => heruntergeladen.push(f) }, heruntergeladen };
+}
+
+test('shareOrDownload: ohne canShare wird heruntergeladen', async () => {
+  const { deps, heruntergeladen } = aufbau({});
+  assert.equal(await shareOrDownload(deps), 'downloaded');
+  assert.equal(heruntergeladen.length, 1);
+});
+
+test('shareOrDownload: geteilt mit Datei, Titel und Text', async () => {
+  let daten;
+  const { deps, heruntergeladen } = aufbau({ canShare: () => true, share: async (d) => { daten = d; } });
+  assert.equal(await shareOrDownload(deps), 'shared');
+  assert.deepEqual(daten, { files: [datei], title: 'T', text: 'X' });
+  assert.equal(heruntergeladen.length, 0);
+});
+
+test('shareOrDownload: AbortError und InvalidStateError sind Abbrüche ohne Download', async () => {
+  for (const name of ['AbortError', 'InvalidStateError']) {
+    const { deps, heruntergeladen } = aufbau({ canShare: () => true, share: async () => { throw fehler(name); } });
+    assert.equal(await shareOrDownload(deps), 'cancelled', name);
+    assert.equal(heruntergeladen.length, 0, name);
+  }
+});
+
+test('shareOrDownload: NotAllowedError führt zum Download', async () => {
+  const { deps, heruntergeladen } = aufbau({ canShare: () => true, share: async () => { throw fehler('NotAllowedError'); } });
+  assert.equal(await shareOrDownload(deps), 'downloaded');
+  assert.equal(heruntergeladen.length, 1);
+});
+
+// ---------- Prüfhinweise ----------
+
+test('pruefHinweise: leeres Protokoll nennt Entscheid, beide Unterschriften und die E-Mail', () => {
+  assert.deepEqual(pruefHinweise(leeresProtokoll()), [
+    APP_TEXTE.hinweisKeinEntscheid,
+    APP_TEXTE.hinweisUnterschriftKunde,
+    APP_TEXTE.hinweisUnterschriftEvenoment,
+    APP_TEXTE.hinweisKeineMail,
+  ]);
+});
+
+test('pruefHinweise: das vollständige Beispiel hat keine Hinweise', () => {
+  assert.deepEqual(pruefHinweise(beispielProtokoll()), []);
+});
+
+test('pruefHinweise: nur eine Unterschrift fehlt', () => {
+  const p = beispielProtokoll();
+  setzeUnterschrift(p, 'K', null);
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftKunde]);
+  setzeUnterschrift(p, 'K', UNTERSCHRIFT_PNG);
+  setzeUnterschrift(p, 'E', null);
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftEvenoment]);
+});
+
+test('pruefHinweise: eine E-Mail aus Leerzeichen zählt als fehlend', () => {
+  const p = beispielProtokoll();
+  setzeFeld(p, 'k_mail', '   ');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisKeineMail]);
+});
+
+test('pruefHinweise: «Abnahme ohne Mängel» trotz Mangel in der Checkliste oder Mängelliste', () => {
+  const p = beispielProtokoll();
+  setzeFeld(p, 'entscheid', 'ohne');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisOhneMaengelWiderspruch]);
+
+  const q = leeresProtokoll();
+  setzeFeld(q, 'entscheid', 'ohne');
+  setzeFeld(q, 'k_mail', 'a@example.com');
+  setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
+  setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  assert.deepEqual(pruefHinweise(q), []);
+  setzeStatus(q, 'A01', 'warn');
+  assert.ok(pruefHinweise(q).includes(APP_TEXTE.hinweisOhneMaengelWiderspruch));
+});
+
+test('pruefHinweise: Mängel ohne Priorität werden gezählt, ein leerer neuer Mangel nicht', () => {
+  const p = beispielProtokoll();
+  fuegeZeileHinzu(p, 'maengel'); // leer, zählt nicht
+  assert.deepEqual(pruefHinweise(p), []);
+  const m = fuegeZeileHinzu(p, 'maengel');
+  setzeZeile(p, 'maengel', m.id, 'text', 'Griff lose');
+  const m2 = fuegeZeileHinzu(p, 'maengel');
+  setzeZeile(p, 'maengel', m2.id, 'ort', 'Theke');
+  const h = pruefHinweise(p);
+  assert.equal(h.length, 1);
+  assert.equal(h[0], APP_TEXTE.hinweisPrioFehlt.replace('{n}', '2'));
+});
+
+test('pruefHinweise: mehr Mängel in der Checkliste als Einträge in der Mängelliste, mit Zahlen', () => {
+  const p = beispielProtokoll(); // 2 Checklisten-Mängel, 3 Einträge
+  for (const id of ['C01', 'C02', 'C03']) setzeStatus(p, id, 'warn');
+  const h = pruefHinweise(p);
+  assert.deepEqual(h, [APP_TEXTE.hinweisMaengelZuWenig.replace('{a}', '5').replace('{b}', '3')]);
+});
+
+test('pruefHinweise: eigene Positionen mit Status Mangel zählen als Checklisten-Mangel', () => {
+  const q = leeresProtokoll();
+  setzeFeld(q, 'entscheid', 'vorbehalt');
+  setzeFeld(q, 'k_mail', 'a@example.com');
+  setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
+  setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  q.extra.A = [{ id: 'x1', name: 'Eigene Position', v: 'warn' }];
+  assert.deepEqual(pruefHinweise(q), [APP_TEXTE.hinweisMaengelZuWenig.replace('{a}', '1').replace('{b}', '0')]);
+});
+
+test('Texte der Hinweise: keine Gedankenstriche, kein ß, Platzhalter vorhanden', () => {
+  for (const [k, v] of Object.entries(APP_TEXTE)) {
+    if (!k.startsWith('hinweis')) continue;
+    assert.ok(!/[–—·ß]/.test(v), k);
+  }
+  assert.ok(APP_TEXTE.hinweisPrioFehlt.includes('{n}'));
+  assert.ok(APP_TEXTE.hinweisMaengelZuWenig.includes('{a}') && APP_TEXTE.hinweisMaengelZuWenig.includes('{b}'));
+});
