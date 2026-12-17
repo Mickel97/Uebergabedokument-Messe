@@ -90,6 +90,17 @@ module.exports = {
     assert.match(await page.locator('.vorlage .hint').textContent(), /^Leeres Protokoll zum Ausdrucken und Ausfüllen von Hand\. Es entsteht auf diesem Gerät und braucht kein Netz\.$/);
     await page.locator('#vorlage').click();
     await page.locator('#vorlage-karte').waitFor({ state: 'visible' });
+    // Knöpfe und Meldungen haben Abstand (kein Zusammenkleben wie ohne Stylesheet für diese Ansicht)
+    const k = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const a = r('#vorlage-teilen');
+      const b = r('#vorlage-laden');
+      const e = r('#vorlage');
+      const s = r('#vorlage-status');
+      return { zwischenTeilenLaden: Math.max(b.left - a.right, b.top - a.bottom), zwischenKnopfStatus: s.top - e.bottom };
+    });
+    assert.ok(k.zwischenTeilenLaden >= 6, `Teilen und PDF herunterladen kleben aneinander: ${k.zwischenTeilenLaden}`);
+    assert.ok(k.zwischenKnopfStatus >= 4, `Status klebt am Knopf: ${k.zwischenKnopfStatus}`);
     await context.close();
 
     // ---- (e) Alte Adresse der Technik-Probe landet auf der Startseite, die alte Probe-Datenbank verschwindet

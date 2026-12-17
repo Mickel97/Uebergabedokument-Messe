@@ -171,6 +171,24 @@ test('shareOrDownload: NotAllowedError führt zum Download', async () => {
   assert.equal(heruntergeladen.length, 1);
 });
 
+test('shareOrDownload: canShare liefert false (Computer): herunterladen, share wird nie aufgerufen', async () => {
+  let aufrufe = 0;
+  const { deps, heruntergeladen } = aufbau({ canShare: () => false, share: async () => { aufrufe += 1; } });
+  assert.equal(await shareOrDownload(deps), 'downloaded');
+  assert.equal(aufrufe, 0);
+  assert.equal(heruntergeladen.length, 1);
+  // nur der Wert true zählt, kein «truthy»
+  const zweiter = aufbau({ canShare: () => 'ja', share: async () => { aufrufe += 1; } });
+  assert.equal(await shareOrDownload(zweiter.deps), 'downloaded');
+  assert.equal(aufrufe, 0);
+});
+
+test('shareOrDownload: wirft canShare, wird heruntergeladen statt abgestürzt', async () => {
+  const { deps, heruntergeladen } = aufbau({ canShare: () => { throw fehler('TypeError'); }, share: async () => { throw new Error('darf nicht'); } });
+  assert.equal(await shareOrDownload(deps), 'downloaded');
+  assert.equal(heruntergeladen.length, 1);
+});
+
 // ---------- Prüfhinweise ----------
 
 test('pruefHinweise: leeres Protokoll nennt Entscheid, beide Unterschriften und die E-Mail', () => {

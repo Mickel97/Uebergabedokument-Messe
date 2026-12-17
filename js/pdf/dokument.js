@@ -238,9 +238,10 @@ function nachbestellungen(p, t) {
   return [mitKopf(kopf('nachbestellungen'), hinweis, liste('nachbestellungen', TEXTE.nachbestSpalten, [38, 12, 20], zeilen))];
 }
 
-function entscheid(e, gewaehlt, termin) {
+// leerTermin (nur Vorlage): eigener Knoten für den leeren neuen Termin, sonst die kurze Linie des ausgefüllten PDF
+function entscheid(e, gewaehlt, termin, leerTermin) {
   const text = [{ text: e.text }];
-  if (e.terminLabel) text.push({ text: ' ' }, { text: e.terminLabel }, { text: ' ' }, { text: termin || LEER_TERMIN, bold: Boolean(termin) });
+  if (e.terminLabel) text.push({ text: ' ' }, { text: e.terminLabel }, { text: ' ' }, termin || !leerTermin ? { text: termin || LEER_TERMIN, bold: Boolean(termin) } : leerTermin);
   const rand = gewaehlt ? px(2) : px(1);
   return {
     id: `entscheid-${e.wert}`,
@@ -274,6 +275,8 @@ function entscheid(e, gewaehlt, termin) {
 }
 // Leerer neuer Termin: Platz zum Nachtragen von Hand, wie das leere Eingabefeld im Altformular
 const LEER_TERMIN = '____________________';
+// In der Vorlage: lange Linie in grösserer Schrift mit höherer Zeile, damit Datum und Uhrzeit von Hand Platz haben
+const VORLAGE_LEER_TERMIN = { text: '_'.repeat(36), fontSize: PT.text * 1.3, lineHeight: 1.9 };
 
 function rechtstext() {
   return beigeBlock(
@@ -593,7 +596,7 @@ function nachbestellungenVorlage() {
 }
 
 function abnahmeVorlage() {
-  const varianten = ENTSCHEIDE.map((e) => entscheid(e, false, ''));
+  const varianten = ENTSCHEIDE.map((e) => entscheid(e, false, '', VORLAGE_LEER_TERMIN));
   const recht = rechtstext();
   recht.table.body[0][0].fontSize = PT.hinweis;
   recht.table.body[0][0].color = FARBE.grau;

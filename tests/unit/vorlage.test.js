@@ -255,6 +255,75 @@ test('Vorlage: Beige nur im Rechtstext', () => {
   assert.deepEqual(beige.map((k) => k.id), ['rechtstext']);
 });
 
+// ---------- Sichtbarkeit im Schwarzweissdruck, Grösse, kein Fremdtext (Gegenprüfung Phase 5) ----------
+
+test('Vorlage: Statuskästchen sind mindestens 3 mm gross, mit kräftiger dunkler Linie (Schwarzweissdruck)', () => {
+  const def = vorlage();
+  const kaestchen = knoten(def.content).filter(leeresKaestchen);
+  // 71 Positionen und 39 Leerzeilen je drei, dazu die neun Unterlagen
+  assert.ok(kaestchen.length >= (71 + 13 * 3) * 3 + 9, `nur ${kaestchen.length} Kästchen`);
+  for (const k of kaestchen) {
+    const r = k.canvas[0];
+    assert.ok(r.w >= mm(3) - 0.01 && r.h >= mm(3) - 0.01, `Kästchen zu klein: ${r.w} x ${r.h}`);
+    assert.ok(r.lineWidth >= px(1), `Kästchenlinie zu dünn: ${r.lineWidth}`);
+    assert.ok(hell(r.lineColor) <= hell(FARBE.linie), `Kästchenlinie zu hell: ${r.lineColor}`);
+  }
+});
+
+test('Vorlage: Rahmen der Mängelkarten und Unterschriftenboxen sind kräftig und dunkel genug', () => {
+  const def = vorlage();
+  const u = mitId(def, 'unterschriften');
+  const unterschriftFlaechen = knoten(u).filter((k) => k.table && k.table.heights?.[0] >= px(100));
+  const rahmen = [...Array.from({ length: 6 }, (_, i) => mitId(def, `mangel-${i + 1}`)), ...u.columns.map((c) => c.stack[0]), ...unterschriftFlaechen];
+  assert.equal(unterschriftFlaechen.length, 2, 'zwei Unterschriftsflächen');
+  assert.equal(rahmen.length, 10);
+  for (const k of rahmen) {
+    assert.ok(k, 'Rahmen fehlt');
+    for (const fn of [k.layout.hLineColor, k.layout.vLineColor]) {
+      for (const i of [0, 1]) assert.ok(hell(fn(i, k)) <= hell(FARBE.linie), `Rahmen von ${k.id} zu hell: ${fn(i, k)}`);
+    }
+    assert.ok(k.layout.hLineWidth(0, k) >= px(1) && k.layout.vLineWidth(1, k) >= px(1), `Rahmen von ${k.id} zu dünn`);
+  }
+});
+
+test('Vorlage: das Beschreibungsfeld der Mängelkarten hat Platz für mehrere Zeilen Handschrift', () => {
+  const def = vorlage();
+  for (let n = 1; n <= 6; n++) {
+    const felder = knoten(mitId(def, `mangel-${n}`)).filter((k) => k.table && k.table.body.length === 1 && k.table.body[0].length === 1 && k.table.body[0][0].text === LEER);
+    const hoechstes = Math.max(...felder.map((f) => zeilenHoehe(f, 0)));
+    assert.ok(hoechstes >= mm(16), `Mangel ${n}: Beschreibung nur ${(hoechstes / mm(1)).toFixed(1)} mm hoch`);
+  }
+});
+
+test('Vorlage: «Neuer Übergabetermin» hat eine lange Linie (mindestens 30 Zeichen), das ausgefüllte PDF behält die kurze', () => {
+  const linie = (def) => texte(mitId(def, 'entscheid-zurueckgestellt')).filter((t) => /^_+$/.test(t));
+  const lang = linie(vorlage());
+  assert.equal(lang.length, 1);
+  assert.ok(lang[0].length >= 30, `Linie nur ${lang[0].length} Zeichen`);
+  const offen = beispielProtokoll();
+  offen.fields.entscheid = 'zurueckgestellt';
+  offen.fields.neuer_termin = '';
+  const ausgefuellt = buildDokument({ protokoll: offen, assets: ASSETS, zeit: ZEIT }).definition;
+  assert.deepEqual(linie(ausgefuellt).map((t) => t.length), [20]);
+});
+
+// Positivliste: Jeder Text der Vorlage stammt aus dem Schema (oder ist eine Zusammensetzung daraus). Fremder fester Text würde
+// sonst unbemerkt ins Dokument rutschen (Regel «eine Quelle», Plan Phase 5).
+test('Vorlage: jeder Text stammt aus dem Schema oder ist daraus zusammengesetzt', () => {
+  const sammle = (w, a = new Set()) => {
+    if (typeof w === 'string') a.add(w);
+    else if (Array.isArray(w)) w.forEach((x) => sammle(x, a));
+    else if (w && typeof w === 'object') Object.values(w).forEach((x) => sammle(x, a));
+    return a;
+  };
+  const erlaubt = sammle([TEXTE, ABSCHNITTE, GEWERKE, UNTERLAGEN, ENTSCHEIDE, RECHTSTEXT, FELDER, MANGEL_FELDER, STATUS, PRIORITAETEN, SCHLUESSEL_VORGABEN]);
+  for (const g of GEWERKE) erlaubt.add(gross(`${TEXTE.platzhalterBemerkungZu} ${g.titel}`));
+  for (let n = 1; n <= 6; n++) erlaubt.add(`MANGEL ${n}`);
+  for (const s of [...erlaubt]) erlaubt.add(gross(s));
+  const fremd = texte(vorlage().content).map((t) => t.replace(/\u00A0/g, ' ').trim()).filter((t) => t && !erlaubt.has(t) && !/^_+$/.test(t));
+  assert.deepEqual(fremd, [], `Text in der Vorlage, der nicht aus dem Schema stammt: ${fremd.slice(0, 3).join(' | ')}`);
+});
+
 // ---------- Reinheit und Datenschutz ----------
 
 test('Vorlage ist rein: zweimal gebaut ergibt dieselbe Beschreibung, das Protokoll bleibt unverändert', () => {

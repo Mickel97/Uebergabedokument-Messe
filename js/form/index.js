@@ -177,6 +177,7 @@ export async function mountFormular(host, opts = {}) {
     fotoLaeufe: new Map(), // Mangel-ID -> {kette, fortschritt, meldungen}: Verarbeitung gehört zum Mangel, nicht zur Karte
     fotoAnsichten: new Map(), // Mangel-ID -> sichtbare Karte (zeichneListe, zeichneStatus)
     neuzeichnen: false, // gesetzt, solange die Abschnitte neu gezeichnet werden
+    leert: false, // gesetzt, solange «Formular leeren» arbeitet (dann lässt sich nicht abschliessen)
     beendet: false, // gesetzt beim Verlassen: die Foto-Verarbeitung hört nach dem laufenden Foto auf
     fotoSummeAktualisieren: () => {},
     protokoll,
@@ -321,17 +322,24 @@ export async function mountFormular(host, opts = {}) {
 
   const leeren = el('button', { type: 'button', class: 'ghost', text: TEXTE.knopfFormularLeeren });
   leeren.addEventListener('click', async () => {
+    // Läuft schon etwas, das das Formular sperrt (Abschliessen), oder leert es schon: nichts tun
+    if (sektionsHost.disabled || ctx.leert) return;
     if (!window.confirm(TEXTE.rueckfrageLeeren)) return;
-    // Während des Zurücksetzens lässt sich nichts eintippen: Eingaben im alten Aufbau gingen sonst beim Neuzeichnen verloren
+    // Während des Zurücksetzens lässt sich nichts eintippen und nichts abschliessen: Eingaben im alten Aufbau gingen sonst
+    // beim Neuzeichnen verloren
+    ctx.leert = true;
     ctx.setzeBearbeitbar(false);
     try {
       await leereFormular();
     } finally {
+      ctx.leert = false;
       ctx.setzeBearbeitbar(true);
     }
   });
   async function leereFormular() {
     await autosave.verwerfe(); // vorgemerkter alter Stand darf nach dem Löschen nicht wieder geschrieben werden
+    const pause = globalThis.__uebergabeTest?.leerenVerzoegerungMs; // Prüfhaken: das Zurücksetzen verlangsamen
+    if (pause) await new Promise((ok) => setTimeout(ok, pause));
     // Das leere Protokoll behält die id: Adresse und Fenstersperre bleiben dieselben, ein Neuladen findet es wieder.
     const neu = neuesProtokoll();
     neu.id = ctx.protokoll.id;

@@ -189,7 +189,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
   // Das Formular ist von Anfang an gesperrt (auch «Formular leeren» und neue Fotos): Was abgeschlossen wird, ist genau
   // das, was der Nutzer bestätigt hat.
   async function schliesseProtokollAb() {
-    if (laeuft || abgeschlossen) return;
+    if (laeuft || abgeschlossen || ctx.leert) return;
     laeuft = true;
     fehler.hidden = true;
     zeichne();

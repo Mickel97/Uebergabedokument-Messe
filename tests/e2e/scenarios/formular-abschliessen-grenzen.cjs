@@ -202,6 +202,24 @@ module.exports = {
     assert.equal(await page.getByText('Dieses Protokoll wurde nicht gefunden.').count(), 0);
     await context.close();
 
+    // ---- (f2) Während «Formular leeren» arbeitet, lässt sich nicht abschliessen (und es bleibt danach bedienbar)
+    ({ context, page } = await neueSeite(browser, { leerenVerzoegerungMs: 1000 }));
+    id = await seed(page, baseUrl);
+    await oeffne(page, baseUrl, id);
+    await page.evaluate(stubPdf());
+    dialoge = [];
+    page.on('dialog', (d) => { dialoge.push(d.message()); d.accept(); });
+    await page.getByRole('button', { name: 'Formular leeren' }).click();
+    await page.locator('#f-messe').waitFor();
+    assert.equal(await page.locator('#f-messe').isDisabled(), true, 'Formular beim Leeren nicht gesperrt');
+    await page.evaluate(() => document.querySelector('#abschliessen').click());
+    await page.waitForFunction(() => document.querySelector('#f-messe').value === '' && !document.querySelector('#f-messe').disabled);
+    await page.waitForTimeout(500);
+    assert.deepEqual(dialoge, ['Alle Eingaben in diesem Formular löschen?'], `Abschliessen während des Leerens: ${dialoge}`);
+    assert.equal((await lade(page, id)).p.status, 'entwurf');
+    assert.equal(await page.locator('#abschliessen').isEnabled(), true);
+    await context.close();
+
     // ---- (g) Leeren eines unterschriebenen Protokolls: Unterschriften-Regel beginnt von vorn
     ({ context, page } = await neueSeite(browser));
     id = await seed(page, baseUrl, { unterschrieben: true });

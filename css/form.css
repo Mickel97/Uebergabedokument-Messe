@@ -152,7 +152,9 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .versand .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .versand .status{margin:6px 0; font-size:14px; min-height:0}
 .pdfkarte{margin-top:12px; padding:12px 14px; border:1px solid var(--linie); border-left:4px solid var(--lila); min-width:0}
-.pdfkarte[hidden],.versand p[hidden]{display:none}
+.pdfkarte[hidden],.versand p[hidden],.vorlage p[hidden]{display:none}
+.vorlage .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
+.vorlage .status{margin:6px 0; font-size:14px; min-height:0}
 .pdfkarte[data-veraltet="true"]{border-left-color:var(--schwarz)}
 .pdfkarte[data-veraltet="true"] #pdf-info,.pdfkarte[data-veraltet="true"] #pdf-name{opacity:.55}
 .pruefhinweise{margin:8px 0; padding-left:20px; font-size:14px}
