@@ -9,13 +9,13 @@ import {
   ohneRahmenLayout, prioMarke, raster, zeilenabstand, zwischentitel,
 } from './bausteine.js';
 import { ABSTAND, DECKKRAFT, FARBE, INHALT, LOGO, PT, RAND, SEITE, px } from './masse.js';
-import { formatDatum, formatZeit, gross, textSammler } from './text.js';
+import { formatDatum, formatZeit } from '../format.js';
+import { gross, textSammler } from './text.js';
 
-// Texte, die das Schema (noch) nicht hat. Sobald js/schema.js sie führt, gilt der Wert aus dem Schema.
-const TITEL = TEXTE.titel ?? 'Standübergabeprotokoll';
-const ENTWURF = APP_TEXTE.entwurfHinweis ?? 'Entwurf, noch nicht abgeschlossen';
-const KEINE_MAENGEL = APP_TEXTE.keineMaengel ?? 'Keine Mängel erfasst.';
-const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen ?? 'Keine Nachbestellungen erfasst.';
+const TITEL = TEXTE.titel;
+const ENTWURF = APP_TEXTE.entwurfHinweis;
+const KEINE_MAENGEL = APP_TEXTE.keineMaengel;
+const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen;
 const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
 
 const abschnitt = Object.fromEntries(ABSCHNITTE.map((a) => [a.id, a]));

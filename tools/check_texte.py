@@ -118,6 +118,7 @@ def lese_legacy(legacy_html: str) -> dict:
     sig = re.findall(r'<div class="sigbox">\s*<h3>(.*?)</h3>', h)
     kopf = re.findall(r'<div class="f c12"><h3[^>]*>(.*?)</h3></div>', h)
     erwartet["TEXTE"] = {
+        "titel": _erster(r'<h1>(.*?)</h1>', h),
         "untertitel": _erster(r'<div class="sub">(.*?)</div>', h),
         "grundlage": _erster(r'<p class="grundlage">(.*?)</p>', h),
         "hinweisCheckliste": _erster(r'<p class="hint noprint">(Mit «Alle i\.O\.».*?)</p>', h),

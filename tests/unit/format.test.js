@@ -45,3 +45,13 @@ test('formatBytes: B, KB gerundet, MB mit einer Nachkommastelle', async () => {
   assert.equal(formatBytes(312 * 1024 + 100), '312 KB');
   assert.equal(formatBytes(1.25 * 1024 * 1024), '1.3 MB');
 });
+
+test('formatDatum: Kalender wird geprüft, auch Schaltjahre und Monate mit 30 Tagen', () => {
+  assert.equal(formatDatum('2028-02-29'), '29.02.2028');
+  assert.equal(formatDatum('2026-02-29'), '');
+  assert.equal(formatDatum('2026-02-30'), '');
+  assert.equal(formatDatum('2026-04-31'), '');
+  assert.equal(formatDatum('1900-02-29'), '');
+  assert.equal(formatDatum('2000-02-29'), '29.02.2000');
+  assert.equal(formatDatum(null), '');
+});

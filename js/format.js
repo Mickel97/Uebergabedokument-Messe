@@ -9,7 +9,10 @@ export function zerlegeDatum(iso) {
   const treffer = ISO_DATUM.exec(typeof iso === 'string' ? iso : '');
   if (!treffer) return null;
   const [, j, m, t] = treffer;
-  if (Number(m) < 1 || Number(m) > 12 || Number(t) < 1 || Number(t) > 31) return null;
+  const jahr = Number(j);
+  const schalt = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
+  const tage = [31, schalt ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (Number(m) < 1 || Number(m) > 12 || Number(t) < 1 || Number(t) > tage[Number(m) - 1]) return null;
   return { j, m, t };
 }
 

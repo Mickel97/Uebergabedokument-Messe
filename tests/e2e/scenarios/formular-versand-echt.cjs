@@ -67,17 +67,31 @@ module.exports = {
     const ziel2 = path.join(tmp, 'geaendert.pdf');
     await erstelleUndLade(page, ziel2);
     assert.ok(pdftotext(ziel2).includes('Halle Süd 4'), 'Geänderte Halle fehlt im neuen PDF');
-
-    // ---- (b) Offline: dasselbe noch einmal ohne Netz (pdfmake, Schriften und Bilder aus dem Cache)
-    await context.setOffline(true);
-    await page.reload();
-    await page.locator('#standdaten').waitFor();
-    const ziel3 = path.join(tmp, 'offline.pdf');
-    await erstelleUndLade(page, ziel3);
-    const offlineText = pdftotext(ziel3);
-    assert.ok(offlineText.includes('Probemesse 2027') && offlineText.includes('Halle Süd 4'), 'Offline erstelltes PDF unvollständig');
-    await context.setOffline(false);
     await context.close();
+
+    // ---- (b) Offline: frischer Browserkontext, Service Worker aktiv, danach Netz weg. pdfmake, Schriften, Bilder und js/pdf
+    //          wurden noch nie geladen, kommen also zum ersten Mal und nur aus dem Precache (kein HTTP-Cache, der das verdecken könnte).
+    const kalt = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    const kaltSeite = await kalt.newPage();
+    kaltSeite.setDefaultTimeout(30000);
+    await kaltSeite.addInitScript(() => {
+      window.__uebergabeTest = { autosaveMs: 100 };
+    });
+    const fremd = [];
+    kaltSeite.on('request', (r) => {
+      if (!r.url().startsWith(baseUrl.slice(0, baseUrl.indexOf('/', 8)))) fremd.push(r.url());
+    });
+    await kaltSeite.goto(baseUrl);
+    await kaltSeite.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
+    await seed(kaltSeite, baseUrl); // Testdaten über die Testvorlage (nicht Teil der App, deshalb vor dem Offlinegehen)
+    await kalt.setOffline(true);
+    const ziel3 = path.join(tmp, 'offline.pdf');
+    await erstelleUndLade(kaltSeite, ziel3);
+    const offlineText = pdftotext(ziel3);
+    assert.ok(offlineText.includes('Probemesse 2027') && offlineText.includes('Kratzer im Lack'), 'Offline erstelltes PDF unvollständig');
+    assert.ok(/Seite 1 von \d+/.test(offlineText), 'Offline: Seitenzahl fehlt');
+    assert.deepEqual(fremd, [], 'Anfragen an fremde Adressen');
+    await kalt.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   },
 };

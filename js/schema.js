@@ -705,6 +705,7 @@ export const RECHTSTEXT = [
 
 // Weitere geschützte Texte des Altformulars
 export const TEXTE = {
+  "titel": "Standübergabeprotokoll",
   "untertitel": "Abnahme des Messestandes durch den Kunden vor Messebeginn",
   "grundlage": "Grundlage: AGB EVENOMENT AG, Ausgabe ab 03.04.2026, und OR Art. 363 ff.",
   "hinweisCheckliste": "Mit «Alle i.O.» lässt sich ein ganzes Gewerk auf einmal setzen. Mit «+ Position» ergänzen Sie in jedem Gewerk eigene Punkte für diesen Stand.",

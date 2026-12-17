@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { beispielProtokoll, extremProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { ABSCHNITTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
 import { zaehler } from '../../js/protokoll.js';
-import { ersetzeUnbekannte, formatDatum, formatZeit, gross, normalisiere } from '../../js/pdf/text.js';
+import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { mm } from '../../js/pdf/masse.js';
 import { buildDokument } from '../../js/pdf/dokument.js';
 import { zaehleSeiten } from '../../js/pdf/erzeuge.js';
@@ -73,14 +73,6 @@ test('ersetzeUnbekannte ersetzt nur Zeichen ausserhalb von Inter und lässt Zeil
 test('gross setzt Versalien nach de-CH', () => {
   assert.equal(gross('Standübergabeprotokoll'), 'STANDÜBERGABEPROTOKOLL');
   assert.equal(gross('Standgrösse (m²)'), 'STANDGRÖSSE (M²)');
-});
-
-test('formatDatum zerlegt ISO-Daten ohne Date, formatZeit lässt nur HH:MM gelten', () => {
-  assert.equal(formatDatum('2026-12-17'), '17.12.2026');
-  assert.equal(formatDatum('2027-01-08'), '08.01.2027');
-  for (const ungueltig of ['', 'abc', '2026-13-01', '2026-02-30', '17.12.2026', undefined, null]) assert.equal(formatDatum(ungueltig), '', String(ungueltig));
-  assert.equal(formatZeit('09:30'), '09:30');
-  for (const ungueltig of ['', '9:30', '24:00', '09:60', 'abc', undefined]) assert.equal(formatZeit(ungueltig), '', String(ungueltig));
 });
 
 // ---------- dokument.js: Seite ----------

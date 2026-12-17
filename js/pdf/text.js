@@ -55,23 +55,3 @@ export function textSammler() {
 
 // pdfmake kennt kein text-transform, Versalien deshalb im Code
 export const gross = (s) => normalisiere(s).toLocaleUpperCase('de-CH');
-
-// Datum ISO yyyy-mm-dd zu dd.mm.yyyy durch Zerlegen, nie über new Date(...) (UTC-Falle). Ungültig oder leer gibt ''.
-// Gleichwertig zu formatDatum in js/format.js (Task 1), wird nach dem Zusammenführen durch den Import ersetzt.
-export function formatDatum(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof iso === 'string' ? iso : '');
-  if (!m) return '';
-  const [, j, mo, t] = m;
-  const jahr = Number(j);
-  const monat = Number(mo);
-  const tag = Number(t);
-  const schalt = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
-  const tage = [31, schalt ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (monat < 1 || monat > 12 || tag < 1 || tag > tage[monat - 1]) return '';
-  return `${t}.${mo}.${j}`;
-}
-
-// Uhrzeit nur im Format HH:MM (00:00 bis 23:59), sonst ''
-export function formatZeit(z) {
-  return typeof z === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(z) ? z : '';
-}

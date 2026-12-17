@@ -62,7 +62,7 @@ export async function mountFormular(host) {
       el(
         'div',
         { class: 'blatt' },
-        el('h1', { text: 'Standübergabeprotokoll' }),
+        el('h1', { text: TEXTE.titel }),
         el('p', { class: 'speicherfehler', role: 'alert', text: `${APP_TEXTE.ladenFehler} ${describeError(ladeFehler)}` }),
         erneut,
       ),
@@ -185,7 +185,7 @@ export async function mountFormular(host) {
   const wurzel = el(
     'div',
     { id: 'protokoll-formular', class: 'formular' },
-    el('h1', { text: 'Standübergabeprotokoll' }),
+    el('h1', { text: TEXTE.titel }),
     el('p', { class: 'sub', text: TEXTE.untertitel }),
     el('div', { class: 'kopfleiste' }, status, speichern, zumPdf, alleZu),
     fehlerBox,
