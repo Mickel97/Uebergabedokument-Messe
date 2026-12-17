@@ -1,12 +1,14 @@
 // Speicher der Protokolle in IndexedDB. Nur einfache Objekte, keine Blobs (WebKit).
 // Unterschriften liegen als Daten-URL-Strings im Protokoll, Fotos als ArrayBuffer im eigenen Store «fotos»
-// (das Protokoll trägt nur ihre Metadaten).
+// (das Protokoll trägt nur ihre Metadaten). Das beim Abschliessen erzeugte PDF liegt im Store «pdfs».
+import { mangelHatInhalt } from './protokoll.js';
 import { SCHEMA_VERSION } from './schema.js';
 
 const DB_NAME = 'uebergabe';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = 'protokolle';
 const FOTOS = 'fotos';
+const PDFS = 'pdfs';
 
 // Schlüssel n hebt einen Datensatz von Version n auf n+1. Neue Schritte nur anhängen, nie ändern.
 export const MIGRATIONEN = {
@@ -49,6 +51,7 @@ function oeffnen(beiGeschlossen) {
       if (!db.objectStoreNames.contains(FOTOS)) {
         db.createObjectStore(FOTOS, { keyPath: 'id' }).createIndex('protokollId', 'protokollId');
       }
+      if (!db.objectStoreNames.contains(PDFS)) db.createObjectStore(PDFS, { keyPath: 'protokollId' });
     };
     anfrage.onsuccess = () => {
       const db = anfrage.result;
@@ -145,11 +148,20 @@ export function createDb() {
       anfrage.onsuccess = () => setze(anfrage.result);
     });
 
+  // Gespeicherter Datensatz ohne Migration (für Prüfungen vor dem Schreiben)
+  const lesen = (id) =>
+    lauf('readonly', (store, setze) => {
+      const anfrage = store.get(id);
+      anfrage.onsuccess = () => setze(anfrage.result ?? null);
+    });
+
   return {
     async speichere(p) {
       if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) {
         throw new TypeError('Protokoll ohne gültige id kann nicht gespeichert werden');
       }
+      // Ein abgeschlossenes Protokoll bleibt unverändert (nur speichereAbschluss schliesst ab)
+      if ((await lesen(p.id))?.status === 'abgeschlossen') throw new Error('Das Protokoll ist abgeschlossen und lässt sich nicht ändern.');
       await lauf('readwrite', (store) => {
         store.put(p);
       });
@@ -176,12 +188,62 @@ export function createDb() {
         'readwrite',
         (store, _setze, t) => {
           store.delete(id);
+          t.objectStore(PDFS).delete(id);
           const fotos = t.objectStore(FOTOS);
           const schluessel = fotos.index('protokollId').getAllKeys(id);
           schluessel.onsuccess = () => schluessel.result.forEach((k) => fotos.delete(k));
         },
-        [STORE, FOTOS],
+        [STORE, FOTOS, PDFS],
       );
+    },
+    // Protokoll und PDF in EINER Transaktion: entweder beides oder nichts. Der Datensatz bekommt die PDF-Angaben (pdf).
+    async speichereAbschluss(p, pdf) {
+      if (!p || typeof p.id !== 'string' || !p.id || p.status !== 'abgeschlossen') {
+        throw new TypeError('Nur ein abgeschlossenes Protokoll mit id lässt sich als Abschluss speichern');
+      }
+      if (!pdf || !(pdf.data instanceof ArrayBuffer) || typeof pdf.name !== 'string') throw new TypeError('PDF ohne ArrayBuffer oder Namen');
+      const vorhanden = await lesen(p.id);
+      if (vorhanden?.status === 'abgeschlossen') throw new Error('Das Protokoll ist bereits abgeschlossen.');
+      const datensatz = { ...p, pdf: { name: pdf.name, bytes: pdf.bytes ?? pdf.data.byteLength, erstellt: pdf.erstellt ?? p.lockedAt ?? null } };
+      await lauf(
+        'readwrite',
+        (store, _setze, t) => {
+          store.put(datensatz);
+          t.objectStore(PDFS).put({ protokollId: p.id, data: pdf.data, name: pdf.name, bytes: datensatz.pdf.bytes, erstellt: datensatz.pdf.erstellt });
+        },
+        [STORE, PDFS],
+      );
+    },
+    async ladePdf(protokollId) {
+      return lauf(
+        'readonly',
+        (store, setze) => {
+          const anfrage = store.get(protokollId);
+          anfrage.onsuccess = () => setze(anfrage.result ? { data: anfrage.result.data, name: anfrage.result.name, bytes: anfrage.result.bytes, erstellt: anfrage.result.erstellt } : null);
+        },
+        [PDFS],
+      );
+    },
+    // Kurzangaben für die Liste «Meine Protokolle», neueste zuerst. Ohne Bilder und PDF.
+    async uebersicht() {
+      const liste = (await holeAlle()) ?? [];
+      return liste
+        .map((p) => ({
+          id: p.id,
+          status: p.status,
+          createdAt: p.createdAt ?? '',
+          updatedAt: p.updatedAt ?? '',
+          lockedAt: p.lockedAt ?? null,
+          messe: p.fields?.messe ?? '',
+          standnr: p.fields?.standnr ?? '',
+          standname: p.fields?.standname ?? '',
+          k_firma: p.fields?.k_firma ?? '',
+          datum: p.fields?.datum ?? '',
+          anzahlMaengel: (p.maengel ?? []).filter(mangelHatInhalt).length,
+          anzahlFotos: (p.maengel ?? []).reduce((n, m) => n + (m.fotos?.length ?? 0), 0),
+          pdfBytes: p.pdf?.bytes ?? 0,
+        }))
+        .sort((a, b) => (neuer(a, b) ? -1 : neuer(b, a) ? 1 : 0));
     },
     async speichereFoto(f) {
       if (!f || typeof f.id !== 'string' || !f.id || typeof f.protokollId !== 'string' || !f.protokollId || !(f.data instanceof ArrayBuffer)) {

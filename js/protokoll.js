@@ -218,3 +218,38 @@ export function fotoUebersicht(p) {
   const fotos = (p.maengel ?? []).flatMap((m) => m.fotos ?? []);
   return { anzahl: fotos.length, bytes: fotos.reduce((s, f) => s + (Number(f.bytes) || 0), 0), ids: fotos.map((f) => f.id) };
 }
+
+// ---------- Duplizieren und Unterschriften-Regel ----------
+
+// Stammdaten, die ein Duplikat übernimmt (Spec 2.2 Nr. 4). Alles andere gehört zur einzelnen Übergabe.
+const STAMMDATEN = ['messe', 'gelaende', 'messestart', 'abbau', 'k_firma', 'k_name', 'k_funktion', 'k_tel', 'k_mail', 'e_pl', 'e_tel', 'e_notfall', 'e_bau', 'e_nachbest'];
+
+// Neues Protokoll mit den Stammdaten und den Namen eigener Positionen (ohne Status). Nichts, was eine Erklärung wäre.
+export function dupliziere(p, { jetzt = new Date(), erzeugeId = standardId } = {}) {
+  const neu = neuesProtokoll({ jetzt, erzeugeId });
+  for (const k of STAMMDATEN) {
+    const wert = p.fields?.[k];
+    if (typeof wert === 'string' && wert !== '') neu.fields[k] = wert;
+  }
+  for (const g of GEWERKE) {
+    const namen = (p.extra?.[g.code] ?? []).filter((e) => typeof e.name === 'string' && e.name.trim() !== '');
+    if (namen.length) neu.extra[g.code] = namen.map((e) => ({ id: erzeugeId(), name: e.name, v: '' }));
+  }
+  return neu;
+}
+
+// Vergleichswert für «hat sich der Inhalt geändert?» ohne Unterschriften, Felder der Unterschriftenbox, Zeitstempel und Status.
+export function inhaltsAbdruck(p) {
+  // eslint-disable-next-line no-unused-vars
+  const { updatedAt, sigK, sigE, status, lockedAt, snapshot, pdf, fields, ...rest } = p;
+  const felder = Object.fromEntries(Object.entries(fields ?? {}).filter(([k]) => !k.startsWith('sig_')));
+  return JSON.stringify({ ...rest, fields: felder });
+}
+
+export const hatUnterschrift = (p) => Boolean(p?.sigK?.bild || p?.sigE?.bild);
+
+export function loescheUnterschriften(p) {
+  p.sigK = null;
+  p.sigE = null;
+  return p;
+}

@@ -289,7 +289,7 @@ module.exports = {
         () =>
           new Promise((ok) => {
             let blockiert = false;
-            const anfrage = indexedDB.open('uebergabe', 3);
+            const anfrage = indexedDB.open('uebergabe', 4);
             anfrage.onblocked = () => {
               blockiert = true;
             };
@@ -397,6 +397,102 @@ module.exports = {
         return { p1: await db.lade('p1'), fotosP1: await db.fotoIds('p1'), fotosP2: await db.fotoIds('p2'), p2: (await db.lade('p2'))?.id };
       });
       assert.deepEqual(r, { p1: null, fotosP1: [], fotosP2: ['c'], p2: 'p2' });
+      await context.close();
+    }
+
+    // 15. Upgrade von Datenbankversion 2: Protokolle und Fotos bleiben, der Store «pdfs» entsteht
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      await page.evaluate(
+        () =>
+          new Promise((ok, fehl) => {
+            const anfrage = indexedDB.open('uebergabe', 2);
+            anfrage.onupgradeneeded = () => {
+              const a = anfrage.result.createObjectStore('protokolle', { keyPath: 'id' });
+              a.createIndex('updatedAt', 'updatedAt');
+              anfrage.result.createObjectStore('fotos', { keyPath: 'id' }).createIndex('protokollId', 'protokollId');
+            };
+            anfrage.onsuccess = () => {
+              const t = anfrage.result.transaction(['protokolle', 'fotos'], 'readwrite');
+              t.objectStore('protokolle').put({ id: 'v2', schema: 2, status: 'entwurf', updatedAt: '2026-12-16T09:00:00.000Z', fields: { messe: 'Alt' }, maengel: [] });
+              t.objectStore('fotos').put({ id: 'f', protokollId: 'v2', mangelId: 'm', data: new Uint8Array([1]).buffer, bytes: 1, typ: 'image/jpeg' });
+              t.oncomplete = () => { anfrage.result.close(); ok(); };
+              t.onerror = () => fehl(t.error);
+            };
+            anfrage.onerror = () => fehl(anfrage.error);
+          }),
+      );
+      const r = await imBrowser(page, async (db) => ({ messe: (await db.lade('v2')).fields.messe, foto: (await db.ladeFoto('f'))?.bytes, pdf: await db.ladePdf('v2') }));
+      assert.deepEqual(r, { messe: 'Alt', foto: 1, pdf: null });
+      await context.close();
+    }
+
+    // 16. Abschluss: Protokoll und PDF in einer Transaktion, Übersicht mit Angaben, ladePdf liefert die Bytes
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const zu = { id: 'z1', schema: 2, status: 'abgeschlossen', createdAt: '2026-12-17T08:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z', lockedAt: '2026-12-17T10:00:00.000Z',
+          fields: { messe: 'Probemesse', standnr: 'C 1', k_firma: 'Muster AG', datum: '2026-12-17' }, maengel: [{ id: 'm', text: 'x', fotos: [{ id: 'f1', bytes: 5, breite: 1, hoehe: 1, bildtext: '' }] }, { id: 'leer', fotos: [] }] };
+        const daten = new Uint8Array(5000).map((_, i) => (i * 3) % 256);
+        await db.speichereAbschluss(zu, { data: daten.buffer.slice(0), name: 'x.pdf', bytes: 5000, erstellt: zu.lockedAt });
+        const entwurf = { id: 'e1', schema: 2, status: 'entwurf', createdAt: '2026-12-17T08:30:00.000Z', updatedAt: '2026-12-17T11:00:00.000Z', fields: { messe: 'Zweite' }, maengel: [] };
+        await db.speichere(entwurf);
+        const pdf = await db.ladePdf('z1');
+        const gleich = pdf.data instanceof ArrayBuffer && new Uint8Array(pdf.data).every((v, i) => v === daten[i]);
+        return { liste: await db.uebersicht(), gleich, name: pdf.name, bytes: pdf.bytes, stored: (await db.lade('z1')).pdf };
+      });
+      assert.equal(r.gleich, true);
+      assert.deepEqual([r.name, r.bytes], ['x.pdf', 5000]);
+      assert.deepEqual(r.stored, { name: 'x.pdf', bytes: 5000, erstellt: '2026-12-17T10:00:00.000Z' }, 'PDF-Angaben stehen im Protokoll');
+      assert.deepEqual(r.liste.map((x) => x.id), ['e1', 'z1'], 'neueste zuerst');
+      assert.deepEqual(r.liste[1], { id: 'z1', status: 'abgeschlossen', createdAt: '2026-12-17T08:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z', lockedAt: '2026-12-17T10:00:00.000Z',
+        messe: 'Probemesse', standnr: 'C 1', standname: '', k_firma: 'Muster AG', datum: '2026-12-17', anzahlMaengel: 1, anzahlFotos: 1, pdfBytes: 5000 });
+      assert.equal(r.liste[0].pdfBytes, 0);
+      await context.close();
+    }
+
+    // 17. Abschluss wird verweigert: Entwurf, doppelter Abschluss; Fehler im zweiten Schreibvorgang lässt alles unverändert
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const pdf = () => ({ data: new Uint8Array([1, 2, 3]).buffer, name: 'a.pdf', bytes: 3, erstellt: 'x' });
+        const basis = { schema: 2, createdAt: '1', updatedAt: '2', fields: {}, maengel: [] };
+        const namen = {};
+        try { await db.speichereAbschluss({ id: 'a', status: 'entwurf', ...basis }, pdf()); namen.entwurf = 'gespeichert'; } catch (e) { namen.entwurf = e.name; }
+        await db.speichere({ id: 'b', status: 'entwurf', ...basis });
+        await db.speichereAbschluss({ id: 'b', status: 'abgeschlossen', lockedAt: '3', ...basis }, pdf());
+        try { await db.speichereAbschluss({ id: 'b', status: 'abgeschlossen', lockedAt: '4', ...basis }, pdf()); namen.doppelt = 'gespeichert'; } catch (e) { namen.doppelt = e.message; }
+        namen.lockedAt = (await db.lade('b')).lockedAt;
+        // Fehler beim zweiten Schreibvorgang (PDF): das Protokoll bleibt Entwurf, es gibt kein PDF
+        await db.speichere({ id: 'c', status: 'entwurf', ...basis });
+        const original = IDBObjectStore.prototype.put;
+        let n = 0;
+        IDBObjectStore.prototype.put = function (...a) { n += 1; if (n === 2) throw new DOMException('Speicher voll', 'QuotaExceededError'); return original.apply(this, a); };
+        try { await db.speichereAbschluss({ id: 'c', status: 'abgeschlossen', lockedAt: '5', ...basis }, pdf()); namen.fehler = 'gespeichert'; } catch (e) { namen.fehler = e.name; } finally { IDBObjectStore.prototype.put = original; }
+        namen.cStatus = (await db.lade('c')).status;
+        namen.cPdf = await db.ladePdf('c');
+        return namen;
+      });
+      assert.deepEqual(r, { entwurf: 'TypeError', doppelt: 'Das Protokoll ist bereits abgeschlossen.', lockedAt: '3', fehler: 'QuotaExceededError', cStatus: 'entwurf', cPdf: null });
+      await context.close();
+    }
+
+    // 18. Ein abgeschlossenes Protokoll lässt sich nicht mehr überschreiben, Entwürfe schon; Löschen entfernt Protokoll, Fotos und PDF
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const basis = { schema: 2, createdAt: '1', updatedAt: '2', fields: { messe: 'A' }, maengel: [] };
+        await db.speichere({ id: 'd', status: 'entwurf', ...basis });
+        await db.speichere({ id: 'd', status: 'entwurf', ...basis, fields: { messe: 'B' } });
+        await db.speichereAbschluss({ id: 'd', status: 'abgeschlossen', lockedAt: '3', ...basis, fields: { messe: 'B' } }, { data: new Uint8Array([9]).buffer, name: 'd.pdf', bytes: 1, erstellt: '3' });
+        await db.speichereFoto({ id: 'fd', protokollId: 'd', mangelId: 'm', data: new Uint8Array([1]).buffer, bytes: 1, typ: 'image/jpeg' });
+        let verweigert = null;
+        try { await db.speichere({ id: 'd', status: 'entwurf', ...basis, fields: { messe: 'C' } }); } catch (e) { verweigert = e.message; }
+        const messe = (await db.lade('d')).fields.messe;
+        await db.loesche('d');
+        return { verweigert, messe, danach: { p: await db.lade('d'), pdf: await db.ladePdf('d'), fotos: await db.fotoIds('d') } };
+      });
+      assert.deepEqual(r, { verweigert: 'Das Protokoll ist abgeschlossen und lässt sich nicht ändern.', messe: 'B', danach: { p: null, pdf: null, fotos: [] } });
       await context.close();
     }
   },

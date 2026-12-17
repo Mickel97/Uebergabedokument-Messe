@@ -220,3 +220,91 @@ test('mangelHatInhalt: ein Mangel nur mit Foto zählt als gefüllt', async () =>
   fuegeFotoHinzu(p, m.id, { id: 'a', bytes: 1, breite: 1, hoehe: 1 });
   assert.equal(mangelHatInhalt(m), true);
 });
+
+// ---------- Duplizieren, Unterschriften-Regel (Phase 4) ----------
+
+test('dupliziere übernimmt genau die Stammdaten, alles andere bleibt leer', async () => {
+  const { dupliziere, neuesProtokoll, setzeFeld, setzeStatus, fuegeFotoHinzu, fuegeZeileHinzu, setzeUnterschrift, setzeUnterlage, fuegeExtraHinzu, setzeExtra } = await import('../../js/protokoll.js');
+  const { beispielProtokoll } = await import('../fixtures/beispiel.js');
+  const p = beispielProtokoll();
+  const m = fuegeZeileHinzu(p, 'maengel');
+  fuegeFotoHinzu(p, m.id, { id: 'f1', bytes: 5, breite: 1, hoehe: 1 });
+  const kopie = dupliziere(p);
+  const STAMM = ['messe', 'gelaende', 'messestart', 'abbau', 'k_firma', 'k_name', 'k_funktion', 'k_tel', 'k_mail', 'e_pl', 'e_tel', 'e_notfall', 'e_bau', 'e_nachbest'];
+  for (const k of STAMM) assert.equal(kopie.fields[k], p.fields[k], `Stammdatum ${k}`);
+  // nicht übernommen
+  for (const k of Object.keys(p.fields)) if (!STAMM.includes(k)) assert.equal(kopie.fields[k], undefined, `Nicht-Stammdatum ${k} wurde übernommen`);
+  assert.equal(kopie.status, 'entwurf');
+  assert.equal(kopie.schema, p.schema);
+  assert.notEqual(kopie.id, p.id);
+  assert.deepEqual(kopie.check, {});
+  assert.deepEqual(kopie.notes, {});
+  assert.deepEqual(kopie.unterlagen, {});
+  assert.deepEqual(kopie.maengel, []);
+  assert.equal(kopie.sigK, null);
+  assert.equal(kopie.sigE, null);
+  assert.equal(kopie.lockedAt ?? null, null);
+  assert.equal(kopie.snapshot, undefined);
+  assert.ok(kopie.anw.every((a) => !a.name && !a.firma && !a.funktion));
+  assert.ok(kopie.keys.every((k) => !k.anz && !k.bem));
+  assert.ok(kopie.nachbest.every((n) => !n.was));
+  void setzeFeld; void setzeStatus; void setzeUnterschrift; void setzeUnterlage; void fuegeExtraHinzu; void setzeExtra; void neuesProtokoll;
+});
+
+test('dupliziere: eigene Positionen kommen ohne Status mit neuer ID, leere fallen weg, das Original bleibt unverändert', async () => {
+  const { dupliziere } = await import('../../js/protokoll.js');
+  const { beispielProtokoll } = await import('../fixtures/beispiel.js');
+  const p = beispielProtokoll(); // Gewerk A: «Stützen für Exponat» (ok) und eine leere eigene Position
+  const vorher = JSON.stringify(p);
+  const k1 = dupliziere(p);
+  const k2 = dupliziere(p);
+  assert.equal(JSON.stringify(p), vorher, 'Original verändert');
+  assert.equal(k1.extra.A.length, 1);
+  assert.equal(k1.extra.A[0].name, 'Stützen für Exponat');
+  assert.equal(k1.extra.A[0].v, '');
+  assert.notEqual(k1.extra.A[0].id, p.extra.A.find((e) => e.name).id);
+  assert.notEqual(k1.id, k2.id);
+  assert.notEqual(k1.extra.A[0].id, k2.extra.A[0].id);
+});
+
+test('inhaltsAbdruck ändert sich bei Inhalt, nicht bei Unterschriften, sig_*-Feldern, Zeitstempel und Status', async () => {
+  const { inhaltsAbdruck, setzeFeld, setzeStatus, setzeZeile, fuegeFotoHinzu, setzeUnterschrift } = await import('../../js/protokoll.js');
+  const { beispielProtokoll, UNTERSCHRIFT_PNG } = await import('../fixtures/beispiel.js');
+  const aendert = [
+    (p) => setzeFeld(p, 'messe', 'Andere'), (p) => setzeFeld(p, 'entscheid', 'ohne'), (p) => setzeFeld(p, 'vereinbarungen', 'x'),
+    (p) => setzeStatus(p, 'A01', 'warn'), (p) => setzeZeile(p, 'maengel', p.maengel[0].id, 'text', 'neu'),
+    (p) => setzeZeile(p, 'nachbest', p.nachbest[0].id, 'menge', '9'), (p) => fuegeFotoHinzu(p, p.maengel[0].id, { id: 'z', bytes: 1, breite: 1, hoehe: 1 }),
+  ];
+  // Jeder Fall vergleicht dasselbe Protokoll vor und nach der Änderung (die Beispiel-IDs sind je Aufruf verschieden)
+  for (const [i, f] of aendert.entries()) {
+    const p = beispielProtokoll();
+    const basis = inhaltsAbdruck(p);
+    f(p);
+    assert.notEqual(inhaltsAbdruck(p), basis, `Änderung ${i} wurde nicht erkannt`);
+  }
+  const gleich = [
+    (p) => setzeFeld(p, 'sig_k_name', 'ANDERS'), (p) => setzeFeld(p, 'sig_e_ort', 'Basel'), (p) => setzeFeld(p, 'sig_k_datum', '2027-01-01'),
+    (p) => setzeUnterschrift(p, 'K', null), (p) => setzeUnterschrift(p, 'E', UNTERSCHRIFT_PNG, new Date(2030, 0, 1)),
+    (p) => { p.updatedAt = '2030-01-01T00:00:00.000Z'; }, (p) => { p.status = 'abgeschlossen'; p.lockedAt = 'x'; p.snapshot = {}; },
+  ];
+  for (const [i, f] of gleich.entries()) {
+    const p = beispielProtokoll();
+    const basis = inhaltsAbdruck(p);
+    f(p);
+    assert.equal(inhaltsAbdruck(p), basis, `Änderung ${i} zählt nicht als Inhaltsänderung`);
+  }
+});
+
+test('hatUnterschrift und loescheUnterschriften', async () => {
+  const { hatUnterschrift, loescheUnterschriften, neuesProtokoll } = await import('../../js/protokoll.js');
+  const { beispielProtokoll } = await import('../fixtures/beispiel.js');
+  const p = beispielProtokoll();
+  assert.equal(hatUnterschrift(p), true);
+  assert.equal(hatUnterschrift(neuesProtokoll()), false);
+  p.sigK = null;
+  assert.equal(hatUnterschrift(p), true, 'eine Unterschrift genügt');
+  loescheUnterschriften(p);
+  assert.equal(p.sigK, null);
+  assert.equal(p.sigE, null);
+  assert.equal(hatUnterschrift(p), false);
+});
