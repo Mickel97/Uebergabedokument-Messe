@@ -1,0 +1,81 @@
+// PDF des Protokolls im Browser erzeugen: pdfmake bei Bedarf laden, Schriften und Bilder einmal lesen und über
+// das virtuelle Dateisystem übergeben (pdfmake ruft zur Laufzeit nichts ab), Dokument bauen, Blob liefern.
+import { buildDokument } from './dokument.js';
+
+const SCHRIFTEN = ['Inter-400.ttf', 'Inter-700.ttf', 'ReemKufi-700.ttf'];
+const SCHRIFT_FAMILIEN = {
+  Inter: { normal: 'Inter-400.ttf', bold: 'Inter-700.ttf', italics: 'Inter-400.ttf', bolditalics: 'Inter-700.ttf' },
+  ReemKufi: { normal: 'ReemKufi-700.ttf', bold: 'ReemKufi-700.ttf', italics: 'ReemKufi-700.ttf', bolditalics: 'ReemKufi-700.ttf' },
+};
+
+let pdfmakeLaden = null;
+let dateienLaden = null;
+
+// pdfmake (rund 900 KB) erst bei Bedarf laden, nicht beim Start der App
+export function ladePdfmake() {
+  if (globalThis.pdfMake) return Promise.resolve(globalThis.pdfMake);
+  pdfmakeLaden ??= new Promise((ok, fehl) => {
+    const skript = document.createElement('script');
+    skript.src = new URL('../../vendor/pdfmake.min.js', import.meta.url).href;
+    skript.onload = () => (globalThis.pdfMake ? ok(globalThis.pdfMake) : fehl(new Error('pdfmake nicht verfügbar')));
+    skript.onerror = () => {
+      pdfmakeLaden = null;
+      skript.remove();
+      fehl(new Error('pdfmake konnte nicht geladen werden'));
+    };
+    document.head.append(skript);
+  });
+  return pdfmakeLaden;
+}
+
+async function bytes(url) {
+  const antwort = await fetch(url);
+  if (!antwort.ok) throw new Error(`Datei nicht geladen: ${url} (${antwort.status})`);
+  return new Uint8Array(await antwort.arrayBuffer());
+}
+
+// Base64 in Stücken, ohne btoa auf Text (Umlaute), nur auf Binärdaten
+function base64(daten) {
+  let binaer = '';
+  for (let i = 0; i < daten.length; i += 0x8000) binaer += String.fromCharCode.apply(null, daten.subarray(i, i + 0x8000));
+  return btoa(binaer);
+}
+
+async function ladeDateien(pdfMake, assetUrl) {
+  dateienLaden ??= (async () => {
+    const vfs = {};
+    for (const datei of SCHRIFTEN) vfs[datei] = { data: await bytes(assetUrl(`assets/fonts/${datei}`)) };
+    const [briefbogen, logo, qr] = await Promise.all([
+      bytes(assetUrl('assets/img/briefbogen.jpg')),
+      bytes(assetUrl('assets/img/logo.png')),
+      bytes(assetUrl('assets/img/qr.svg')),
+    ]);
+    pdfMake.addVirtualFileSystem(vfs);
+    pdfMake.setFonts(SCHRIFT_FAMILIEN);
+    return {
+      briefbogen: `data:image/jpeg;base64,${base64(briefbogen)}`,
+      logo: `data:image/png;base64,${base64(logo)}`,
+      qr: new TextDecoder().decode(qr),
+    };
+  })().catch((fehler) => {
+    dateienLaden = null;
+    throw fehler;
+  });
+  return dateienLaden;
+}
+
+// Seitenzahl aus dem erzeugten PDF: Seitenobjekte «/Type /Page» (nicht «/Pages»)
+export function zaehleSeiten(daten) {
+  const text = new TextDecoder('latin1').decode(daten);
+  return (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+}
+
+export async function erzeugePdf(protokoll, opts) {
+  const start = performance.now();
+  const pdfMake = await ladePdfmake();
+  const assets = await ladeDateien(pdfMake, opts.assetUrl);
+  const { definition, ersetzt } = buildDokument({ protokoll, assets, zeit: opts.jetzt ?? new Date() });
+  const blob = await pdfMake.createPdf(definition).getBlob();
+  const seiten = zaehleSeiten(new Uint8Array(await blob.arrayBuffer()));
+  return { blob, bytes: blob.size, seiten, ms: Math.round(performance.now() - start), ersetzt };
+}

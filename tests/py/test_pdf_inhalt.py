@@ -1,0 +1,162 @@
+"""PDF-Dokument (Phase 2, Task 2): Wortgleichheit der geschützten Texte im PDF gegen js/schema.js.
+
+Die PDF werden mit derselben Dokumentbeschreibung (js/pdf/dokument.js) und pdfmake aus vendor/ in Node erzeugt,
+damit der Test ohne Browser läuft. Liegen zusätzlich die Dateien des Browser-Szenarios
+(node tests/e2e/run.cjs pdf-protokoll, Ordner <tmp>/uebergabe-pdf-protokoll/) vor, werden sie genauso geprüft.
+"""
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+from fontTools.ttLib import TTFont
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import check_texte  # noqa: E402
+
+E2E_ORDNER = Path(tempfile.gettempdir()) / "uebergabe-pdf-protokoll"
+
+ERZEUGER = r"""
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const [root, ziel] = process.argv.slice(2);
+globalThis.window = globalThis;
+new Function(fs.readFileSync(path.join(root, 'vendor/pdfmake.min.js'), 'utf8')).call(globalThis);
+const pm = globalThis.pdfMake;
+const imp = (p) => import(pathToFileURL(path.join(root, p)).href);
+const { buildDokument } = await imp('js/pdf/dokument.js');
+const fx = await imp('tests/fixtures/beispiel.js');
+const datei = (p) => fs.readFileSync(path.join(root, 'assets', p));
+const vfs = {};
+for (const s of ['Inter-400.ttf', 'Inter-700.ttf', 'ReemKufi-700.ttf']) vfs[s] = { data: datei('fonts/' + s) };
+pm.addVirtualFileSystem(vfs);
+pm.setFonts({
+  Inter: { normal: 'Inter-400.ttf', bold: 'Inter-700.ttf', italics: 'Inter-400.ttf', bolditalics: 'Inter-700.ttf' },
+  ReemKufi: { normal: 'ReemKufi-700.ttf', bold: 'ReemKufi-700.ttf', italics: 'ReemKufi-700.ttf', bolditalics: 'ReemKufi-700.ttf' },
+});
+const assets = {
+  briefbogen: 'data:image/jpeg;base64,' + datei('img/briefbogen.jpg').toString('base64'),
+  logo: 'data:image/png;base64,' + datei('img/logo.png').toString('base64'),
+  qr: datei('img/qr.svg').toString('utf8'),
+};
+for (const name of ['beispiel', 'leeres', 'extrem']) {
+  const { definition } = buildDokument({ protokoll: fx[name + 'Protokoll'](), assets, zeit: new Date(2026, 11, 17, 10, 15) });
+  fs.writeFileSync(path.join(ziel, name + '.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
+}
+"""
+
+
+def einheitlich(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def pdftext(datei: Path) -> str:
+    return subprocess.run(["pdftotext", "-raw", "-enc", "UTF-8", str(datei), "-"], capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture(scope="module")
+def schema() -> dict:
+    return check_texte.lade_schema()
+
+
+@pytest.fixture(scope="module")
+def node_pdf(tmp_path_factory) -> Path:
+    if not shutil.which("node") or not shutil.which("pdftotext"):
+        pytest.skip("node oder pdftotext fehlt")
+    ordner = tmp_path_factory.mktemp("pdf")
+    skript = ordner / "erzeuge.mjs"
+    skript.write_text(ERZEUGER, encoding="utf-8")
+    subprocess.run(["node", str(skript), str(ROOT), str(ordner)], check=True, capture_output=True, text=True)
+    return ordner
+
+
+def geschuetzte_texte(schema: dict, ausgefuellt: bool = True) -> list[str]:
+    """Alle geschützten Texte, die im PDF stehen müssen, so wie sie gesetzt werden (Titel und Labels in Versalien).
+
+    Ohne Mängel und Nachbestellungen (ausgefuellt=False) fehlen deren Feldbeschriftungen und Spaltenköpfe."""
+    gross = str.upper
+    soll = [r["titel"] + " " + r["text"] if r.get("titel") else r["text"] for r in schema["RECHTSTEXT"]]
+    for e in schema["ENTSCHEIDE"]:
+        soll += [gross(e["titel"]), e["text"]]
+    for g in schema["GEWERKE"]:
+        soll.append(gross(g["titel"]))
+        soll += [p["text"] for p in g["positionen"]]
+    soll += [u["text"] for u in schema["UNTERLAGEN"]]
+    soll += [s["beschreibung"] for s in schema["STATUS"]] + [s["label"] for s in schema["STATUS"]]
+    soll += [p["text"] for p in schema["PRIORITAETEN"]]
+    soll += [a["nr"] + " " + gross(a["titel"]) for a in schema["ABSCHNITTE"]]
+    soll += [gross(f["label"]) for f in schema["FELDER"].values()]
+    if ausgefuellt:
+        soll += [gross(t) for t in schema["MANGEL_FELDER"].values()]
+    t = schema["TEXTE"]
+    soll += [t["untertitel"], t["grundlage"], t["hinweisNachbestellungen"], gross(t["prioTitel"]), gross(t["anwesende"]),
+             gross(t["kopfKunde"]), gross(t["kopfEvenoment"]), gross(t["sigKunde"]), gross(t["sigEvenoment"])]
+    soll += [gross(s) for s in t["anwesendeSpalten"] + t["schluesselSpalten"] + (t["nachbestSpalten"] if ausgefuellt else [])]
+    return soll
+
+
+def fehlende(text: str, soll: list[str]) -> list[str]:
+    flach = einheitlich(text)
+    return [s for s in soll if einheitlich(s) not in flach]
+
+
+def test_beispiel_enthaelt_alle_geschuetzten_texte_wortgleich(node_pdf, schema):
+    assert fehlende(pdftext(node_pdf / "beispiel.pdf"), geschuetzte_texte(schema)) == []
+
+
+def test_leeres_protokoll_enthaelt_alle_geschuetzten_texte(node_pdf, schema):
+    text = pdftext(node_pdf / "leeres.pdf")
+    assert fehlende(text, geschuetzte_texte(schema, ausgefuellt=False)) == []
+    # Bemerkung zum Gewerk erscheint nur, wenn sie ausgefüllt ist
+    assert schema["TEXTE"]["platzhalterBemerkungZu"].upper() not in text
+
+
+def test_extremprotokoll_verliert_keine_eingaben(node_pdf):
+    flach = einheitlich(pdftext(node_pdf / "extrem.pdf"))
+    for n in range(1, 31):
+        assert f"Zeile {n} mit längerem Text zur Vereinbarung." in flach
+    for n in range(1, 21):
+        assert f"Mangel {n}:" in flach
+    assert "W" * 80 in flach.replace(" ", "")
+    assert "?????? Łukasz Šimić ?" in flach
+
+
+@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem"])
+def test_pdf_aus_dem_browser_szenario(name, schema):
+    datei = E2E_ORDNER / f"{name}.pdf"
+    if not datei.exists():
+        pytest.skip(f"{datei} fehlt: zuerst node tests/e2e/run.cjs pdf-protokoll ausführen")
+    assert fehlende(pdftext(datei), geschuetzte_texte(schema, ausgefuellt=name != "leer")) == []
+
+
+def test_bereiche_von_text_js_entsprechen_der_eingebetteten_inter():
+    quelle = (ROOT / "js" / "pdf" / "text.js").read_text(encoding="utf-8")
+    treffer = re.search(r"export const UNTERSTUETZTE_BEREICHE = \[(.*?)\];", quelle, re.S)
+    assert treffer
+    punkte = set()
+    for von, bis in re.findall(r"\[\s*(0x[0-9A-Fa-f]+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\]", treffer.group(1)):
+        punkte.update(range(int(von, 16), int(bis, 16) + 1))
+    for schnitt in ("Inter-400", "Inter-700"):
+        cmap = set(TTFont(ROOT / "assets" / "fonts" / f"{schnitt}.ttf").getBestCmap())
+        assert punkte <= cmap, f"{schnitt}: {sorted(hex(p) for p in punkte - cmap)[:10]}"
+
+
+def test_texte_in_reem_kufi_haben_glyphen(schema):
+    """Titel und Labels stehen in Reem Kufi (Versalien). Jedes Zeichen muss in der Schrift liegen."""
+    cmap = set(TTFont(ROOT / "assets" / "fonts" / "ReemKufi-700.ttf").getBestCmap())
+    texte = [a["titel"] for a in schema["ABSCHNITTE"]] + [g["titel"] for g in schema["GEWERKE"]] + [g["code"] for g in schema["GEWERKE"]]
+    texte += [f["label"] for f in schema["FELDER"].values()] + list(schema["MANGEL_FELDER"].values())
+    texte += [e["titel"] for e in schema["ENTSCHEIDE"]]
+    t = schema["TEXTE"]
+    texte += [t["prioTitel"], t["anwesende"], t["kopfKunde"], t["kopfEvenoment"], t["sigKunde"], t["sigEvenoment"], t["platzhalterBemerkungZu"]]
+    texte += t["anwesendeSpalten"] + t["schluesselSpalten"] + t["nachbestSpalten"] + ["Standübergabeprotokoll", "Mangel 0123456789"]
+    for k in ("entwurfHinweis",):
+        if k in schema["APP_TEXTE"]:
+            texte.append(schema["APP_TEXTE"][k])
+    fehlt = sorted({z for s in texte for z in s.upper() if z != " " and ord(z) not in cmap})
+    assert fehlt == []
