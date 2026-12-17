@@ -46,18 +46,18 @@ export function mailText(felder) {
 
 // Outlook auf iOS nimmt beim Teilen die erste Zeile des Textes als Betreff und ignoriert den Titel. Deshalb steht der
 // Betreff dort als erste Zeile im geteilten Text, danach eine Leerzeile und der eigentliche Text. Android setzt den
-// Betreff aus dem Titel: Dort bleibt die Zeile weg, sonst stünde der Betreff doppelt in der Mail.
+// Betreff aus dem Titel, das Windows-Teilen-Menü nutzt die Zeile nicht: Dort wäre sie nur ein zweites Mal im Text.
 export function teilenText(subject, body, { betreffZeile = true } = {}) {
   return betreffZeile ? `${subject}\n\n${body}` : body;
 }
 
-// Gehört der Betreff als erste Zeile in den geteilten Text? Nur auf Android nicht (dort liefert der Titel den Betreff).
-// Auf dem PC ignoriert das Teilen-Menü beides, dort hilft der Knopf «Betreff kopieren». Android im Desktop-Modus
-// erkennt man an den Client Hints, der UserAgent nennt es dann nicht mehr.
+// Gehört der Betreff als erste Zeile in den geteilten Text? Nur auf Apple-Geräten (iPhone, iPad, Mac), denn nur dort ist
+// der Nutzen belegt (Testmail iPhone-Outlook). Auf Android liefert der Titel den Betreff (Testmail S23), auf dem PC
+// ignoriert das Teilen-Menü beides (Testmail Windows), dort hilft der Knopf «Betreff kopieren». iPadOS meldet sich als
+// «Macintosh». Alles andere, auch Android im Desktop-Modus (UserAgent «Linux»), bekommt die Zeile nicht.
 export function betreffInTextZeile(nav = globalThis.navigator) {
   const ua = typeof nav?.userAgent === 'string' ? nav.userAgent : '';
-  const plattform = typeof nav?.userAgentData?.platform === 'string' ? nav.userAgentData.platform : '';
-  return !(/Android/i.test(ua) || /Android/i.test(plattform));
+  return /iPhone|iPad|iPod|Macintosh/i.test(ua);
 }
 
 export function mailtoUrl(an, subject, body) {

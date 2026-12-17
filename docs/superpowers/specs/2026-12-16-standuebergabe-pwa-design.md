@@ -297,6 +297,8 @@ Entscheide und Verhalten:
 - Hängt das Speichern, wartet «PDF erstellen» und «Jetzt speichern» höchstens 3 Sekunden. Das PDF entsteht dann aus dem Stand auf dem Bildschirm.
 - Dateiname, Betreff und Mailtext wie im Altformular. Beim Teilen steht der Betreff zusätzlich als erste Textzeile (Outlook iOS).
 
+Nachbesserung nach den ersten Gerätetests (17.12.2026): Die Testmails zeigten drei Verhalten beim Teilen. iPhone-Outlook nimmt die erste Textzeile als Betreff (Zeile nötig). Das S23 setzt den Betreff aus dem Titel (die Zeile stünde doppelt im Text). Das Windows-Teilen-Menü übernimmt weder Titel noch Zeile (Betreff leer). Deshalb steht die Betreffzeile nur noch auf Apple-Geräten im geteilten Text. Dazu zeigt die PDF-Karte den Betreff mit dem Knopf «Betreff kopieren», beide Kopierknöpfe sind bei veraltetem PDF gesperrt. Ungeprüft: Gmail und Samsung E-Mail auf Android, Apple Mail auf dem iPhone, iPad, Mac.
+
 Prüfung: 198 Unit-Tests, 57 pytest, 18 E2E-Szenarien (Chromium), `check_texte` ohne Abweichung. Unabhängige Prüfung durch Fable 5.2: keine kritischen Funde, vier wichtige behoben, elf geringe zurückgestellt (Ledger). Beim Gesamtlauf kam ein Fehler aus Phase 1b ans Licht: Der verzögerte Scroll zum fokussierten Feld sprang zu einem Feld ohne Fokus und riss die Seite mitten im Unterschreiben weg. Behoben.
 
 Nicht geprüft: iOS und Android (Teilen in Outlook, Gmail, Apple Mail, Download in der installierten iOS-App, Dateiname mit «Ü»), Aussehen des PDF auf echten Geräten.

@@ -88,25 +88,25 @@ test('teilenText: ohne Betreffzeile steht nur der Text da (Android liefert den B
   assert.equal(teilenText('Betreff X', 'Text Y', {}), 'Betreff X\n\nText Y', 'Standard bleibt die Betreffzeile (iPhone)');
 });
 
-test('betreffInTextZeile: nur auf Android entfällt die Zeile, auf iPhone, iPad, Windows und Mac bleibt sie', () => {
+test('betreffInTextZeile: nur auf Apple-Geräten steht der Betreff als erste Zeile (dort nutzt Outlook sie als Betreff)', () => {
   const ua = {
-    s23: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
     iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1',
     ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Safari/605.1.15',
-    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+    mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
   };
-  assert.equal(betreffInTextZeile({ userAgent: ua.s23 }), false);
-  assert.equal(betreffInTextZeile({ userAgent: ua.iphone }), true);
-  assert.equal(betreffInTextZeile({ userAgent: ua.ipad }), true);
-  assert.equal(betreffInTextZeile({ userAgent: ua.windows }), true);
+  for (const [name, wert] of Object.entries(ua)) assert.equal(betreffInTextZeile({ userAgent: wert }), true, name);
 });
 
-test('betreffInTextZeile: auch die Plattform der Client Hints zählt (Android im Desktop-Modus), fehlende Angaben ergeben die Zeile', () => {
-  assert.equal(betreffInTextZeile({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130', userAgentData: { platform: 'Android' } }), false);
-  assert.equal(betreffInTextZeile({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', userAgentData: { platform: 'Windows' } }), true);
-  assert.equal(betreffInTextZeile({}), true);
-  assert.equal(betreffInTextZeile(undefined), true);
-  assert.equal(betreffInTextZeile({ userAgent: 42 }), true);
+test('betreffInTextZeile: auf Android, Windows, Linux und ohne Angabe steht keine Betreffzeile im Text', () => {
+  const ua = {
+    s23: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+    androidDesktopModus: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+  };
+  for (const [name, wert] of Object.entries(ua)) assert.equal(betreffInTextZeile({ userAgent: wert }), false, name);
+  assert.equal(betreffInTextZeile({}), false);
+  assert.equal(betreffInTextZeile(undefined), false);
+  assert.equal(betreffInTextZeile({ userAgent: 42 }), false);
 });
 
 test('mailtoUrl: Adresse, Umlaute und Zeilenumbrüche sind kodiert', () => {

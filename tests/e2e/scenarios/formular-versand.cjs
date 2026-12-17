@@ -82,7 +82,8 @@ module.exports = {
   name: 'formular-versand',
   async run({ browser, baseUrl }) {
     // ---- (a) Jetzt speichern, PDF erstellen, Karte
-    let s = await neueSeite(browser, {});
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+    let s = await neueSeite(browser, { userAgent: IPHONE });
     let page = s.page;
     await s.seed(baseUrl);
     assert.equal(await page.locator('#pdf-karte').isVisible(), false, 'Karte vor dem Erstellen sichtbar');
@@ -257,6 +258,20 @@ module.exports = {
     assert.ok(android.text.endsWith('Freundliche Grüsse\nMax Beispiel\nEVENOMENT AG'));
     await s.context.close();
 
+    // ---- (m2) Windows und Linux: der Teilen-Dialog nutzt die erste Zeile nicht, sie stünde nur doppelt im Text
+    const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+    s = await neueSeite(browser, { userAgent: WINDOWS });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    await page.locator('#pdf-teilen').click();
+    await page.locator('#pdf-status', { hasText: 'PDF an das Teilen-Menü übergeben.' }).waitFor();
+    const windows = (await page.evaluate(() => window.__test.geteilt))[0];
+    assert.equal(windows.title, BETREFF);
+    assert.ok(!windows.text.includes(BETREFF), 'Betreff steht im Text, obwohl Windows die Zeile nicht nutzt');
+    await s.context.close();
+
     // ---- (n) Betreff und Adresse kopieren, auch wenn die Zwischenablage fehlt oder ablehnt
     s = await neueSeite(browser, {});
     page = s.page;
@@ -271,6 +286,14 @@ module.exports = {
     assert.deepEqual(await page.evaluate(() => window.__test.kopiert), [BETREFF, 'kundin@example.com']);
     // Kopieren ändert nichts am PDF: Teilen bleibt aktiv
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true);
+    // Veraltetes PDF: Betreff und Adresse sind überholt und lassen sich nicht mehr kopieren
+    await page.locator('#f-messe').fill('Andere Messe 2028');
+    await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
+    for (const id of ['pdf-betreff-kopieren', 'pdf-adresse-kopieren']) assert.equal(await page.locator(`#${id}`).isDisabled(), true, `${id} bei veraltetem PDF aktiv`);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
+    assert.equal(await page.locator('#pdf-betreff').textContent(), 'Standübergabeprotokoll Andere Messe 2028, Stand C 117, Muster AG', 'Betreff nach neuem PDF');
+    for (const id of ['pdf-betreff-kopieren', 'pdf-adresse-kopieren']) assert.equal(await page.locator(`#${id}`).isEnabled(), true, `${id} nach neuem PDF gesperrt`);
     await s.context.close();
     for (const clipboard of ['fehler', 'weg']) {
       s = await neueSeite(browser, { clipboard });

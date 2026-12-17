@@ -94,6 +94,9 @@ export function baueVersand(ctx, { flush }) {
     teilen.disabled = gesperrt || teilenLaeuft;
     laden.disabled = gesperrt;
     mail.disabled = gesperrt;
+    // Betreff und Adresse stammen vom Stand beim Erstellen: bei veraltetem PDF sind sie überholt
+    betreffKopieren.disabled = gesperrt;
+    kopieren.disabled = gesperrt;
   }
 
   // Die Sperre während des Teilens ist nur ein Zusatzschutz (ein zweiter Aufruf gilt ohnehin als Abbruch). Kommt share()
