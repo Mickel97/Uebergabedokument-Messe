@@ -806,6 +806,7 @@ export const APP_TEXTE = {
   "labelBildtext": "Bildunterschrift",
   "fotoHinweisPersonen": "Bitte keine Personen fotografieren.",
   "fotoWirdVerarbeitet": "Foto wird verarbeitet.",
+  "fotoWirdVerarbeitetN": "Foto {i} von {n} wird verarbeitet.",
   "fotoFehler": "Das Foto konnte nicht gespeichert werden. {grund}",
   "fotosGesamt": "Fotos: {n}, zusammen {gr}.",
   "fotosZuGross": "Die Fotos sind zusammen sehr gross. Ein PDF über 15 MB lässt sich oft nicht per Mail verschicken. Bitte weniger oder kleinere Fotos verwenden.",

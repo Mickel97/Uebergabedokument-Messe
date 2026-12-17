@@ -159,3 +159,24 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .pruefhinweise:empty{display:none}
 .hinweisbox{margin:8px 0; padding:10px 14px; background:var(--beige-hell); border-left:3px solid var(--beige); font-size:14px}
 .empfaenger{margin:10px 0 2px; font-size:14px}
+
+/* Fotos je Mangel */
+.fotos{margin-top:14px; padding-top:10px; border-top:1px solid var(--linie-fein); min-width:0}
+.foto-kopf{display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; margin-bottom:6px}
+.foto-kopf b{font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--text-2); font-size:13px}
+.foto-hinweis{font-size:13px; color:var(--text-2)}
+.fotos .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0}
+.fotos .foto-feld{position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none}
+.foto-status{margin:4px 0; font-size:14px; min-height:0}
+.foto-status:empty{display:none}
+.fotoliste{list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
+.fotoliste li{min-width:0; display:flex; flex-direction:column; gap:4px; border:1px solid var(--linie-fein); padding:6px}
+.foto-bild{display:flex; align-items:center; justify-content:center; min-height:90px; background:var(--feld)}
+.foto-bild img{display:block; max-width:100%; max-height:120px; width:auto; height:auto; object-fit:contain}
+.foto-fehlt{font-size:13px; color:var(--text-2); padding:8px; text-align:center}
+.bildtext-etikett{font-size:11px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-2)}
+.fotoliste input.bildtext{padding:6px 8px; min-height:40px}
+.fotoliste .foto-entfernen{align-self:flex-start}
+#fotos-gesamt{margin:8px 0 0; font-size:14px}
+#fotos-warnung[hidden]{display:none}
+#pdf-gross[hidden]{display:none}

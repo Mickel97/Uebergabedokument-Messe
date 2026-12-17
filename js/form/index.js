@@ -2,12 +2,13 @@
 import { createAutosave, flushMitZeitgrenze } from '../autosave.js';
 import { createDb } from '../db.js';
 import { describeError } from '../errors.js';
-import { aktualisiereZeit, neuesProtokoll } from '../protokoll.js';
+import { aktualisiereZeit, fotoUebersicht, neuesProtokoll } from '../protokoll.js';
 import { ABSCHNITTE, APP_TEXTE, TEXTE } from '../schema.js';
 import { baueAbnahme, baueNachbestellungen } from './abnahme.js';
 import { baueCheckliste, gewerkeAufUndZu } from './checkliste.js';
 import { el } from './dom.js';
 import { baueEinweisung } from './einweisung.js';
+import { gibFotoUrlsFrei } from './fotos.js';
 import { baueMaengel } from './maengel.js';
 import { baueKontakte, baueStanddaten } from './standdaten.js';
 import { baueUnterschriften } from './unterschriften.js';
@@ -71,6 +72,19 @@ export async function mountFormular(host) {
   }
   protokoll ??= neuesProtokoll();
 
+  // Verwaiste Bilder (ohne Verweis im Protokoll, etwa nach einem Abbruch zwischen dem Speichern von Bild und Protokoll)
+  // werden gelöscht, bevor das Formular bedient werden kann.
+  try {
+    const behalten = new Set(fotoUebersicht(protokoll).ids);
+    for (const id of await db.fotoIds(protokoll.id)) if (!behalten.has(id)) await db.loescheFoto(id);
+  } catch {
+    // Das Aufräumen ist nur Pflege: ein Fehler darf das Öffnen nicht verhindern.
+  }
+  if (meinLauf !== lauf) {
+    db.schliesse?.();
+    return;
+  }
+
   const status = el('p', { id: 'speicherstatus', class: 'status', role: 'status', text: APP_TEXTE.automatischGespeichert });
   const fehlerBox = el('p', { id: 'speicherfehler', class: 'speicherfehler', role: 'alert', hidden: true });
   const zeigeFehler = (text) => {
@@ -93,6 +107,11 @@ export async function mountFormular(host) {
   });
 
   const ctx = {
+    db,
+    // Entwurf sichern mit Zeitgrenze: «fertig» oder «zeitgrenze» (hängendes Speichern blockiert die Oberfläche nie)
+    flush: () => flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000),
+    fotoUrls: new Set(),
+    fotoSummeAktualisieren: () => {},
     protokoll,
     gewerkOffen: new Set(),
     gewerkHosts: [],
@@ -234,6 +253,7 @@ export async function mountFormular(host) {
     wurzel.removeEventListener('focusin', beiFokus);
     window.visualViewport?.removeEventListener('resize', beiViewport);
     ctx.pads.forEach((p) => p.zerstoere());
+    gibFotoUrlsFrei(ctx);
     versand.zerstoere();
     autosave.flush();
     aufraeumen = null;

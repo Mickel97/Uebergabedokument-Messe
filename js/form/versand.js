@@ -1,6 +1,7 @@
 // Block «PDF und Versand» im Formular: PDF erstellen, danach als eigener Tipp teilen, herunterladen oder den Mailtext öffnen.
 // Das erzeugte PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, ist es veraltet und wird nie verschickt.
 import { flushMitZeitgrenze } from '../autosave.js';
+import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
 import { betreff, betreffInTextZeile, dateiname, istComputer, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
@@ -49,6 +50,7 @@ export function baueVersand(ctx, { flush }) {
   const name = el('p', { id: 'pdf-name', class: 'status' });
   const veraltetHinweis = el('p', { id: 'pdf-veraltet', class: 'speicherfehler', role: 'status', text: APP_TEXTE.pdfVeraltet, hidden: true });
   const ersetztHinweis = el('p', { id: 'pdf-ersetzt', class: 'hinweisbox', role: 'status', hidden: true });
+  const grossHinweis = el('p', { id: 'pdf-gross', class: 'hinweisbox', role: 'status', text: APP_TEXTE.fotosZuGross, hidden: true });
   const hinweisListe = el('ul', { id: 'pdf-hinweise', class: 'pruefhinweise' });
   const adresse = el('span', { id: 'pdf-adresse' });
   const adressZeile = el('p', { class: 'empfaenger' }, el('b', { text: `${APP_TEXTE.empfaenger}: ` }), adresse, ' ', kopieren);
@@ -66,6 +68,7 @@ export function baueVersand(ctx, { flush }) {
     name,
     veraltetHinweis,
     ersetztHinweis,
+    grossHinweis,
     hinweisListe,
     betreffZeile,
     adressZeile,
@@ -135,7 +138,7 @@ export function baueVersand(ctx, { flush }) {
       const stand = structuredClone(ctx.protokoll);
       const jetzt = new Date();
       const erzeuge = await ladeErzeuger();
-      const r = await erzeuge(stand, { assetUrl, jetzt });
+      const r = await erzeuge(stand, { assetUrl, jetzt, ladeFoto: async (id) => (await ctx.db.ladeFoto(id))?.data ?? null });
       const dateiName = dateiname(stand.fields, jetzt);
       const betr = betreff(stand.fields);
       pdf = {
@@ -151,6 +154,7 @@ export function baueVersand(ctx, { flush }) {
       // Während der Erstellung weitergetippt: das neue PDF ist beim Erscheinen schon veraltet.
       veraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
       info.textContent = APP_TEXTE.pdfErstellt.replace('{gr}', formatBytes(r.bytes)).replace('{n}', String(r.seiten));
+      grossHinweis.hidden = r.bytes <= PDF_WARNUNG_BYTES;
       info.dataset.bytes = String(r.bytes);
       info.dataset.seiten = String(r.seiten);
       name.textContent = dateiName;

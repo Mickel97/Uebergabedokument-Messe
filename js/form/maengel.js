@@ -1,8 +1,11 @@
 // Abschnitt 06 Mängelliste: Karten mit Gewerk, Ort, Beschreibung, Priorität, Frist, Verantwortlich, erledigt, Visum.
-// Fotos folgen in Phase 3.
-import { GEWERKE, MANGEL_FELDER, PRIORITAETEN, TEXTE, VERANTWORTLICH } from '../schema.js';
-import { entferneZeile, fuegeZeileHinzu, setzeZeile } from '../protokoll.js';
+// Fotos je Mangel: js/form/fotos.js.
+import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PRIORITAETEN, TEXTE, VERANTWORTLICH } from '../schema.js';
+import { PDF_WARNUNG_BYTES } from '../foto.js';
+import { formatBytes } from '../format.js';
+import { entferneZeile, fotoUebersicht, fuegeZeileHinzu, setzeZeile } from '../protokoll.js';
 import { bindeEingabe, el } from './dom.js';
+import { baueFotos, gibFotoUrlsFrei } from './fotos.js';
 
 function legende() {
   return el(
@@ -32,10 +35,14 @@ function feld(ctx, m, schluessel, spanne, art) {
 
 function karte(ctx, m, nummer, neuZeichnen) {
   const entfernen = el('button', { type: 'button', class: 'small ghost', text: TEXTE.knopfEntfernen });
-  entfernen.addEventListener('click', () => {
+  entfernen.addEventListener('click', async () => {
+    const fotoIds = (m.fotos ?? []).map((f) => f.id);
+    if (fotoIds.length && !window.confirm(APP_TEXTE.rueckfrageMangelMitFotos)) return;
     entferneZeile(ctx.protokoll, 'maengel', m.id);
     ctx.aenderung();
     neuZeichnen();
+    // Die Bilder erst löschen, wenn das Protokoll ohne den Mangel gesichert ist
+    if (fotoIds.length && (await ctx.flush()) === 'fertig') for (const id of fotoIds) await ctx.db.loescheFoto(id).catch(() => {});
   });
   const prio = el('div', { class: 'prio', role: 'radiogroup' });
   for (const p of PRIORITAETEN) {
@@ -62,14 +69,26 @@ function karte(ctx, m, nummer, neuZeichnen) {
       feld(ctx, m, 'erledigt', 4),
       feld(ctx, m, 'visum', 4),
     ),
+    baueFotos(ctx, m),
   );
 }
 
 export function baueMaengel(ctx) {
   const liste = el('div', { id: 'maengelliste' });
+  // Gesamtgrösse aller Fotos mit Warnung ab 15 MB (so gross wird auch das PDF)
+  const gesamt = el('p', { id: 'fotos-gesamt', class: 'status', hidden: true });
+  const warnung = el('p', { id: 'fotos-warnung', class: 'hinweisbox', role: 'status', text: APP_TEXTE.fotosZuGross, hidden: true });
+  ctx.fotoSummeAktualisieren = () => {
+    const u = fotoUebersicht(ctx.protokoll);
+    gesamt.hidden = u.anzahl === 0;
+    gesamt.textContent = u.anzahl ? APP_TEXTE.fotosGesamt.replace('{n}', String(u.anzahl)).replace('{gr}', formatBytes(u.bytes)) : '';
+    warnung.hidden = u.bytes <= PDF_WARNUNG_BYTES;
+  };
   const zeichne = (fokusId) => {
+    gibFotoUrlsFrei(ctx);
     liste.replaceChildren(...ctx.protokoll.maengel.map((m, i) => karte(ctx, m, i + 1, zeichne)));
     if (fokusId) liste.querySelector(`.mangel[data-id="${fokusId}"] [data-feld="ort"]`)?.focus();
+    ctx.fotoSummeAktualisieren();
   };
   const hinzufuegen = el('button', { type: 'button', class: 'small zeilenknopf', text: TEXTE.knopfMangel });
   hinzufuegen.addEventListener('click', () => {
@@ -78,5 +97,5 @@ export function baueMaengel(ctx) {
     zeichne(m.id);
   });
   zeichne();
-  return [legende(), liste, hinzufuegen];
+  return [legende(), liste, hinzufuegen, gesamt, warnung];
 }

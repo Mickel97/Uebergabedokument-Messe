@@ -5,7 +5,7 @@
 
 /*PRECACHE-START*/
 // Generiert von tools/build_sw.py, nicht von Hand ändern.
-const CACHE = 'uebergabe-aa29a94f';
+const CACHE = 'uebergabe-0954afd4';
 const FILES = [
   './',
   './assets/LICENSES.md',
@@ -36,6 +36,7 @@ const FILES = [
   './js/form/checkliste.js',
   './js/form/dom.js',
   './js/form/einweisung.js',
+  './js/form/fotos.js',
   './js/form/index.js',
   './js/form/listen.js',
   './js/form/maengel.js',
