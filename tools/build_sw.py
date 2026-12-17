@@ -2,8 +2,8 @@
 """Schreibt Dateiliste und Inhalts-Hash in sw.js und die Versionsnummer in js/version.js.
 
 Aufruf:
-    python3 tools/build_sw.py --label 1a            sw.js und js/version.js neu schreiben
-    python3 tools/build_sw.py --label 1a --check    nur prüfen, Exit-Code 1 wenn nicht aktuell
+    python3 tools/build_sw.py --label 1b            sw.js und js/version.js neu schreiben
+    python3 tools/build_sw.py --label 1b --check    nur prüfen, Exit-Code 1 wenn nicht aktuell
 
 Die Liste steht direkt in sw.js zwischen /*PRECACHE-START*/ und /*PRECACHE-END*/.
 Eine separate Listen-Datei könnte aus dem HTTP-Cache kommen (GitHub Pages: max-age=600).

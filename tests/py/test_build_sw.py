@@ -186,7 +186,7 @@ def test_ohne_marker_fehler(repo):
 
 def test_echtes_repo_ist_aktuell():
     """Freigabeprüfung: sw.js und js/version.js passen zum Stand der Dateien."""
-    assert build_sw.is_current(ROOT, "1a"), "python3 tools/build_sw.py --label 1a ausführen"
+    assert build_sw.is_current(ROOT, "1b"), "python3 tools/build_sw.py --label 1b ausführen"
 
 
 def _git(repo: Path, *args: str) -> None:
