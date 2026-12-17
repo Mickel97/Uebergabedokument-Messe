@@ -1,6 +1,7 @@
 // PDF des Protokolls im Browser erzeugen: pdfmake bei Bedarf laden, Schriften und Bilder einmal lesen und über
 // das virtuelle Dateisystem übergeben (pdfmake ruft zur Laufzeit nichts ab), Dokument bauen, Blob liefern.
-import { buildDokument, istGedruckt } from './dokument.js';
+import { mangelHatInhalt } from '../protokoll.js';
+import { buildDokument } from './dokument.js';
 
 const SCHRIFTEN = ['Inter-400.ttf', 'Inter-700.ttf', 'ReemKufi-700.ttf'];
 const SCHRIFT_FAMILIEN = {
@@ -85,7 +86,7 @@ export async function ladeFotos(protokoll, ladeFoto) {
   const fotos = {};
   const fehlend = [];
   if (typeof ladeFoto !== 'function') return { fotos, fehlend };
-  const ids = [...new Set(protokoll.maengel.filter(istGedruckt).flatMap((m) => (m.fotos ?? []).map((f) => f.id)))];
+  const ids = [...new Set(protokoll.maengel.filter(mangelHatInhalt).flatMap((m) => (m.fotos ?? []).map((f) => f.id)))];
   for (const id of ids) {
     let daten = null;
     try {

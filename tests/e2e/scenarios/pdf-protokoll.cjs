@@ -214,7 +214,7 @@ module.exports = {
       const fehlt = pruefeGrundlagen(f.datei, f.daten, rf);
       assert.deepEqual(rf.fehlendeFotos, ['foto-2']);
       pruefeFotos(f.datei, fehlt.seiten, [1, 3], fo);
-      assert.ok(fehlt.text.includes(schema.APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar'), 'Platzhalter');
+      assert.ok(fehlt.text.includes(schema.APP_TEXTE.fotoFehlt), 'Platzhalter');
       assert.ok(fehlt.text.includes('Bildtext 2'), 'Bildunterschrift des fehlenden Fotos');
 
       // ---------- Fotos: 10 Fotos in einem Mangel, CPU 4-fach gedrosselt ----------

@@ -17,7 +17,18 @@ async function seed(page, baseUrl) {
     const { createDb } = await import('./js/db.js');
     const fx = await import('./tests/fixtures/beispiel.js');
     const db = createDb();
-    await db.speichere(fx.beispielProtokoll());
+    const p = fx.beispielProtokoll();
+    // Drei Fotos am ersten Mangel (Bilder im Foto-Store, Metadaten im Protokoll)
+    const fotos = await import('./tests/fixtures/fotos.js');
+    const { fuegeFotoHinzu, setzeFotoText } = await import('./js/protokoll.js');
+    for (const n of [1, 2, 3]) {
+      const bytes = fotos.fotoBytes(n);
+      const { breite, hoehe } = fotos.fotoMasse(n);
+      const z = fuegeFotoHinzu(p, p.maengel[0].id, { id: `foto-${n}`, bytes: bytes.length, breite, hoehe });
+      setzeFotoText(p, p.maengel[0].id, z.id, `Bildtext ${n}`);
+      await db.speichereFoto({ id: z.id, protokollId: p.id, mangelId: p.maengel[0].id, data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), bytes: bytes.length, typ: 'image/jpeg' });
+    }
+    await db.speichere(p);
     db.schliesse();
   });
   await page.goto(`${baseUrl}#protokoll`);
@@ -61,6 +72,13 @@ module.exports = {
       assert.ok(text.includes(erwartet), `«${erwartet}» fehlt im PDF`);
     }
     assert.ok(/Seite 1 von \d+/.test(text), 'Seitenzahl fehlt');
+    // Die drei Fotos stehen unverändert im PDF, mit ihren Bildunterschriften
+    const liste = execFileSync('pdfimages', ['-list', ziel1], { encoding: 'utf8' });
+    for (const [b, h] of [[800, 600], [600, 800], [600, 600]]) {
+      assert.equal(liste.split('\n').filter((z) => new RegExp(`\\bimage\\s+${b}\\s+${h}\\b`).test(z)).length, 1, `Foto ${b}x${h} fehlt oder doppelt`);
+    }
+    for (const n of [1, 2, 3]) assert.ok(text.includes(`Bildtext ${n}`), `Bildtext ${n} fehlt im PDF`);
+    assert.equal(await page.locator('#pdf-fotos-fehlen').isVisible(), false);
     // Eingaben aus dem Formular landen im PDF: Feld ändern, neu erstellen
     await page.locator('#f-halle').fill('Halle Süd 4');
     await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
@@ -79,7 +97,8 @@ module.exports = {
     });
     const fremd = [];
     kaltSeite.on('request', (r) => {
-      if (!r.url().startsWith(baseUrl.slice(0, baseUrl.indexOf('/', 8)))) fremd.push(r.url());
+      // blob: (Foto-Vorschau) und data: sind lokale Daten, keine Anfragen ins Netz
+      if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseUrl.slice(0, baseUrl.indexOf('/', 8)))) fremd.push(r.url());
     });
     await kaltSeite.goto(baseUrl);
     await kaltSeite.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
@@ -88,7 +107,7 @@ module.exports = {
     const ziel3 = path.join(tmp, 'offline.pdf');
     await erstelleUndLade(kaltSeite, ziel3);
     const offlineText = pdftotext(ziel3);
-    assert.ok(offlineText.includes('Probemesse 2027') && offlineText.includes('Kratzer im Lack'), 'Offline erstelltes PDF unvollständig');
+    assert.ok(offlineText.includes('Probemesse 2027') && offlineText.includes('Kratzer im Lack') && offlineText.includes('Bildtext 3'), 'Offline erstelltes PDF unvollständig');
     assert.ok(/Seite 1 von \d+/.test(offlineText), 'Offline: Seitenzahl fehlt');
     assert.deepEqual(fremd, [], 'Anfragen an fremde Adressen');
     await kalt.close();

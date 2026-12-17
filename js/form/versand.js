@@ -50,6 +50,7 @@ export function baueVersand(ctx, { flush }) {
   const name = el('p', { id: 'pdf-name', class: 'status' });
   const veraltetHinweis = el('p', { id: 'pdf-veraltet', class: 'speicherfehler', role: 'status', text: APP_TEXTE.pdfVeraltet, hidden: true });
   const ersetztHinweis = el('p', { id: 'pdf-ersetzt', class: 'hinweisbox', role: 'status', hidden: true });
+  const fotosFehlenHinweis = el('p', { id: 'pdf-fotos-fehlen', class: 'hinweisbox', role: 'status', hidden: true });
   const grossHinweis = el('p', { id: 'pdf-gross', class: 'hinweisbox', role: 'status', text: APP_TEXTE.fotosZuGross, hidden: true });
   const hinweisListe = el('ul', { id: 'pdf-hinweise', class: 'pruefhinweise' });
   const adresse = el('span', { id: 'pdf-adresse' });
@@ -68,6 +69,7 @@ export function baueVersand(ctx, { flush }) {
     name,
     veraltetHinweis,
     ersetztHinweis,
+    fotosFehlenHinweis,
     grossHinweis,
     hinweisListe,
     betreffZeile,
@@ -155,6 +157,9 @@ export function baueVersand(ctx, { flush }) {
       veraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
       info.textContent = APP_TEXTE.pdfErstellt.replace('{gr}', formatBytes(r.bytes)).replace('{n}', String(r.seiten));
       grossHinweis.hidden = r.bytes <= PDF_WARNUNG_BYTES;
+      const fehlend = r.fehlendeFotos?.length ?? 0;
+      fotosFehlenHinweis.hidden = fehlend === 0;
+      fotosFehlenHinweis.textContent = fehlend ? APP_TEXTE.pdfFotosFehlen.replace('{n}', String(fehlend)) : '';
       info.dataset.bytes = String(r.bytes);
       info.dataset.seiten = String(r.seiten);
       name.textContent = dateiName;

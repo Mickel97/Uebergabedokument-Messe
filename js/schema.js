@@ -812,6 +812,7 @@ export const APP_TEXTE = {
   "fotosZuGross": "Die Fotos sind zusammen sehr gross. Ein PDF über 15 MB lässt sich oft nicht per Mail verschicken. Bitte weniger oder kleinere Fotos verwenden.",
   "rueckfrageMangelMitFotos": "Dieser Mangel hat Fotos. Mangel samt Fotos entfernen?",
   "fotoFehlt": "Foto nicht verfügbar",
+  "pdfFotosFehlen": "Fehlende Fotos: {n}. Sie erscheinen im PDF als «Foto nicht verfügbar».",
   "betreffLabel": "Betreff",
   "knopfBetreffKopieren": "Betreff kopieren",
   "betreffKopiert": "Betreff kopiert.",

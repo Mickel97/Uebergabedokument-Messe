@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { FOTO_JPEGS, fotoBytes, fotoDatenUrl, fotoNummer } from '../fixtures/fotos.js';
 import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
-import { fuegeZeileHinzu, setzeZeile, zaehler } from '../../js/protokoll.js';
+import { fuegeZeileHinzu, mangelHatInhalt, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { FARBE, FOTO, mm } from '../../js/pdf/masse.js';
-import { buildDokument, istGedruckt } from '../../js/pdf/dokument.js';
+import { buildDokument } from '../../js/pdf/dokument.js';
 import { ladeFotos, zaehleSeiten } from '../../js/pdf/erzeuge.js';
 
 const ASSETS = {
@@ -397,7 +397,7 @@ test('buildDokument: unbrauchbare Unterschrift bricht nicht ab, das Feld bleibt 
 
 // ---------- Fotos (Phase 3, Task 3) ----------
 
-const FOTO_FEHLT = APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar';
+const FOTO_FEHLT = APP_TEXTE.fotoFehlt;
 // assets.fotos für alle Fotos eines Protokolls (oder nur für die angegebenen IDs)
 const fotoAssets = (p, nur) => Object.fromEntries(p.maengel.flatMap((m) => m.fotos ?? [])
   .filter((f) => !nur || nur.includes(f.id)).map((f) => [f.id, fotoDatenUrl(fotoNummer(f.id))]));
@@ -491,9 +491,9 @@ test('Fotos: ein Mangel nur mit einem Foto wird gedruckt, ohne Foto nicht', () =
   const b = fuegeZeileHinzu(p, 'maengel');
   a.fotos = [{ id: 'foto-1', bytes: fotoBytes(1).length, breite: 800, hoehe: 600, bildtext: '' }];
   b.fotos = [];
-  assert.equal(istGedruckt(a), true);
-  assert.equal(istGedruckt(b), false);
-  assert.equal(istGedruckt({ ...b, fotos: undefined }), false);
+  assert.equal(mangelHatInhalt(a), true);
+  assert.equal(mangelHatInhalt(b), false);
+  assert.equal(mangelHatInhalt({ ...b, fotos: undefined }), false);
   const { definition } = mitFotos(p);
   assert.ok(mitId(definition, 'mangel-1'));
   assert.equal(mitId(definition, 'mangel-2'), undefined);

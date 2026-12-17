@@ -18,13 +18,9 @@ const ENTWURF = APP_TEXTE.entwurfHinweis;
 const KEINE_MAENGEL = APP_TEXTE.keineMaengel;
 const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen;
 const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
-// Übergang bis zur Zusammenführung mit Phase 3, Task 1: dann kommen beide Texte nur aus dem Schema
-const FOTOS_TITEL = APP_TEXTE.fotosTitel ?? 'Fotos';
-const FOTO_FEHLT = APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar';
+const FOTOS_TITEL = APP_TEXTE.fotosTitel;
+const FOTO_FEHLT = APP_TEXTE.fotoFehlt;
 
-// Wird der Mangel gedruckt? Wie mangelHatInhalt, dazu zählt ein Foto als Inhalt.
-// Übergang: nach der Zusammenführung mit Phase 3, Task 1 enthält mangelHatInhalt die Foto-Regel selbst.
-export const istGedruckt = (m) => mangelHatInhalt(m) || m.fotos?.length > 0;
 
 const abschnitt = Object.fromEntries(ABSCHNITTE.map((a) => [a.id, a]));
 const kopf = (id) => abschnittKopf(abschnitt[id].nr, abschnitt[id].titel);
@@ -218,7 +214,7 @@ function mangelKarte(m, nummer, t, bild) {
 
 function maengel(p, t, bild) {
   const legende = prioLegende();
-  const gefuellt = p.maengel.filter(istGedruckt); // leere Mängel fallen weg wie leere Nachbestellungen
+  const gefuellt = p.maengel.filter(mangelHatInhalt); // leere Mängel fallen weg wie leere Nachbestellungen
   if (!gefuellt.length) return [mitKopf(kopf('maengel'), legende, { id: 'keine-maengel', text: KEINE_MAENGEL, color: FARBE.grau, margin: [0, px(4), 0, 0] })];
   const karten = gefuellt.map((m, i) => mangelKarte(m, i + 1, t, bild));
   // Kopf, Legende und erste Karte zusammen; ist die erste Karte zu lang, bleibt nur die Legende beim Kopf

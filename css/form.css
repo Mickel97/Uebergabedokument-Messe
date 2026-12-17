@@ -180,3 +180,4 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 #fotos-gesamt{margin:8px 0 0; font-size:14px}
 #fotos-warnung[hidden]{display:none}
 #pdf-gross[hidden]{display:none}
+#pdf-fotos-fehlen[hidden]{display:none}
