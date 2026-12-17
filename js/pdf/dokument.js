@@ -7,9 +7,9 @@ import { istBrauchbaresBild } from '../bild.js';
 import { mangelHatInhalt, zaehler } from '../protokoll.js';
 import {
   abschnittKopf, auswahlpunkt, beigeBlock, feld, fotoZeile, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
-  ohneRahmenLayout, prioMarke, raster, zeilenabstand, zwischentitel,
+  ohneRahmenLayout, prioMarke, raster, schreibfeld, zeilenabstand, zwischentitel,
 } from './bausteine.js';
-import { ABSTAND, DECKKRAFT, FARBE, FOTO, INHALT, LOGO, PT, RAND, SEITE, px } from './masse.js';
+import { ABSTAND, DECKKRAFT, FARBE, FOTO, INHALT, LOGO, PT, RAND, SEITE, VORLAGE, px } from './masse.js';
 import { formatDatum, formatZeit } from '../format.js';
 import { gross, textSammler } from './text.js';
 
@@ -34,10 +34,11 @@ const zwei = (n) => String(n).padStart(2, '0');
 // deshalb nicht zusammengehalten, damit sie normal über die Seite laufen.
 const ZUSAMMENHALTEN_BIS = 1200;
 
-function standdaten(f, t) {
+// hoehe: nur in der Druckvorlage, Höhe der leeren Felder für Handschrift
+function standdaten(f, t, hoehe) {
   const w = (k) => t(f[k]);
   const d = (k) => formatDatum(f[k]);
-  const z = (titel, wert, spanne, opts = {}) => ({ titel: FELDER[titel].label, wert, spanne, ...opts });
+  const z = (titel, wert, spanne, opts = {}) => ({ titel: FELDER[titel].label, wert, spanne, hoehe, ...opts });
   return raster([
     [z('messe', w('messe'), 6), z('gelaende', w('gelaende'), 6)],
     [z('halle', w('halle'), 3), z('standnr', w('standnr'), 3), z('standname', w('standname'), 6)],
@@ -46,10 +47,13 @@ function standdaten(f, t) {
   ]);
 }
 
-function kontakte(p, t) {
+// hoehe: nur in der Druckvorlage, dann leere Felder dieser Höhe und VORLAGE.anwesende leere Zeilen
+function kontakte(p, t, hoehe) {
   const f = p.fields;
-  const z = (k, spanne) => ({ titel: FELDER[k].label, wert: t(f[k]), spanne });
-  const anwesende = p.anw.filter((a) => a.name || a.firma || a.funktion).map((a) => [t(a.name), t(a.firma), t(a.funktion)]);
+  const z = (k, spanne) => ({ titel: FELDER[k].label, wert: t(f[k]), spanne, hoehe });
+  const anwesende = hoehe
+    ? Array.from({ length: VORLAGE.anwesende }, () => ['', '', ''])
+    : p.anw.filter((a) => a.name || a.firma || a.funktion).map((a) => [t(a.name), t(a.firma), t(a.funktion)]);
   return [
     zwischentitel(TEXTE.kopfKunde),
     ...raster([[z('k_firma', 6), z('k_name', 6)], [z('k_funktion', 4), z('k_tel', 4), z('k_mail', 4)]]),
@@ -58,7 +62,7 @@ function kontakte(p, t) {
     {
       stack: [
         zwischentitel(TEXTE.anwesende, [0, px(14), 0, px(6)]),
-        liste('anwesende', TEXTE.anwesendeSpalten, [35, 30], anwesende.length ? anwesende : [['', '', '']]),
+        liste('anwesende', TEXTE.anwesendeSpalten, [35, 30], anwesende.length ? anwesende : [['', '', '']], hoehe ? { zeile: VORLAGE.zeile } : undefined),
       ],
       unbreakable: anwesende.length < 12,
     },
@@ -296,11 +300,11 @@ function abnahme(p, t) {
   ];
 }
 
-function unterschriftBox(titel, art, f, bild, t, breite) {
+function unterschriftBox(titel, art, f, bild, t, breite, hoehe) {
   const innen = breite - 2 * px(1) - 2 * px(14);
   const sigHoehe = px(150);
-  const feldOrt = { titel: FELDER[`sig_${art}_ort`].label, wert: t(f[`sig_${art}_ort`]), spanne: 6 };
-  const feldDatum = { titel: FELDER[`sig_${art}_datum`].label, wert: formatDatum(f[`sig_${art}_datum`]), spanne: 6 };
+  const feldOrt = { titel: FELDER[`sig_${art}_ort`].label, wert: t(f[`sig_${art}_ort`]), spanne: 6, hoehe };
+  const feldDatum = { titel: FELDER[`sig_${art}_datum`].label, wert: formatDatum(f[`sig_${art}_datum`]), spanne: 6, hoehe };
   const flaeche = bild
     ? { image: bild, fit: [innen - 2 * px(8), sigHoehe - 2 * px(6)], alignment: 'center' }
     : { text: '\u00A0' };
@@ -308,7 +312,7 @@ function unterschriftBox(titel, art, f, bild, t, breite) {
     width: breite,
     stack: [karte([
       { text: gross(titel), font: 'ReemKufi', fontSize: PT.zwischentitel, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(10)] },
-      feld(FELDER[`sig_${art}_name`].label, t(f[`sig_${art}_name`]), innen),
+      feld(FELDER[`sig_${art}_name`].label, t(f[`sig_${art}_name`]), innen, { hoehe }),
       { stack: raster([[feldOrt, feldDatum]], innen), margin: [0, px(6), 0, 0] },
       {
         table: { widths: [innen - 2 * px(8) - 2 * px(1)], heights: [sigHoehe], body: [[flaeche]] },
@@ -318,14 +322,14 @@ function unterschriftBox(titel, art, f, bild, t, breite) {
   };
 }
 
-function unterschriften(p, t, bilder) {
+function unterschriften(p, t, bilder, hoehe) {
   const abstand = px(20);
   const breite = (INHALT - abstand) / 2;
   return mitKopf(kopf('unterschriften'), {
     id: 'unterschriften',
     columns: [
-      unterschriftBox(TEXTE.sigEvenoment, 'e', p.fields, bilder.E, t, breite),
-      unterschriftBox(TEXTE.sigKunde, 'k', p.fields, bilder.K, t, breite),
+      unterschriftBox(TEXTE.sigEvenoment, 'e', p.fields, bilder.E, t, breite, hoehe),
+      unterschriftBox(TEXTE.sigKunde, 'k', p.fields, bilder.K, t, breite, hoehe),
     ],
     columnGap: abstand,
   });
@@ -366,7 +370,33 @@ function unterschriftBilder(protokoll, assets) {
   return aus;
 }
 
-export function buildDokument({ protokoll, assets, zeit = new Date() }) {
+// Seite, Schriften, Briefbogen und Fusszeile: gleich für das ausgefüllte PDF und die leere Druckvorlage
+function seitenDefinition(content, images, assets, zeit) {
+  return {
+    pageSize: 'A4',
+    pageMargins: [RAND.links, RAND.oben, RAND.rechts, RAND.unten],
+    info: { title: 'Standübergabeprotokoll EVENOMENT AG', author: 'EVENOMENT AG', creator: 'Standübergabeprotokoll App', producer: 'pdfmake', creationDate: zeit },
+    defaultStyle: { font: 'Inter', fontSize: PT.text, lineHeight: zeilenabstand(1.3), color: FARBE.schwarz },
+    images,
+    background: () => ({ image: 'briefbogen', width: SEITE.breite, height: SEITE.hoehe }),
+    footer: fusszeile(assets.qr),
+    content,
+  };
+}
+
+// Kopf der ersten Seite: Logo, Titel in Versalien, Untertitel
+function titelKopf() {
+  return [
+    { image: 'logo', width: LOGO.breite, margin: [0, LOGO.abstandOben, 0, 0] },
+    { text: gross(TITEL), font: 'ReemKufi', fontSize: PT.titel, characterSpacing: 0.02 * PT.titel, lineHeight: 1.05, margin: [0, LOGO.abstandTitel, 0, 0] },
+    { text: TEXTE.untertitel, fontSize: PT.text, color: FARBE.grau, margin: [0, px(6), 0, 0] },
+  ];
+}
+
+// buildDokument({ protokoll, assets, zeit, vorlage }): bei vorlage === true die leere Druckvorlage (protokoll wird
+// dann nicht gelesen), sonst das ausgefüllte Protokoll.
+export function buildDokument({ protokoll, assets, zeit = new Date(), vorlage = false }) {
+  if (vorlage === true) return buildVorlage({ assets, zeit });
   const { t, ersetzt } = textSammler();
   const p = protokoll;
   const sig = unterschriftBilder(p, assets);
@@ -390,9 +420,7 @@ export function buildDokument({ protokoll, assets, zeit = new Date() }) {
 
   const teilKontakte = kontakte(p, t);
   const content = [
-    { image: 'logo', width: LOGO.breite, margin: [0, LOGO.abstandOben, 0, 0] },
-    { text: gross(TITEL), font: 'ReemKufi', fontSize: PT.titel, characterSpacing: 0.02 * PT.titel, lineHeight: 1.05, margin: [0, LOGO.abstandTitel, 0, 0] },
-    { text: TEXTE.untertitel, fontSize: PT.text, color: FARBE.grau, margin: [0, px(6), 0, 0] },
+    ...titelKopf(),
     p.status === 'abgeschlossen' ? sperrHinweis(p.lockedAt) : entwurfHinweis(zeit),
 
     mitKopf(kopf('standdaten'), ...standdaten(p.fields, t)),
@@ -423,15 +451,188 @@ export function buildDokument({ protokoll, assets, zeit = new Date() }) {
     { text: TEXTE.grundlage, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(28), 0, 0] },
   ];
 
-  const definition = {
-    pageSize: 'A4',
-    pageMargins: [RAND.links, RAND.oben, RAND.rechts, RAND.unten],
-    info: { title: 'Standübergabeprotokoll EVENOMENT AG', author: 'EVENOMENT AG', creator: 'Standübergabeprotokoll App', producer: 'pdfmake', creationDate: zeit },
-    defaultStyle: { font: 'Inter', fontSize: PT.text, lineHeight: zeilenabstand(1.3), color: FARBE.schwarz },
-    images,
-    background: () => ({ image: 'briefbogen', width: SEITE.breite, height: SEITE.hoehe }),
-    footer: fusszeile(assets.qr),
-    content,
+  return { definition: seitenDefinition(content, images, assets, zeit), ersetzt };
+}
+
+// ---------- Leere Druckvorlage ----------
+// Dieselben Abschnitte, Texte und Bausteine wie das ausgefüllte Protokoll, aber ohne Eingaben, ohne Entwurfs- und
+// Sperrvermerk und mit Schreibflächen für Handschrift (Masse in VORLAGE). Das Protokoll wird nie gelesen.
+
+const LEER_TEXT = '\u00A0';
+// Protokoll ohne jede Eingabe: Grundlage der Abschnitte, die mit dem ausgefüllten PDF geteilt werden
+const VORLAGE_PROTOKOLL = Object.freeze({ fields: Object.freeze({}), anw: Object.freeze([]) });
+const ohneEingabe = (s) => (s == null ? '' : String(s));
+
+// Statuskästchen der Vorlage: leerer Rahmen, mittig in seiner Spalte, oben: Abstand zur Oberkante der Zelle
+function statusKaestchen(oben = px(1.5)) {
+  const g = VORLAGE.kaestchen;
+  return { ...kaestchen(false, g), margin: [(VORLAGE.statusSpalte - g - 1) / 2, oben, 0, 0] };
+}
+
+function legendeVorlage() {
+  return {
+    stack: STATUS.map((s) => ({
+      columns: [
+        { width: VORLAGE.kaestchen + px(2), stack: [kaestchen(false, VORLAGE.kaestchen)] },
+        {
+          width: '*',
+          text: [{ text: s.label, bold: true, color: FARBE.schwarz }, { text: '   ' }, { text: s.beschreibung }],
+          fontSize: PT.hinweis, color: FARBE.grau, margin: [px(8), px(1), 0, 0],
+        },
+      ],
+      columnGap: 0,
+      margin: [0, 0, 0, px(5)],
+    })),
+    margin: [0, px(2), 0, px(4)],
   };
-  return { definition, ersetzt };
+}
+
+function gewerkVorlage(g) {
+  const s = VORLAGE.statusSpalte;
+  const textSpalte = INHALT - 2 * px(1) - 3 * s;
+  const innen = [px(10), px(1), px(6), px(1)];
+  const kaestchenZellen = (oben) => STATUS.map(() => statusKaestchen(oben));
+  const leerzeile = VORLAGE.zeile - 2 * px(2);
+  const hoehen = [];
+  const zeile = (zellen, hoehe = 'auto') => {
+    hoehen.push(hoehe);
+    return zellen;
+  };
+  // Kopfzeile: Code und Titel wie im ausgefüllten PDF, rechts die Spaltenköpfe der Statuskästchen aus dem Schema
+  const kopfzeile = zeile([
+    {
+      fillColor: FARBE.schwarz,
+      table: {
+        widths: [px(26), textSpalte - px(26)],
+        body: [[
+          { text: g.code, font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.weiss, fillColor: FARBE.violett, alignment: 'center', margin: [0, px(5.5), 0, px(4.5)] },
+          {
+            text: gross(g.titel), font: 'ReemKufi', characterSpacing: 0.05 * PT.zwischentitel,
+            fontSize: PT.zwischentitel, color: FARBE.weiss, margin: [px(10), px(5.5), px(10), px(4.5)],
+          },
+        ]],
+      },
+      layout: ohneRahmenLayout,
+    },
+    ...STATUS.map((st) => ({ text: st.label, bold: true, fontSize: PT.hinweis, color: FARBE.weiss, fillColor: FARBE.schwarz, alignment: 'center', margin: [0, px(7), 0, 0] })),
+  ]);
+  const koerper = [
+    ...g.positionen.map((pos) => zeile([{ text: pos.text, margin: innen }, ...kaestchenZellen()])),
+    ...Array.from({ length: VORLAGE.eigenePositionen }, (_, i) => zeile(
+      [{ id: `gewerk-${g.code}-eigen-${i + 1}`, text: LEER_TEXT, margin: innen }, ...kaestchenZellen((leerzeile - VORLAGE.kaestchen) / 2)],
+      leerzeile,
+    )),
+    zeile([
+      { id: `gewerk-${g.code}-bemerkung`, colSpan: 4, stack: [label(`${TEXTE.platzhalterBemerkungZu} ${g.titel}`)], margin: [px(10), px(2), px(10), 0] },
+      {}, {}, {},
+    ], VORLAGE.bemerkung - 2 * px(2)),
+  ];
+  const body = [kopfzeile, ...koerper];
+  // Das Gewerk darf über die Seite laufen (sonst bleibt unter jedem Gewerk eine halbe Seite leer): Kopf und
+  // Spaltenköpfe wiederholen sich, bleiben bei mindestens drei Zeilen, keine Zeile wird geteilt
+  return {
+    id: `gewerk-${g.code}`,
+    unbreakable: true,
+    margin: [0, ABSTAND.gewerk, 0, 0],
+    stack: [{
+      id: `gewerk-${g.code}-tabelle`,
+      table: { headerRows: 1, keepWithHeaderRows: 3, dontBreakRows: true, widths: [textSpalte, s, s, s], heights: (i) => hoehen[i], body },
+      layout: {
+        hLineWidth: () => px(1),
+        vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length ? px(1) : 0),
+        hLineColor: (i, node) => (i <= 1 || i === node.table.body.length ? FARBE.schwarz : FARBE.linie),
+        vLineColor: () => FARBE.schwarz,
+        paddingLeft: () => 0, paddingRight: () => 0,
+        paddingTop: (i) => (i === 0 ? 0 : px(2)), paddingBottom: (i) => (i === 0 ? 0 : px(2)),
+      },
+    }],
+  };
+}
+
+function unterlagenVorlage() {
+  return [
+    {
+      id: 'unterlagen',
+      table: {
+        dontBreakRows: true,
+        widths: [px(16), INHALT - px(16) - px(2) - px(8) - 2 * px(2)],
+        body: UNTERLAGEN.map((u) => [{ ...kaestchen(false), margin: [0, px(1), 0, 0] }, { text: u.text }]),
+      },
+      layout: {
+        hLineWidth: () => px(1), vLineWidth: () => 0, hLineColor: () => FARBE.linie,
+        paddingLeft: (i) => (i === 0 ? px(2) : px(8)), paddingRight: () => px(2), paddingTop: () => px(4), paddingBottom: () => px(4),
+      },
+    },
+  ];
+}
+const einweisungVorlage = () => ({ ...schreibfeld('einweisung', FELDER.einweisung_bem.label, VORLAGE.grosseFelder, VORLAGE.schreiblinie), margin: [0, px(10), 0, 0] });
+
+function mangelKarteVorlage(nummer) {
+  const innen = INHALT - px(4) - px(1) - 2 * px(14);
+  const z = (k, spanne, hoehe = VORLAGE.feld) => ({ titel: MANGEL_FELDER[k], wert: '', spanne, hoehe });
+  const titel = { text: gross(`${MANGEL} ${nummer}`), font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.violett, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(6)] };
+  const felder = raster([
+    [z('gewerk', 4), z('ort', 6), z('prio', 2)],
+    [z('text', 12, VORLAGE.beschreibung)],
+    [z('frist', 3), z('verantw', 3), z('erledigt', 3), z('visum', 3)],
+  ], innen);
+  // letzte Rasterzeile ohne Abstand nach unten, die Karte hat ihren eigenen Innenabstand
+  felder[felder.length - 1] = { ...felder[felder.length - 1], margin: [0, 0, 0, 0] };
+  return karte([titel, ...felder], { id: `mangel-${nummer}`, links: px(4), linksFarbe: FARBE.schwarz, innen: [px(14), px(10)], margin: [0, px(8), 0, 0], unbreakable: true });
+}
+
+function maengelVorlage() {
+  const karten = Array.from({ length: VORLAGE.maengel }, (_, i) => mangelKarteVorlage(i + 1));
+  return [mitKopf(kopf('maengel'), prioLegende(), karten[0]), ...karten.slice(1)];
+}
+
+function nachbestellungenVorlage() {
+  const hinweis = { text: TEXTE.hinweisNachbestellungen, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(4), 0, px(8)] };
+  const zeilen = Array.from({ length: VORLAGE.nachbestellungen }, () => ['', '', '', '']);
+  return mitKopf(kopf('nachbestellungen'), hinweis, liste('nachbestellungen', TEXTE.nachbestSpalten, [38, 12, 20], zeilen, { zeile: VORLAGE.zeile }));
+}
+
+function abnahmeVorlage() {
+  const varianten = ENTSCHEIDE.map((e) => entscheid(e, false, ''));
+  const recht = rechtstext();
+  recht.table.body[0][0].fontSize = PT.hinweis;
+  recht.table.body[0][0].color = FARBE.grau;
+  recht.table.body[0][0].lineHeight = zeilenabstand(1.55);
+  return [
+    mitKopf(kopf('abnahme'), varianten[0]),
+    ...varianten.slice(1),
+    { ...schreibfeld('vereinbarungen', FELDER.vereinbarungen.label, VORLAGE.grosseFelder, VORLAGE.schreiblinie), margin: [0, px(4), 0, 0] },
+    recht,
+  ];
+}
+
+function buildVorlage({ assets, zeit }) {
+  const p = VORLAGE_PROTOKOLL;
+  const t = ohneEingabe;
+  const teilKontakte = kontakte(p, t, VORLAGE.feld);
+  const schluessel = [...SCHLUESSEL_VORGABEN.map((bez) => [bez, '', '']), ...Array.from({ length: VORLAGE.schluesselLeer }, () => ['', '', ''])];
+  const content = [
+    ...titelKopf(),
+
+    mitKopf(kopf('standdaten'), ...standdaten(p.fields, t, VORLAGE.feld)),
+
+    mitKopf(kopf('kontakte'), ...teilKontakte.slice(0, 3)),
+    ...teilKontakte.slice(3),
+
+    mitKopf(kopf('checkliste'), legendeVorlage(), gewerkVorlage(GEWERKE[0])),
+    ...GEWERKE.slice(1).map((g) => gewerkVorlage(g)),
+
+    mitKopf(kopf('schluessel'), liste('schluessel', TEXTE.schluesselSpalten, [45, 15], schluessel, { zeile: VORLAGE.zeile })),
+
+    mitKopf(kopf('unterlagen'), ...unterlagenVorlage()),
+    einweisungVorlage(),
+
+    ...maengelVorlage(),
+    nachbestellungenVorlage(),
+    ...abnahmeVorlage(),
+    unterschriften(p, t, {}, VORLAGE.feld),
+
+    { text: TEXTE.grundlage, fontSize: PT.hinweis, color: FARBE.grau, margin: [0, px(28), 0, 0] },
+  ];
+  return { definition: seitenDefinition(content, { briefbogen: assets.briefbogen, logo: assets.logo }, assets, zeit), ersetzt: [] };
 }
