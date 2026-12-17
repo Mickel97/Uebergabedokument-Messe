@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_texte  # noqa: E402
 
 E2E_ORDNER = Path(tempfile.gettempdir()) / "uebergabe-pdf-protokoll"
+E2E_VORLAGE = Path(tempfile.gettempdir()) / "uebergabe-pdf-vorlage" / "vorlage.pdf"
 
 ERZEUGER = r"""
 import fs from 'node:fs';
@@ -63,6 +64,9 @@ fs.writeFileSync(path.join(ziel, 'abgeschlossen.pdf'), Buffer.from(await pm.crea
 delete pa.lockedAt;
 const dn = buildDokument({ protokoll: pa, assets, zeit: new Date(2026, 11, 17, 10, 15) }).definition;
 fs.writeFileSync(path.join(ziel, 'abgeschlossen-ohne-zeit.pdf'), Buffer.from(await pm.createPdf(dn).getBuffer()));
+// Leere Druckvorlage (Phase 5, Task 1): aus demselben Schema, ein ausgefülltes Protokoll darf nichts beitragen
+const dv = buildDokument({ protokoll: fx.beispielProtokoll(), assets, zeit: new Date(2026, 11, 17, 10, 15), vorlage: true }).definition;
+fs.writeFileSync(path.join(ziel, 'vorlage.pdf'), Buffer.from(await pm.createPdf(dv).getBuffer()));
 """
 
 
@@ -174,6 +178,33 @@ def test_pdf_aus_dem_browser_szenario(name, schema):
     if not datei.exists():
         pytest.skip(f"{datei} fehlt: zuerst node tests/e2e/run.cjs pdf-protokoll ausführen")
     assert fehlende(pdftext(datei), geschuetzte_texte(schema, ausgefuellt=name != "leer")) == []
+
+
+def pruefe_vorlage(datei: Path, schema: dict) -> None:
+    text = pdftext(datei)
+    soll = geschuetzte_texte(schema) + schema["SCHLUESSEL_VORGABEN"]
+    soll += [(schema["TEXTE"]["platzhalterBemerkungZu"] + " " + g["titel"]).upper() for g in schema["GEWERKE"]]
+    soll += [f"MANGEL {n}" for n in range(1, 7)]
+    assert fehlende(text, soll) == []
+    a, t = schema["APP_TEXTE"], schema["TEXTE"]
+    for verboten in ["ENTWURF", "GESPERRT", a["entwurfHinweis"], a["keineMaengel"], t["keineNachbestellungen"], a["fotoFehlt"], "FOTOS", "MANGEL 7"]:
+        assert verboten not in text, verboten
+    assert not re.search(r"Stand \d", text)
+    # nichts aus dem ausgefüllten Beispielprotokoll
+    for daten in ["Probemesse", "Brändli", "Muster AG", "Stützen für Exponat", "Logo Theke", "kundin@example.com"]:
+        assert daten not in text, daten
+    seiten = int(re.search(r"^Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(datei)], capture_output=True, text=True, check=True).stdout, re.M).group(1))
+    assert seiten <= 12
+
+
+def test_vorlage_enthaelt_alle_geschuetzten_texte_und_keine_daten(node_pdf, schema):
+    pruefe_vorlage(node_pdf / "vorlage.pdf", schema)
+
+
+def test_vorlage_aus_dem_browser_szenario(schema):
+    if not E2E_VORLAGE.exists():
+        pytest.skip(f"{E2E_VORLAGE} fehlt: zuerst node tests/e2e/run.cjs pdf-vorlage ausführen")
+    pruefe_vorlage(E2E_VORLAGE, schema)
 
 
 def test_bereiche_von_text_js_entsprechen_der_eingebetteten_inter():

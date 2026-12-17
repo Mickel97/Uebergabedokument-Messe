@@ -124,3 +124,15 @@ export async function erzeugePdf(protokoll, opts) {
   const seiten = zaehleSeiten(new Uint8Array(await blob.arrayBuffer()));
   return { blob, bytes: blob.size, seiten, ms: Math.round(performance.now() - start), ersetzt, fehlendeFotos: fehlend };
 }
+
+// Leere Druckvorlage zum Ausdrucken und Ausfüllen von Hand. opts: { assetUrl, jetzt? }. Gleiche Lade- und
+// Schriftlogik wie erzeugePdf, ohne Protokoll und ohne Fotos.
+export async function erzeugeVorlagePdf(opts) {
+  const start = performance.now();
+  const pdfMake = await ladePdfmake();
+  const assets = await ladeDateien(pdfMake, opts.assetUrl);
+  const { definition } = buildDokument({ assets, zeit: opts.jetzt ?? new Date(), vorlage: true });
+  const blob = await pdfMake.createPdf(definition).getBlob();
+  const seiten = zaehleSeiten(new Uint8Array(await blob.arrayBuffer()));
+  return { blob, bytes: blob.size, seiten, ms: Math.round(performance.now() - start) };
+}

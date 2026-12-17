@@ -54,9 +54,12 @@ const ohneRahmen = {
 // Eingabefeld wie im Druck des Altformulars: weiss, Rand --linie, Innenabstand 4 px 8 px. Leer bleibt das Feld stehen.
 // Die Breite wird fest gesetzt: eine Spalte '*' in verschachtelten Tabellen wächst mit dem längsten Wort und läuft
 // dann aus dem Blatt, eine feste Breite lässt pdfmake lange Wörter umbrechen.
-export function kasten(inhalt, breite, { intern = false } = {}) {
+// hoehe (nur Druckvorlage): Gesamthöhe des leeren Feldes samt Innenabstand, Platz für Handschrift
+export function kasten(inhalt, breite, { intern = false, hoehe } = {}) {
   const zelle = typeof inhalt === 'string' || inhalt == null ? { text: inhalt || LEER } : inhalt;
-  return { table: { widths: [breite - 2 * px(8) - 2 * LINIE], body: [[zelle]] }, layout: rahmen(intern ? FARBE.beige : FARBE.linie) };
+  const table = { widths: [breite - 2 * px(8) - 2 * LINIE], body: [[zelle]] };
+  if (hoehe) table.heights = [hoehe - 2 * px(4)];
+  return { table, layout: rahmen(intern ? FARBE.beige : FARBE.linie) };
 }
 
 export function feld(titel, wert, breite, opts = {}) {
@@ -79,7 +82,7 @@ export function rasterZeile(zellen, breite = INHALT) {
     const w = z.spanne * spalte + (z.spanne - 1) * ABSTAND.rasterSpalte;
     widths.push(w);
     labels.push(label(z.titel));
-    felder.push(z.inhalt ?? kasten(z.wert, w, { intern: z.intern }));
+    felder.push(z.inhalt ?? kasten(z.wert, w, { intern: z.intern, hoehe: z.hoehe }));
   });
   return { table: { widths, body: [labels, felder], dontBreakRows: true }, layout: ohneRahmen, unbreakable: true, margin: [0, 0, 0, ABSTAND.rasterZeile] };
 }
@@ -87,22 +90,49 @@ export function rasterZeile(zellen, breite = INHALT) {
 export const raster = (zeilen, breite = INHALT) => zeilen.map((z) => rasterZeile(z, breite));
 
 // Liste wie .liste: Kopf in Reem Kufi, Zeilen mit feiner Linie darunter. anteile: Breiten in Prozent, Rest '*'
-export function liste(id, spalten, anteile, zeilen) {
+// Druckvorlage (opts.zeile): jede Zeile so hoch wie zeile, Linien in --linie (kräftiger als --linie-fein, für den
+// Schwarzweissdruck), damit von Hand geschrieben werden kann.
+export function liste(id, spalten, anteile, zeilen, { zeile } = {}) {
   // feste Breiten (ohne Innenabstand 2 x 6 px), damit lange Wörter umbrechen statt die Tabelle zu verbreitern
   const fest = anteile.reduce((s, a) => s + a, 0);
   const widths = spalten.map((_, i) => (INHALT * (anteile[i] ?? (100 - fest) / (spalten.length - anteile.length))) / 100 - 2 * px(6));
+  const table = {
+    headerRows: 1,
+    dontBreakRows: true,
+    widths,
+    body: [spalten.map((s) => label(s, { margin: [0, 0, 0, 0] })), ...zeilen.map((z) => z.map((w) => ({ text: w || LEER })))],
+  };
+  if (zeile) table.heights = (i) => (i === 0 ? 'auto' : zeile - 2 * px(6));
   return {
     id,
-    table: {
-      headerRows: 1,
-      dontBreakRows: true,
-      widths,
-      body: [spalten.map((s) => label(s, { margin: [0, 0, 0, 0] })), ...zeilen.map((z) => z.map((w) => ({ text: w || LEER })))],
-    },
+    table,
     layout: {
-      hLineWidth: (i) => (i === 0 ? 0 : LINIE), vLineWidth: () => 0, hLineColor: () => FARBE.linieFein,
+      hLineWidth: (i) => (i === 0 ? 0 : LINIE), vLineWidth: () => 0, hLineColor: () => (zeile ? FARBE.linie : FARBE.linieFein),
       paddingLeft: () => px(6), paddingRight: () => px(6), paddingTop: () => px(6), paddingBottom: () => px(6),
     },
+  };
+}
+
+// Grosses Schreibfeld der Druckvorlage: Beschriftung, Kasten mit zeilen Schreiblinien zu je hoehe
+export function schreibfeld(id, titel, zeilen, hoehe, breite = INHALT) {
+  return {
+    id,
+    unbreakable: true,
+    stack: [
+      label(titel),
+      {
+        id: `${id}-zeilen`,
+        table: {
+          widths: [breite - 2 * px(8) - 2 * LINIE],
+          heights: Array.from({ length: zeilen }, () => hoehe),
+          body: Array.from({ length: zeilen }, () => [{ text: LEER }]),
+        },
+        layout: {
+          hLineWidth: () => LINIE, vLineWidth: () => LINIE, hLineColor: () => FARBE.linie, vLineColor: () => FARBE.linie,
+          paddingLeft: () => px(8), paddingRight: () => px(8), paddingTop: () => 0, paddingBottom: () => 0,
+        },
+      },
+    ],
   };
 }
 
@@ -138,8 +168,7 @@ export function prioMarke(nr) {
 }
 
 // Kästchen mit Haken, gezeichnet (Inter hat kein Häkchen)
-export function kaestchen(an) {
-  const g = px(13);
+export function kaestchen(an, g = px(13)) {
   if (!an) return { canvas: [{ type: 'rect', x: 0.4, y: 0.4, w: g, h: g, lineWidth: LINIE, lineColor: FARBE.grau }], width: g + 1 };
   return {
     canvas: [

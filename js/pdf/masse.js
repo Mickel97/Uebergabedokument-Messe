@@ -75,3 +75,21 @@ export const FOTO = { proZeile: 3, abstand: px(10), maxHoehe: mm(55), bildtext: 
 
 // Zellenbreite aus der verfügbaren Breite: drei Zellen und zwei Abstände füllen sie genau
 export const fotoZelle = (breite) => (breite - (FOTO.proZeile - 1) * FOTO.abstand) / FOTO.proZeile;
+
+// Leere Druckvorlage: Schreibflächen für Handschrift. Felder, Listenzeilen und Schreiblinien 8 mm hoch (samt
+// Innenabstand), Beschreibung des Mangels 20 mm, Bemerkung zum Gewerk mit Beschriftung 12 mm, Kästchen 3.5 mm.
+export const VORLAGE = {
+  feld: mm(8),
+  zeile: mm(8),
+  schreiblinie: mm(8),
+  grosseFelder: 8,
+  beschreibung: mm(20),
+  bemerkung: mm(12),
+  kaestchen: mm(3.5),
+  statusSpalte: px(46),
+  anwesende: 4,
+  schluesselLeer: 2,
+  eigenePositionen: 3,
+  maengel: 6,
+  nachbestellungen: 6,
+};
