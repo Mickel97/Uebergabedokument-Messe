@@ -120,6 +120,8 @@ module.exports = {
     await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
     assert.ok(await page.locator('#pdf-veraltet').isVisible(), 'Hinweis «nicht mehr aktuell» fehlt');
     for (const id of ['pdf-teilen', 'pdf-laden', 'pdf-mail']) assert.equal(await page.locator(`#${id}`).isDisabled(), true, `${id} bei veraltetem PDF aktiv`);
+    // Gesperrte Knöpfe sehen gesperrt aus (nicht nur ohne Wirkung)
+    assert.ok(Number(await page.locator('#pdf-teilen').evaluate((b) => getComputedStyle(b).opacity)) < 0.8, 'Gesperrter Knopf sieht aktiv aus');
     await halle.fill('5');
     await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true, 'Wert zurückgesetzt, PDF wieder aktuell');
