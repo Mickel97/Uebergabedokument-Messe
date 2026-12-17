@@ -266,6 +266,14 @@ Auf Wunsch wurden typische Fehler von Formular-PWAs recherchiert (Dunkelmodus, T
 
 **Nur auf echten Geräten prüfbar (Testanleitung):** Dunkelmodus auf iPhone und iPad, Chrome «Dunkles Design für Websites» und Samsung Internet auf dem S23, Statusleiste und Home-Indikator im Hoch- und Querformat, Tastatur (Feld unten antippen, Tastatur schliessen, iPad schwebend und angedockt, Hardware-Tastatur Tab-Reihenfolge), Tastaturtyp je Feld ohne Zoom, Unterschrift mit Finger, Apple Pencil und Handfläche, Systemschrift gross, App mitten im Tippen wegwischen, Autofill, Pull-to-Refresh und Doppeltipp.
 
+## 8c. Stand Phase 1b (17.12.2026)
+
+Gebaut und in Chromium geprüft (120 Unit-, 49 Python-, 14 E2E-Tests, 0 Textabweichungen), live unter der Pages-Adresse bestätigt, wartet auf den Gerätetest: Formular mit allen neun Abschnitten des Altformulars (13 Gewerke, 71 Positionen, Mängel, Nachbestellungen, Abnahme mit Rechtstext, Unterschriften), Autosave eines Entwurfs, Unterschriftenfeld, Schema mit allen Texten und fester IDs, Textprüfung `tools/check_texte.py`. Unabhängige Prüfung durch Fable 5.2: kein kritischer Fehler, sieben Funde behoben (Ladefehler, Komposition, Doppelaufruf, Leeren, Zeitstempel der Unterschrift, `persist()`, Textprüfung).
+
+Zurückgestellt: zwei Instanzen derselben App auf Android (Web Locks, Phase 2), Zugänglichkeit (Beschriftungen der Auswahlgruppen, Statusmeldungen), Fehlertext nach Fehlerart, hartcodierte Texte ins Schema.
+
+Nicht auf Geräten bestätigt: alles auf iPhone, iPad und Android (Tastatur, Unterschrift mit Finger und Pencil, Drehen, Dunkelmodus, Systemschrift), Verhalten des Speichers beim Beenden der App.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
