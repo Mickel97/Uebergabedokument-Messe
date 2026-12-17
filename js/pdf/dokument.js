@@ -15,6 +15,10 @@ import { gross, textSammler } from './text.js';
 
 const TITEL = TEXTE.titel;
 const ENTWURF = APP_TEXTE.entwurfHinweis;
+const SPERR_LABEL = APP_TEXTE.sperrLabel;
+const SPERRVERMERK = APP_TEXTE.sperrvermerk;
+// Ohne gültigen Sperrzeitpunkt fällt nur die Zeitangabe weg, der Rest des Satzes bleibt wortgleich
+const SPERRVERMERK_OHNE_DATUM = SPERRVERMERK.replace(' am {datum} um {zeit}', '');
 const KEINE_MAENGEL = APP_TEXTE.keineMaengel;
 const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen;
 const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
@@ -337,6 +341,21 @@ function entwurfHinweis(zeit) {
   ], { id: 'entwurf', margin: [0, px(12), 0, 0], unbreakable: true });
 }
 
+// Sperrvermerk abgeschlossener Protokolle anstelle des Entwurfsvermerks. Datum und Uhrzeit aus lockedAt (ISO-Text)
+// in der lokalen Zeit des Geräts, nie aus der Uhr: ein erneut erzeugtes PDF zeigt denselben Zeitpunkt.
+function sperrHinweis(lockedAt) {
+  const d = typeof lockedAt === 'string' && lockedAt ? new Date(lockedAt) : null;
+  const satz = d && !Number.isNaN(d.getTime())
+    ? SPERRVERMERK
+      .replace('{datum}', `${zwei(d.getDate())}.${zwei(d.getMonth() + 1)}.${d.getFullYear()}`)
+      .replace('{zeit}', `${zwei(d.getHours())}:${zwei(d.getMinutes())}`)
+    : SPERRVERMERK_OHNE_DATUM;
+  return beigeBlock([
+    { text: gross(SPERR_LABEL), font: 'ReemKufi', fontSize: PT.zwischentitel, characterSpacing: 0.07 * PT.zwischentitel },
+    { text: satz, fontSize: PT.hinweis, margin: [0, px(2), 0, 0] },
+  ], { id: 'sperrvermerk', margin: [0, px(12), 0, 0], unbreakable: true });
+}
+
 // Unterschriften: zuerst aus assets, sonst aus dem Protokoll. Nur gültige Bild-Daten-URLs.
 function unterschriftBilder(protokoll, assets) {
   const aus = {};
@@ -374,7 +393,7 @@ export function buildDokument({ protokoll, assets, zeit = new Date() }) {
     { image: 'logo', width: LOGO.breite, margin: [0, LOGO.abstandOben, 0, 0] },
     { text: gross(TITEL), font: 'ReemKufi', fontSize: PT.titel, characterSpacing: 0.02 * PT.titel, lineHeight: 1.05, margin: [0, LOGO.abstandTitel, 0, 0] },
     { text: TEXTE.untertitel, fontSize: PT.text, color: FARBE.grau, margin: [0, px(6), 0, 0] },
-    ...(p.status === 'entwurf' ? [entwurfHinweis(zeit)] : []),
+    p.status === 'abgeschlossen' ? sperrHinweis(p.lockedAt) : entwurfHinweis(zeit),
 
     mitKopf(kopf('standdaten'), ...standdaten(p.fields, t)),
 

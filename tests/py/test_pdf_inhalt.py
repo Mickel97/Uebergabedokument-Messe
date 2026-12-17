@@ -54,6 +54,15 @@ const p = fx.fotoProtokoll([0, 1, 4, 3]);
 const fotos = Object.fromEntries(p.maengel.flatMap((m) => m.fotos ?? []).map((f) => [f.id, fo.fotoDatenUrl(fo.fotoNummer(f.id))]));
 const { definition } = buildDokument({ protokoll: p, assets: { ...assets, fotos }, zeit: new Date(2026, 11, 17, 10, 15) });
 fs.writeFileSync(path.join(ziel, 'fotos.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
+// Abgeschlossen (Phase 4, Task 2): Sperrvermerk mit festem lockedAt, ohne lockedAt der Satz ohne Datum
+const pa = fx.beispielProtokoll();
+pa.status = 'abgeschlossen';
+pa.lockedAt = new Date(2026, 11, 17, 11, 8).toISOString();
+const da = buildDokument({ protokoll: pa, assets, zeit: new Date(2026, 11, 17, 10, 15) }).definition;
+fs.writeFileSync(path.join(ziel, 'abgeschlossen.pdf'), Buffer.from(await pm.createPdf(da).getBuffer()));
+delete pa.lockedAt;
+const dn = buildDokument({ protokoll: pa, assets, zeit: new Date(2026, 11, 17, 10, 15) }).definition;
+fs.writeFileSync(path.join(ziel, 'abgeschlossen-ohne-zeit.pdf'), Buffer.from(await pm.createPdf(dn).getBuffer()));
 """
 
 
@@ -142,7 +151,24 @@ def test_fotos_aendern_keine_geschuetzten_texte(node_pdf, schema):
     assert len(fotos) == 8 and all(z[8] == "jpeg" for z in fotos)
 
 
-@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem", "fotos-gemischt", "fotos-10"])
+def test_abgeschlossen_zeigt_sperrvermerk_statt_entwurf(node_pdf, schema):
+    a = schema["APP_TEXTE"]
+    satz = a["sperrvermerk"].replace("{datum}", "17.12.2026").replace("{zeit}", "11:08")
+    text = pdftext(node_pdf / "abgeschlossen.pdf")
+    assert fehlende(text, geschuetzte_texte(schema)) == []
+    assert a["sperrLabel"].upper() in text
+    # -raw trennt «17.12.2026» in zwei Textläufe (wie bei der Stand-Zeile), den Satz deshalb im Standardmodus prüfen
+    standard = subprocess.run(["pdftotext", "-enc", "UTF-8", str(node_pdf / "abgeschlossen.pdf"), "-"], capture_output=True, text=True, check=True).stdout
+    assert einheitlich(satz) in einheitlich(standard)
+    assert a["entwurfHinweis"].upper() not in text and "ENTWURF" not in text
+    entwurf = pdftext(node_pdf / "beispiel.pdf")
+    assert a["entwurfHinweis"].upper() in entwurf and a["sperrLabel"].upper() not in entwurf
+    ohne = einheitlich(pdftext(node_pdf / "abgeschlossen-ohne-zeit.pdf"))
+    assert a["sperrLabel"].upper() in ohne
+    assert einheitlich(a["sperrvermerk"].replace(" am {datum} um {zeit}", "")) in ohne
+
+
+@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem", "fotos-gemischt", "fotos-10", "abgeschlossen-fotos"])
 def test_pdf_aus_dem_browser_szenario(name, schema):
     datei = E2E_ORDNER / f"{name}.pdf"
     if not datei.exists():
@@ -171,7 +197,7 @@ def test_texte_in_reem_kufi_haben_glyphen(schema):
     t = schema["TEXTE"]
     texte += [t["prioTitel"], t["anwesende"], t["kopfKunde"], t["kopfEvenoment"], t["sigKunde"], t["sigEvenoment"], t["platzhalterBemerkungZu"]]
     texte += t["anwesendeSpalten"] + t["schluesselSpalten"] + t["nachbestSpalten"] + ["Standübergabeprotokoll", "Mangel 0123456789"]
-    for k in ("entwurfHinweis",):
+    for k in ("entwurfHinweis", "sperrLabel"):
         if k in schema["APP_TEXTE"]:
             texte.append(schema["APP_TEXTE"][k])
     fehlt = sorted({z for s in texte for z in s.upper() if z != " " and ord(z) not in cmap})
