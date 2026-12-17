@@ -243,6 +243,12 @@ Entscheide, die sich beim Bauen ergeben haben:
 - Offen für Phase 4: Zeichen-Ersatz im PDF braucht `normalize('NFC')`, der Dateiname des PDFs folgt dem Altformular mit «Ü».
 - Offen für Phase 1b und später: Update-Hinweis fest am Bildschirmrand, mehrere Fenster auf Android, IndexedDB-Verbindung bei Fehlern neu öffnen.
 
+**Phase 1a abgeschlossen am 17.12.2026.**
+
+- Bestätigt auf dem iPhone 11 (Safari 27.2, installierte App): Installation, Offline-Start, dauerhafter Speicher, 20 von 20 Testbildern nach dem Neustart, Foto aufrecht, «Teilen» mit PDF-Anhang in Outlook, Update beim Kaltstart ohne «Neu laden».
+- Bestätigt auf dem Galaxy S23 Ultra (Chrome 159, installierte App): Installation, Kamera (97 KB bei 1600 px), PDF in 0.5 s, «Teilen» mit richtigem Betreff, Logo unterhalb des Bogens.
+- **Nicht bestätigt und mitgenommen:** iPad (nicht getestet), Apple Mail (kein Gerät), 48-Megapixel-Fotos (Phase 3), Android im Flugmodus mit Neustart-Prüfung, Fotogrösse echter Fotos auf Safari, Betreff in Outlook auf iOS nach dem Update.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
