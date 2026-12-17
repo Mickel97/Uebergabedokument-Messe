@@ -118,7 +118,8 @@ async function mausTests(browser, baseUrl) {
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) return [d[i], d[i + 1], d[i + 2]];
     return null;
   });
-  assert.deepEqual(farbe, [0x10, 0x10, 0x11]);
+  // #101011 (Canvas rundet je nach Farbraum um 1 bis 2 Stufen)
+  assert.ok(farbe && [0x10, 0x10, 0x11].every((soll, i) => Math.abs(farbe[i] - soll) <= 2), `Strichfarbe ${farbe}`);
 
   // toDataURL entspricht der Zeichnung, load stellt sie wieder her (nach dem Löschen)
   const gespeichert = await page.evaluate(() => window.__pad.toDataURL());
