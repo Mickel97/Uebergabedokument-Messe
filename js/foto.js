@@ -335,7 +335,7 @@ export async function bereiteFotoVor(datei, opts = {}) {
   }
 }
 
-// ---------- Technik-Probe ----------
+// ---------- Hilfen zum Verkleinern (Bild laden, Zielgrösse, Qualitätsstufen) ----------
 
 // Bild laden: zuerst createImageBitmap mit Ausrichtung aus den Bilddaten, sonst über ein Image-Element.
 async function ladeBild(datei) {
@@ -359,7 +359,7 @@ async function ladeBild(datei) {
   }
 }
 
-// Verkleinern wie in der Technik-Probe (Rückgabe als Blob, Fehler unverändert). Für die App gilt bereiteFotoVor.
+// Einfaches Verkleinern ohne Prüfungen (Rückgabe als Blob, Fehler unverändert). Für die App gilt bereiteFotoVor.
 export async function shrinkImage(datei, { maxEdge, quality, maxBytes }) {
   const bild = await ladeBild(datei);
   try {

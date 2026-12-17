@@ -2,11 +2,13 @@
 import { sperrzeit } from './abschluss.js';
 import { exportiere, importiere } from './austausch.js';
 import { createDb } from './db.js';
+import { herunterladen } from './download.js';
 import { describeError } from './errors.js';
 import { el } from './form/dom.js';
 import { dupliziere, neuesProtokoll } from './protokoll.js';
 import { APP_TEXTE } from './schema.js';
 import { erwerbeSperre } from './sperre.js';
+import { baueVorlage } from './vorlage.js';
 
 const MAX_DATEI_BYTES = 60 * 1024 * 1024;
 
@@ -36,24 +38,13 @@ function zeitzeile(vorlage, iso) {
   return z ? vorlage.replace('{datum}', z.datum).replace('{zeit}', z.zeit) : '';
 }
 
-function herunterladen(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 export async function mountListe(host) {
   const status = el('p', { id: 'liste-status', class: 'status', role: 'status' });
   const liste = el('div', { class: 'protokollliste' });
   const neu = el('button', { type: 'button', id: 'neues-protokoll', class: 'primary', text: APP_TEXTE.knopfNeuesProtokoll });
   const laden = el('button', { type: 'button', id: 'protokoll-laden', class: 'ghost', text: APP_TEXTE.knopfLaden });
   const datei = el('input', { type: 'file', accept: '.json,application/json', class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
-  host.append(el('div', { class: 'blatt liste' }, el('h1', { text: APP_TEXTE.listeTitel }), el('div', { class: 'knopfzeile' }, neu, laden, datei), status, liste));
+  host.append(el('div', { class: 'blatt liste' }, el('h1', { text: APP_TEXTE.listeTitel }), el('div', { class: 'knopfzeile' }, neu, laden, datei), status, liste, el('h2', { text: APP_TEXTE.knopfVorlage }), baueVorlage()));
 
   const meldung = (text) => {
     status.textContent = text;

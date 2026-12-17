@@ -236,12 +236,6 @@ module.exports = {
     });
     assert.equal(alles, 'FotoFehler: Das Bild ist zu gross für dieses Gerät.');
 
-    // 8. Die Probe nutzt weiter dieselben Funktionen
-    const probe = await page.evaluate(async () => {
-      const p = await import('./js/probe/photos.js');
-      return p.shrinkImage === window.__foto.shrinkImage && p.fitLongEdge === window.__foto.fitLongEdge;
-    });
-    assert.ok(probe, 'Probe importiert nicht aus js/foto.js');
     await context.close();
   },
 };

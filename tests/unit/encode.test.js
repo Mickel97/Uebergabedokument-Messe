@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeToTarget, qualitaetsStufen } from '../../js/probe/photos.js';
+import { encodeToTarget, qualitaetsStufen } from '../../js/foto.js';
 
 // Gefälschter Encoder: Dateigrösse hängt von der Qualität ab, so wie bei Safari (767 KB bei 0.75)
 const kodierer = (groessen) => {

@@ -89,7 +89,8 @@ module.exports = {
       return h.offsetHeight / parseFloat(s.lineHeight);
     });
     assert.ok(titelZeilen < 1.5, `Titel bricht um (${titelZeilen.toFixed(2)} Zeilen)`);
-    assert.ok(await page.getByRole('button', { name: 'Technik-Probe' }).count() >= 1, 'Menüeintrag Technik-Probe fehlt');
+    assert.equal(await page.locator('#menu [data-route="vorlage"]').count(), 1, 'Menüeintrag Leere Druckvorlage fehlt');
+    assert.equal(await page.getByRole('button', { name: /Technik-Probe/ }).count(), 0, 'Technik-Probe ist noch da');
     assert.deepEqual(fremde, [], `Fremde Netzanfragen: ${fremde.join(', ')}`);
     assert.equal(await page.getByText('Zum Home-Bildschirm').count(), 0, 'Installationshinweis im Desktop-Browser');
     await context.close();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDatum, formatZeit, heuteJJMMTT } from '../../js/format.js';
+import { formatBytes, formatDatum, formatZeit, heuteJJMMTT } from '../../js/format.js';
 
 test('formatDatum: ISO wird zu tt.mm.jjjj, ohne Nullen vorne zu verlieren', () => {
   assert.equal(formatDatum('2026-12-17'), '17.12.2026');
@@ -54,4 +54,10 @@ test('formatDatum: Kalender wird geprüft, auch Schaltjahre und Monate mit 30 Ta
   assert.equal(formatDatum('1900-02-29'), '');
   assert.equal(formatDatum('2000-02-29'), '29.02.2000');
   assert.equal(formatDatum(null), '');
+});
+
+test('formatBytes: Bytes, Kilobytes ohne Dezimalstelle, Megabytes mit einer', () => {
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(1536), '2 KB');
+  assert.equal(formatBytes(5898240), '5.6 MB');
 });

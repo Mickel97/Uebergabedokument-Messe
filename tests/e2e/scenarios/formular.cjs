@@ -70,7 +70,8 @@ module.exports = {
     await page.getByRole('button', { name: 'Menü' }).click();
     assert.ok(await page.locator('#menu [data-route="protokolle"]').isVisible(), 'Menüeintrag Meine Protokolle fehlt');
     assert.ok(await page.locator('#menu [data-route="neu"]').isVisible(), 'Menüeintrag Neues Protokoll fehlt');
-    assert.ok(await page.locator('#menu [data-route="probe"]').isVisible(), 'Menüeintrag Technik-Probe fehlt');
+    assert.ok(await page.locator('#menu [data-route="vorlage"]').isVisible(), 'Menüeintrag Leere Druckvorlage fehlt');
+    assert.equal(await page.locator('#menu [data-route="probe"]').count(), 0, 'Menüeintrag Technik-Probe ist noch da');
     await page.getByRole('button', { name: 'Menü' }).click();
     await page.getByRole('button', { name: 'Neues Protokoll' }).first().click();
     await page.locator('#standdaten').waitFor();

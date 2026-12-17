@@ -33,7 +33,7 @@ def repo(tmp_path: Path) -> Path:
         "css/app.css": "body{}",
         "js/app.js": "export function start(){}",
         "js/version.js": "export const VERSION = 'alt';\n",
-        "js/probe/index.js": "export function mountProbe(){}",
+        "js/pdf/erzeuge.js": "export function erzeugePdf(){}",
         "assets/fonts/Inter-400.woff2": "\x00\x01",
         "vendor/pdfmake.min.js": "/* pdfmake */",
         "legacy/Standuebergabeprotokoll_EVENOMENT.html": "<html>",
@@ -61,7 +61,7 @@ def test_collect_files_schliesst_aus(repo):
     files = build_sw.collect_files(repo)
     assert files == sorted(files)
     for drin in ["index.html", "manifest.webmanifest", "css/app.css", "js/app.js", "js/version.js",
-                 "js/probe/index.js", "assets/fonts/Inter-400.woff2", "vendor/pdfmake.min.js"]:
+                 "js/pdf/erzeuge.js", "assets/fonts/Inter-400.woff2", "vendor/pdfmake.min.js"]:
         assert drin in files, drin
     for f in files:
         assert not f.startswith(("legacy/", "docs/", "tools/", "tests/", "_referenz/", "node_modules/", ".")), f
@@ -186,7 +186,7 @@ def test_ohne_marker_fehler(repo):
 
 def test_echtes_repo_ist_aktuell():
     """Freigabeprüfung: sw.js und js/version.js passen zum Stand der Dateien."""
-    assert build_sw.is_current(ROOT, "4"), "python3 tools/build_sw.py --label 4 ausführen"
+    assert build_sw.is_current(ROOT, "5"), "python3 tools/build_sw.py --label 5 ausführen"
 
 
 def _git(repo: Path, *args: str) -> None:

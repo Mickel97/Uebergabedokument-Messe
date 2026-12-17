@@ -76,19 +76,19 @@ function renderStart(host) {
     });
     return b;
   };
-  blatt.append(knopf(APP_TEXTE.menuListe, 'protokolle', 'primary'), ' ', knopf(APP_TEXTE.menuNeu, 'neu', ''), ' ', knopf('Technik-Probe öffnen', 'probe', 'ghost'));
+  blatt.append(knopf(APP_TEXTE.menuListe, 'protokolle', 'primary'), ' ', knopf(APP_TEXTE.menuNeu, 'neu', ''));
   host.append(blatt);
 }
 
-async function renderProbe(host) {
+async function renderVorlage(host, _rest, gilt = () => true) {
   try {
-    const { mountProbe } = await import('./probe/index.js');
-    mountProbe(host);
+    const { mountVorlage } = await import('./vorlage.js');
+    if (gilt()) mountVorlage(host);
   } catch (fehler) {
     console.error(fehler);
+    if (!gilt()) return;
     const blatt = element('div', '', 'blatt');
-    blatt.append(element('h2', 'Technik-Probe'));
-    blatt.append(element('p', 'Die Technik-Probe ist in dieser Version noch nicht enthalten.'));
+    blatt.append(element('p', APP_TEXTE.fehlerListeOeffnen));
     host.append(blatt);
   }
 }
@@ -140,7 +140,7 @@ async function renderNeu(host, _rest, gilt = () => true) {
   }
 }
 
-const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderProtokoll, neu: renderNeu, probe: renderProbe };
+const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderProtokoll, neu: renderNeu, vorlage: renderVorlage };
 
 let routenNr = 0;
 function route() {
@@ -190,8 +190,18 @@ function dauerhafterSpeicher() {
   }
 }
 
+// Die frühere Prüfseite für Geräte (bis Phase 4) hat eine eigene Datenbank angelegt: einmal entfernen, Fehler sind ohne Folgen.
+function raeumeProbeAuf() {
+  try {
+    indexedDB.deleteDatabase('uebergabe-probe');
+  } catch {
+    /* nicht unterstützt */
+  }
+}
+
 export function start() {
   dauerhafterSpeicher();
+  raeumeProbeAuf();
   $('#version').textContent = VERSION;
   registerServiceWorker().catch((fehler) => console.warn('Service Worker nicht registriert', fehler));
   installHinweis();

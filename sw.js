@@ -5,7 +5,7 @@
 
 /*PRECACHE-START*/
 // Generiert von tools/build_sw.py, nicht von Hand ändern.
-const CACHE = 'uebergabe-708b47a1';
+const CACHE = 'uebergabe-cdd142f1';
 const FILES = [
   './',
   './assets/LICENSES.md',
@@ -25,7 +25,6 @@ const FILES = [
   './css/app.css',
   './css/fonts.css',
   './css/form.css',
-  './css/probe.css',
   './index.html',
   './js/abschluss.js',
   './js/app.js',
@@ -33,6 +32,7 @@ const FILES = [
   './js/autosave.js',
   './js/bild.js',
   './js/db.js',
+  './js/download.js',
   './js/errors.js',
   './js/form/abnahme.js',
   './js/form/checkliste.js',
@@ -54,16 +54,6 @@ const FILES = [
   './js/pdf/erzeuge.js',
   './js/pdf/masse.js',
   './js/pdf/text.js',
-  './js/probe/device.js',
-  './js/probe/idb.js',
-  './js/probe/index.js',
-  './js/probe/pdf-section.js',
-  './js/probe/pdf.js',
-  './js/probe/photos-section.js',
-  './js/probe/photos.js',
-  './js/probe/report.js',
-  './js/probe/share.js',
-  './js/probe/ua.js',
   './js/protokoll.js',
   './js/schema.js',
   './js/signature.js',
@@ -71,7 +61,9 @@ const FILES = [
   './js/update.js',
   './js/versand.js',
   './js/version.js',
+  './js/vorlage.js',
   './manifest.webmanifest',
+  './robots.txt',
   './vendor/LICENSE-pdfmake.txt',
   './vendor/pdfmake.min.js',
 ];

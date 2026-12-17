@@ -1,4 +1,4 @@
-"""Die Zeichen, die js/probe/pdf.js als unterstützt ansieht, müssen in der eingebetteten Inter liegen (Phase 1a, Task 5)."""
+"""Die Zeichen, die js/pdf/text.js als unterstützt ansieht, müssen in der eingebetteten Inter liegen (Phase 1a, Task 5)."""
 import re
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import make_assets  # noqa: E402
 
-PDF_JS = ROOT / "js" / "probe" / "pdf.js"
+PDF_JS = ROOT / "js" / "pdf" / "text.js"
 
 
 def bereiche_aus_js() -> set[int]:

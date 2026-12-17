@@ -877,5 +877,9 @@ export const APP_TEXTE = {
   "protokollNichtGefunden": "Das Protokoll wurde nicht gefunden.",
   "fehlerProtokollOeffnen": "Das Protokoll konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.",
   "fehlerListeOeffnen": "Die Liste konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.",
-  "fehlerNeuAnlegen": "Das neue Protokoll konnte nicht angelegt werden. Bitte Platz auf dem Gerät schaffen und es erneut versuchen."
+  "fehlerNeuAnlegen": "Das neue Protokoll konnte nicht angelegt werden. Bitte Platz auf dem Gerät schaffen und es erneut versuchen.",
+  "knopfVorlage": "Leere Druckvorlage",
+  "vorlageHinweis": "Leeres Protokoll zum Ausdrucken und Ausfüllen von Hand. Es entsteht auf diesem Gerät und braucht kein Netz.",
+  "vorlageFehler": "Die Druckvorlage konnte nicht erstellt werden. {grund}",
+  "vorlageBereit": "Die Druckvorlage wurde erstellt."
 };

@@ -1,6 +1,7 @@
 // Block «PDF und Versand» im Formular: PDF erstellen, danach als eigener Tipp teilen, herunterladen oder den Mailtext öffnen.
 // Das erzeugte PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, ist es veraltet und wird nie verschickt.
 import { flushMitZeitgrenze } from '../autosave.js';
+import { herunterladen } from '../download.js';
 import { schliesseAb } from '../abschluss.js';
 import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { fotosWerdenVerarbeitet } from './fotos.js';
@@ -9,17 +10,6 @@ import { formatBytes } from '../format.js';
 import { betreff, betreffInTextZeile, dateiname, istComputer, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
 import { APP_TEXTE } from '../schema.js';
 import { el } from './dom.js';
-
-function herunterladen(datei) {
-  const url = URL.createObjectURL(datei);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = datei.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
 
 // Prüfhaken für Tests: globalThis.__uebergabeTest.erzeugePdf ersetzt die PDF-Erzeugung.
 async function ladeErzeuger() {
