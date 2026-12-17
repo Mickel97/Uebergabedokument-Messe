@@ -274,6 +274,17 @@ Zurückgestellt: zwei Instanzen derselben App auf Android (Web Locks, Phase 2), 
 
 Nicht auf Geräten bestätigt: alles auf iPhone, iPad und Android (Tastatur, Unterschrift mit Finger und Pencil, Drehen, Dunkelmodus, Systemschrift), Verhalten des Speichers beim Beenden der App.
 
+## 8d. Neue Phasenfolge (Entscheid vom 17.12.2026)
+
+Nach dem Gerätetest der Phase 1b fehlten die Knöpfe «Speichern» und «Teilen». Auf Wunsch wird **PDF und Teilen vorgezogen**, damit eine erste echte Übergabe möglich ist:
+
+| Phase | Inhalt |
+|---|---|
+| 2 (neu) | PDF aus dem Formular mit allen Abschnitten und beiden Unterschriften, Knöpfe «Jetzt speichern», «PDF erstellen», «Teilen», «PDF herunterladen», «Mail mit Text öffnen». Das PDF trägt bis zum Abschliessen den Vermerk «Entwurf». |
+| 3 | Fotos pro Mangel (Kamera und Galerie, Verkleinerung), Fotos im PDF |
+| 4 | Liste «Meine Protokolle», Duplizieren, Abschliessen und Sperren (das PDF wird beim Abschliessen einmal erzeugt und abgelegt) |
+| 5 | Feinschliff, leere Druckvorlage, README für Kollegen, Nachtrag (falls gewünscht) |
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
