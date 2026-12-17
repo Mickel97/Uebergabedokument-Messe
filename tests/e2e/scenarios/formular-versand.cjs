@@ -75,6 +75,8 @@ async function neueSeite(browser, opt, art) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true, ...(opt.userAgent ? { userAgent: opt.userAgent } : {}) });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
+  // Das Beispiel ist unterschrieben: Änderungen fragen nach den Unterschriften (Unterschriften-Regel), hier bestätigen
+  page.on('dialog', (d) => d.accept());
   await haken(page, opt);
   return { context, page, seed: (baseUrl) => seed(page, baseUrl, art) };
 }
@@ -138,7 +140,13 @@ module.exports = {
     for (const id of ['pdf-teilen', 'pdf-laden', 'pdf-mail']) assert.equal(await page.locator(`#${id}`).isDisabled(), true, `${id} bei veraltetem PDF aktiv`);
     // Gesperrte Knöpfe sehen gesperrt aus (nicht nur ohne Wirkung)
     assert.ok(Number(await page.locator('#pdf-teilen').evaluate((b) => getComputedStyle(b).opacity)) < 0.8, 'Gesperrter Knopf sieht aktiv aus');
+    // Die Änderung hat die Unterschriften gelöscht (Unterschriften-Regel): ein neues PDF ist nötig. Danach gilt: Wert
+    // ändern macht es veraltet, derselbe Wert wieder eingetragen macht es wieder aktuell.
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
     await halle.fill('5');
+    await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
+    await halle.fill('6');
     await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true, 'Wert zurückgesetzt, PDF wieder aktuell');
     // Status einer Position und eine Unterschrift zählen ebenfalls
@@ -146,11 +154,10 @@ module.exports = {
     await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
     await page.locator('#pdf-erstellen').click();
     await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
-    assert.equal(await page.evaluate(() => window.__test.erzeugt), 2);
+    assert.equal(await page.evaluate(() => window.__test.erzeugt), 3);
     assert.equal(await page.evaluate(() => window.__test.letztesProtokoll.fields.halle), '7');
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true);
     // Formular leeren verwirft das PDF
-    page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Formular leeren' }).click();
     await page.locator('#pdf-karte').waitFor({ state: 'hidden' });
     await s.context.close();

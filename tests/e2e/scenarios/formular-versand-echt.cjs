@@ -51,6 +51,7 @@ module.exports = {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
+    page.on('dialog', (d) => d.accept()); // Änderung am unterschriebenen Beispiel fragt nach den Unterschriften
     await page.addInitScript(() => {
       window.__uebergabeTest = { autosaveMs: 100 };
     });
