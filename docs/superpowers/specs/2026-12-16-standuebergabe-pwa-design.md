@@ -305,6 +305,16 @@ Prüfung: 198 Unit-Tests, 57 pytest, 18 E2E-Szenarien (Chromium), `check_texte` 
 
 Nicht geprüft: iOS und Android (Teilen in Outlook, Gmail, Apple Mail, Download in der installierten iOS-App, Dateiname mit «Ü»), Aussehen des PDF auf echten Geräten.
 
+## 8f. Stand Phase 3 (17.12.2026)
+
+Gebaut: Fotos pro Mangel mit zwei Knöpfen («Foto aufnehmen» mit `capture`, «Foto wählen» mit Mehrfachauswahl), Verkleinerung auf 1600 px und höchstens 350 KB (Qualitätsleiter 0.75 bis 0.45, Rückfall für sehr grosse Bilder über die Zielgrösse beim Dekodieren), Vorschau, Bildunterschrift, Entfernen, Gesamtgrösse mit Warnung ab 15 MB und Hinweis «Bitte keine Personen fotografieren». Datenmodell Version 2: `m.fotos` im Protokoll (Metadaten und Bildunterschrift), Bilddaten als ArrayBuffer im Store `fotos` (Datenbankversion 2, Migration ergänzt die Fotoliste). Im PDF stehen die Fotos unter dem Mangel (höchstens drei pro Zeile, unverändert als JPEG, Label «MANGEL n FOTOS»), fehlende oder beschädigte Bilder als Platzhalter «Foto nicht verfügbar» mit Hinweis in der PDF-Karte.
+
+Entscheide: Die Bildunterschrift liegt im Protokoll, nicht im Foto-Store (Autosave, Fingerabdruck und Duplizieren erfassen sie dann ohne Sonderweg). Eine allgemeine Fotodokumentation neben den Mängelfotos ist nicht gebaut (Briefing: nur Vorschlag). Bilder werden nur gelöscht, wenn das Protokoll ohne den Verweis wirklich gesichert ist, verwaiste Bilder räumt das Öffnen auf. Beim Verlassen mitten in einer Serie wird das laufende Foto noch fertig gespeichert, die übrigen entfallen. Mangelkarten mit Fotos dürfen über die Seite laufen (sonst belegt jeder Mangel mit Foto fast eine Seite).
+
+Gegenprüfung (Fable, vier Blickwinkel mit Gegenbeweis): keine kritischen Funde, vier Gruppen wichtiger Funde behoben (Serie beim Ansichtswechsel, Liste ohne Neuaufbau, Löschen bei fehlgeschlagenem Speichern, Fokus beim Tippen). Zurückgestellt (gering): «Foto entfernen» ohne Rückfrage, abgeschnittenes JPEG wird als halb weisses Foto gespeichert, 200-Megapixel-Fotos (nur auf dem Gerät prüfbar), Datenbank-Upgrade mit zweitem Tab der alten Version, Foto-Seitenumbruch bei mehr als drei Fotos am Seitenende, Titel «06 Mängelliste» allein auf einer Seite bei hoher erster Karte, schmaler Platzhalter bei extremem Hochformat, Android-Tablet in Desktop-Ansicht gilt als Computer.
+
+Nicht geprüft: iOS und Android (Kamera, Galerie, HEIC, 48 und 200 Megapixel, Speicherverbrauch, Dateigrösse echter Fotos auf Safari).
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
