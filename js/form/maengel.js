@@ -39,7 +39,7 @@ function karte(ctx, m, nummer, neuZeichnen) {
     const fotoIds = (m.fotos ?? []).map((f) => f.id);
     if (fotoIds.length && !window.confirm(APP_TEXTE.rueckfrageMangelMitFotos)) return;
     entferneZeile(ctx.protokoll, 'maengel', m.id);
-    ctx.aenderung();
+    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: Mangel und Fotos bleiben
     neuZeichnen();
     // Die Bilder erst löschen, wenn das Protokoll ohne den Mangel gesichert ist
     if (fotoIds.length && (await ctx.flush()) === 'fertig') for (const id of fotoIds) await ctx.db.loescheFoto(id).catch(() => {});

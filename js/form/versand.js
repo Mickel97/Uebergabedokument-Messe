@@ -1,6 +1,7 @@
 // Block «PDF und Versand» im Formular: PDF erstellen, danach als eigener Tipp teilen, herunterladen oder den Mailtext öffnen.
 // Das erzeugte PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, ist es veraltet und wird nie verschickt.
 import { flushMitZeitgrenze } from '../autosave.js';
+import { schliesseAb } from '../abschluss.js';
 import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
@@ -28,7 +29,8 @@ async function ladeErzeuger() {
 
 const assetUrl = (pfad) => new URL(`../../${pfad}`, import.meta.url).href;
 
-export function baueVersand(ctx, { flush }) {
+export function baueVersand(ctx, { flush, gespeichertesPdf = null, nurLesen = false }) {
+  const abgeschlossen = Boolean(gespeichertesPdf) || ctx.protokoll.status === 'abgeschlossen';
   let pdf = null; // { datei, bytes, seiten, ersetzt, hinweise, felder, abdruck, betreff, text }
   let veraltet = false;
   let laeuft = false;
@@ -37,6 +39,7 @@ export function baueVersand(ctx, { flush }) {
 
   const knopf = (id, text, klasse = '') => el('button', { type: 'button', id, class: klasse, text });
   const erstellen = knopf('pdf-erstellen', APP_TEXTE.knopfPdfErstellen, 'primary');
+  const abschliessen = knopf('abschliessen', APP_TEXTE.knopfAbschliessen, 'ghost');
   const computer = istComputer();
   const teilen = knopf('pdf-teilen', APP_TEXTE.knopfTeilen, computer ? 'ghost' : 'primary');
   const laden = knopf('pdf-laden', APP_TEXTE.knopfPdfHerunterladen);
@@ -86,8 +89,9 @@ export function baueVersand(ctx, { flush }) {
     'div',
     { id: 'versand', class: 'versand' },
     el('h2', { class: 'versandtitel', text: APP_TEXTE.versandTitel }),
-    el('p', { class: 'hint', text: APP_TEXTE.versandHinweis }),
-    el('div', { class: 'knopfzeile' }, erstellen),
+    el('p', { class: 'hint', text: abgeschlossen ? (gespeichertesPdf ? APP_TEXTE.pdfAbgeschlossenHinweis : APP_TEXTE.pdfFehltImSpeicher) : APP_TEXTE.versandHinweis }),
+    // Abgeschlossen oder nur lesbar: nichts zu erstellen oder abzuschliessen, das gespeicherte PDF wird verwendet
+    ...(abgeschlossen || nurLesen ? [] : [el('div', { class: 'knopfzeile' }, erstellen, abschliessen)]),
     status,
     fehler,
     karte,
@@ -95,6 +99,7 @@ export function baueVersand(ctx, { flush }) {
 
   function zeichne() {
     erstellen.disabled = laeuft;
+    abschliessen.disabled = laeuft;
     karte.hidden = !pdf;
     karte.dataset.veraltet = String(veraltet);
     veraltetHinweis.hidden = !veraltet;
@@ -126,6 +131,39 @@ export function baueVersand(ctx, { flush }) {
     fehler.hidden = false;
   }
 
+  // Setzt das PDF und füllt die Karte. stand: Protokoll, aus dem das PDF stammt (Fingerabdruck, Betreff, Text, Adresse).
+  function zeigePdf({ datei, bytes, seiten, ersetzt, stand, fehlend }) {
+    const betr = betreff(stand.fields);
+    pdf = {
+      datei,
+      bytes,
+      seiten,
+      ersetzt,
+      felder: stand.fields,
+      abdruck: fingerabdruck(stand),
+      betreff: betr,
+      text: mailText(stand.fields),
+    };
+    // Während der Erstellung weitergetippt: das neue PDF ist beim Erscheinen schon veraltet.
+    veraltet = abgeschlossen ? false : fingerabdruck(ctx.protokoll) !== pdf.abdruck;
+    info.textContent = APP_TEXTE.pdfErstellt.replace('{gr}', formatBytes(bytes)).replace('{n}', String(seiten));
+    grossHinweis.hidden = bytes <= PDF_WARNUNG_BYTES;
+    fotosFehlenHinweis.hidden = fehlend === 0;
+    fotosFehlenHinweis.textContent = fehlend ? APP_TEXTE.pdfFotosFehlen.replace('{n}', String(fehlend)) : '';
+    info.dataset.bytes = String(bytes);
+    info.dataset.seiten = String(seiten);
+    name.textContent = datei.name;
+    ersetztHinweis.hidden = ersetzt.length === 0;
+    ersetztHinweis.textContent = ersetzt.length ? APP_TEXTE.pdfErsetzt.replace('{zeichen}', ersetzt.join(' ')) : '';
+    hinweisListe.replaceChildren(...pruefHinweise(stand).map((h) => el('li', { text: h })));
+    const mailAn = (stand.fields.k_mail ?? '').trim();
+    adressZeile.hidden = !mailAn;
+    kopierStatus.textContent = '';
+    adresse.textContent = mailAn;
+    betreffAnzeige.textContent = betr;
+    mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
+  }
+
   async function erstelle() {
     if (laeuft) return;
     laeuft = true;
@@ -141,37 +179,7 @@ export function baueVersand(ctx, { flush }) {
       const jetzt = new Date();
       const erzeuge = await ladeErzeuger();
       const r = await erzeuge(stand, { assetUrl, jetzt, ladeFoto: async (id) => (await ctx.db.ladeFoto(id))?.data ?? null });
-      const dateiName = dateiname(stand.fields, jetzt);
-      const betr = betreff(stand.fields);
-      pdf = {
-        datei: new File([r.blob], dateiName, { type: 'application/pdf' }),
-        bytes: r.bytes,
-        seiten: r.seiten,
-        ersetzt: r.ersetzt ?? [],
-        felder: stand.fields,
-        abdruck: fingerabdruck(stand),
-        betreff: betr,
-        text: mailText(stand.fields),
-      };
-      // Während der Erstellung weitergetippt: das neue PDF ist beim Erscheinen schon veraltet.
-      veraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
-      info.textContent = APP_TEXTE.pdfErstellt.replace('{gr}', formatBytes(r.bytes)).replace('{n}', String(r.seiten));
-      grossHinweis.hidden = r.bytes <= PDF_WARNUNG_BYTES;
-      const fehlend = r.fehlendeFotos?.length ?? 0;
-      fotosFehlenHinweis.hidden = fehlend === 0;
-      fotosFehlenHinweis.textContent = fehlend ? APP_TEXTE.pdfFotosFehlen.replace('{n}', String(fehlend)) : '';
-      info.dataset.bytes = String(r.bytes);
-      info.dataset.seiten = String(r.seiten);
-      name.textContent = dateiName;
-      ersetztHinweis.hidden = pdf.ersetzt.length === 0;
-      ersetztHinweis.textContent = pdf.ersetzt.length ? APP_TEXTE.pdfErsetzt.replace('{zeichen}', pdf.ersetzt.join(' ')) : '';
-      hinweisListe.replaceChildren(...pruefHinweise(stand).map((h) => el('li', { text: h })));
-      const mailAn = (stand.fields.k_mail ?? '').trim();
-      adressZeile.hidden = !mailAn;
-      kopierStatus.textContent = '';
-      adresse.textContent = mailAn;
-      betreffAnzeige.textContent = betr;
-      mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
+      zeigePdf({ datei: new File([r.blob], dateiname(stand.fields, jetzt), { type: 'application/pdf' }), bytes: r.bytes, seiten: r.seiten, ersetzt: r.ersetzt ?? [], stand, fehlend: r.fehlendeFotos?.length ?? 0 });
       status.textContent = veraltet ? '' : `${APP_TEXTE.pdfBereit}${gespeichert === 'fertig' ? '' : ` ${gespeichert === 'fehler' ? APP_TEXTE.pdfOhneSpeichernFehler : APP_TEXTE.pdfOhneSpeichern}`}`;
     } catch (e) {
       pdf = null;
@@ -183,6 +191,44 @@ export function baueVersand(ctx, { flush }) {
       if (element.isConnected) zeichne();
     }
   }
+
+
+  // Abschliessen: Rückfrage mit den Prüfhinweisen, Protokoll einfrieren, PDF aus dem eingefrorenen Stand erzeugen und beides
+  // in einer Transaktion ablegen. Scheitert etwas, bleibt das Protokoll ein Entwurf (nichts ist halb abgeschlossen).
+  async function schliesseProtokollAb() {
+    if (laeuft || abgeschlossen) return;
+    laeuft = true;
+    fehler.hidden = true;
+    zeichne();
+    let gesperrt = false;
+    try {
+      await flush();
+      const hinweise = pruefHinweise(ctx.protokoll);
+      const frage = [...(hinweise.length ? [APP_TEXTE.abschliessenHinweiseKopf, ...hinweise.map((h) => `- ${h}`), ''] : []), APP_TEXTE.abschliessenFrage].join('\n');
+      if (!window.confirm(frage)) return;
+      // Während des Abschliessens lässt sich nichts mehr ändern
+      ctx.setzeBearbeitbar(false);
+      gesperrt = true;
+      status.textContent = APP_TEXTE.abschliessenLaeuft;
+      const jetzt = new Date();
+      const zu = schliesseAb(ctx.protokoll, jetzt);
+      const erzeuge = await ladeErzeuger();
+      const r = await erzeuge(zu, { assetUrl, jetzt, ladeFoto: async (id) => (await ctx.db.ladeFoto(id))?.data ?? null });
+      const daten = await r.blob.arrayBuffer();
+      await ctx.db.speichereAbschluss(zu, { data: daten, name: dateiname(zu.fields, jetzt), bytes: r.bytes, seiten: r.seiten, erstellt: zu.lockedAt });
+      laeuft = false;
+      await ctx.neuLaden(); // das Formular schreibgeschützt neu aufbauen
+      return;
+    } catch (e) {
+      if (gesperrt) ctx.setzeBearbeitbar(true);
+      status.textContent = '';
+      zeigeFehler(APP_TEXTE.abschliessenFehler.replace('{grund}', describeError(e)));
+    } finally {
+      laeuft = false;
+      if (element.isConnected) zeichne();
+    }
+  }
+  abschliessen.addEventListener('click', schliesseProtokollAb);
 
   erstellen.addEventListener('click', erstelle);
 
@@ -252,13 +298,18 @@ export function baueVersand(ctx, { flush }) {
   kopieren.addEventListener('click', () => kopiereText(adresse.textContent, APP_TEXTE.adresseKopiert));
   betreffKopieren.addEventListener('click', () => kopiereText(betreffAnzeige.textContent, APP_TEXTE.betreffKopiert));
 
+  if (gespeichertesPdf) {
+    // Abgeschlossenes Protokoll: das beim Abschliessen erzeugte PDF, nie ein neu erzeugtes (Sperrzeitpunkt bleibt fest)
+    const daten = gespeichertesPdf.data;
+    zeigePdf({ datei: new File([daten], gespeichertesPdf.name, { type: 'application/pdf' }), bytes: gespeichertesPdf.bytes, seiten: gespeichertesPdf.seiten || '?', ersetzt: [], stand: ctx.protokoll, fehlend: 0 });
+  }
   zeichne();
 
   return {
     element,
     // Nach jeder Änderung des Protokolls: veraltet, sobald sich der Inhalt vom PDF unterscheidet.
     geaendert() {
-      if (!pdf) return;
+      if (!pdf || abgeschlossen) return;
       const jetztVeraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
       if (jetztVeraltet === veraltet) return;
       veraltet = jetztVeraltet;

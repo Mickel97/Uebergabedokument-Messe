@@ -2,7 +2,9 @@
 import { createAutosave, flushMitZeitgrenze } from '../autosave.js';
 import { createDb } from '../db.js';
 import { describeError } from '../errors.js';
-import { aktualisiereZeit, fotoUebersicht, neuesProtokoll } from '../protokoll.js';
+import { istGesperrt, sperrText } from '../abschluss.js';
+import { aktualisiereZeit, fotoUebersicht, hatUnterschrift, inhaltsAbdruck, loescheUnterschriften, neuesProtokoll } from '../protokoll.js';
+import { erwerbeSperre } from '../sperre.js';
 import { ABSCHNITTE, APP_TEXTE, TEXTE } from '../schema.js';
 import { baueAbnahme, baueNachbestellungen } from './abnahme.js';
 import { baueCheckliste, gewerkeAufUndZu } from './checkliste.js';
@@ -86,9 +88,23 @@ export async function mountFormular(host, opts = {}) {
   }
   protokoll ??= neuesProtokoll();
 
+  // Modus: abgeschlossen = schreibgeschützt. Entwurf: nur ein Fenster darf ihn bearbeiten, jedes weitere liest nur.
+  const gesperrt = istGesperrt(protokoll);
+  const sperre = gesperrt ? { gehalten: true, freigeben() {} } : await erwerbeSperre(protokoll.id);
+  const andereFenster = !gesperrt && !sperre.gehalten;
+  const nurLesen = gesperrt || andereFenster;
+  const gespeichertesPdf = gesperrt ? await db.ladePdf(protokoll.id).catch(() => null) : null;
+  if (meinLauf !== lauf) {
+    sperre.freigeben();
+    db.schliesse?.();
+    return;
+  }
+
   // Verwaiste Bilder (ohne Verweis im Protokoll, etwa nach einem Abbruch zwischen dem Speichern von Bild und Protokoll)
-  // werden gelöscht, bevor das Formular bedient werden kann.
+  // werden gelöscht, bevor das Formular bedient werden kann. Ein nur lesendes Fenster räumt nie auf: im anderen Fenster
+  // kann gerade ein Foto entstehen.
   try {
+    if (nurLesen && !gesperrt) throw new Error('nur lesen');
     const behalten = new Set(fotoUebersicht(protokoll).ids);
     for (const id of await db.fotoIds(protokoll.id)) if (!behalten.has(id)) await db.loescheFoto(id);
   } catch {
@@ -99,7 +115,7 @@ export async function mountFormular(host, opts = {}) {
     return;
   }
 
-  const status = el('p', { id: 'speicherstatus', class: 'status', role: 'status', text: APP_TEXTE.automatischGespeichert });
+  const status = el('p', { id: 'speicherstatus', class: 'status', role: 'status', text: gesperrt ? APP_TEXTE.abgeschlossenStatus : andereFenster ? '' : APP_TEXTE.automatischGespeichert });
   // Einmaliger Hinweis nach dem Duplizieren
   try {
     if (sessionStorage.getItem('uebergabe.hinweis') === `duplikat:${protokoll.id}`) {
@@ -141,6 +157,7 @@ export async function mountFormular(host, opts = {}) {
     fotoUrls: new Map(), // Foto-ID -> Vorschau-URL
     fotoLaeufe: new Map(), // Mangel-ID -> {kette, fortschritt, meldungen}: Verarbeitung gehört zum Mangel, nicht zur Karte
     fotoAnsichten: new Map(), // Mangel-ID -> sichtbare Karte (zeichneListe, zeichneStatus)
+    neuzeichnen: false, // gesetzt, solange die Abschnitte neu gezeichnet werden
     beendet: false, // gesetzt beim Verlassen: die Foto-Verarbeitung hört nach dem laufenden Foto auf
     fotoSummeAktualisieren: () => {},
     protokoll,
@@ -148,14 +165,60 @@ export async function mountFormular(host, opts = {}) {
     gewerkHosts: [],
     pads: [],
     nachDemEinfuegen: [],
+    // Gibt true zurück, wenn die Änderung gilt, und false, wenn sie zurückgenommen wurde (Rückfrage zu den Unterschriften
+    // abgebrochen). Wer danach etwas löscht, das die Änderung brauchte, muss das prüfen.
     aenderung() {
+      // Beim Neuzeichnen löst der Browser auf entfernten Feldern noch «change» aus: das ist keine Änderung des Nutzers
+      if (ctx.neuzeichnen) return false;
+      // Unterschriften-Regel (Spec 2.2 Nr. 5): Nach der Unterschrift löscht jede Änderung des Inhalts beide Unterschriften.
+      if (hatUnterschrift(ctx.protokoll)) {
+        const jetzt = inhaltsAbdruck(ctx.protokoll);
+        if (ctx.letzterInhalt === null || jetzt === ctx.letzterInhalt) {
+          // Unterschrift gerade gezeichnet oder nur die Unterschriftenbox geändert: neuen Stand merken
+          ctx.letzterInhalt = jetzt;
+          ctx.letzterStand = structuredClone(ctx.protokoll);
+          unterschriftenHinweis.hidden = true; // wieder unterschrieben
+        } else if (window.confirm(APP_TEXTE.unterschriftenFrage)) {
+          loescheUnterschriften(ctx.protokoll);
+          ctx.pads.forEach((pad) => pad.load(null).catch(() => {}));
+          ctx.letzterInhalt = null;
+          ctx.letzterStand = null;
+          unterschriftenHinweis.textContent = APP_TEXTE.unterschriftenGeloescht;
+          unterschriftenHinweis.hidden = false;
+        } else {
+          // Abgebrochen: alter Stand zurück, nichts wird gespeichert
+          ctx.protokoll = structuredClone(ctx.letzterStand);
+          // Das Autosave hält noch das alte, schon geänderte Objekt: den wiederhergestellten Stand übergeben
+          autosave.geaendert(ctx.protokoll);
+          zeichneAlles();
+          ctx.nachDemEinfuegen.forEach((f) => f());
+          return false;
+        }
+      } else {
+        ctx.letzterInhalt = null;
+        ctx.letzterStand = null;
+      }
       aktualisiereZeit(ctx.protokoll);
       status.textContent = APP_TEXTE.speichert;
       autosave.geaendert(ctx.protokoll);
       versand.geaendert();
+      return true;
+    },
+    letzterInhalt: hatUnterschrift(protokoll) ? inhaltsAbdruck(protokoll) : null,
+    letzterStand: hatUnterschrift(protokoll) ? structuredClone(protokoll) : null,
+    // Bedienbarkeit der Abschnitte (Schreibschutz) und der Unterschriftenfelder
+    setzeBearbeitbar(an) {
+      sektionsHost.disabled = !an;
+      ctx.pads.forEach((pad) => pad.setzeSchreibschutz(!an));
+    },
+    // Das Formular neu aufbauen (nach dem Abschliessen schreibgeschützt)
+    neuLaden: () => {
+      host.replaceChildren();
+      return mountFormular(host, { id: protokoll.id });
     },
   };
-  const versand = baueVersand(ctx, { flush: () => autosave.flush() });
+  const unterschriftenHinweis = el('p', { id: 'unterschriften-hinweis', class: 'hinweisbox', role: 'status', hidden: true });
+  const versand = baueVersand(ctx, { flush: () => autosave.flush(), gespeichertesPdf, nurLesen });
 
   // «Jetzt speichern»: Der Entwurf wird sofort geschrieben, die Rückmeldung steht im Speicherstatus.
   const speichern = el('button', { type: 'button', id: 'jetzt-speichern', text: APP_TEXTE.knopfSpeichern });
@@ -177,8 +240,16 @@ export async function mountFormular(host, opts = {}) {
   });
 
   const sektionen = [];
-  const sektionsHost = el('div');
+  const sektionsHost = el('fieldset', { class: 'sektionen' });
   function zeichneAlles() {
+    ctx.neuzeichnen = true;
+    try {
+      zeichneAllesInnen();
+    } finally {
+      ctx.neuzeichnen = false;
+    }
+  }
+  function zeichneAllesInnen() {
     ctx.pads.forEach((p) => p.zerstoere());
     ctx.pads = [];
     ctx.nachDemEinfuegen = [];
@@ -238,15 +309,22 @@ export async function mountFormular(host, opts = {}) {
     { id: 'protokoll-formular', class: 'formular' },
     el('h1', { text: TEXTE.titel }),
     el('p', { class: 'sub', text: TEXTE.untertitel }),
-    el('div', { class: 'kopfleiste' }, status, speichern, zumPdf, alleZu),
+    ...(gesperrt
+      ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('b', { text: APP_TEXTE.sperrLabel }), ' ', el('span', { text: sperrText(protokoll.lockedAt) }))]
+      : andereFenster
+        ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('span', { text: APP_TEXTE.anderesFenster }))]
+        : []),
+    el('div', { class: 'kopfleiste' }, status, ...(nurLesen ? [] : [speichern]), zumPdf, alleZu),
     fehlerBox,
+    unterschriftenHinweis,
     sektionsHost,
     versand.element,
-    el('div', { class: 'danger' }, leeren),
+    ...(nurLesen ? [] : [el('div', { class: 'danger' }, leeren)]),
   );
   zeichneAlles();
   host.append(wurzel);
   ctx.nachDemEinfuegen.forEach((f) => f());
+  if (nurLesen) ctx.setzeBearbeitbar(false);
 
   // Speichern vor dem Verlassen: iOS beendet Apps im Hintergrund ohne Vorwarnung, beforeunload ist dort unzuverlässig
   const beiSichtbarkeit = () => {
@@ -289,7 +367,8 @@ export async function mountFormular(host, opts = {}) {
     versand.zerstoere();
     // Das laufende Foto zu Ende speichern, danach den Entwurf sichern. Erst dann darf das nächste Formular laden.
     await Promise.allSettled([...ctx.fotoLaeufe.values()].map((l) => l.kette));
-    await autosave.flush().catch(() => {});
+    if (!nurLesen) await autosave.flush().catch(() => {});
+    sperre.freigeben();
     aufraeumen = null;
   };
 }

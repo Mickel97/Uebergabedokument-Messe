@@ -194,3 +194,12 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .status-marke.zu{background:var(--schwarz); color:var(--weiss)}
 .karten-zeit,.karten-zahlen{margin:4px 0; font-size:14px; color:var(--text-2)}
 .liste-leer{padding:14px; background:var(--beige-hell); border-left:3px solid var(--beige)}
+
+/* Schreibschutz und Sperrvermerk */
+fieldset.sektionen{border:0; padding:0; margin:0; min-width:0}
+fieldset.sektionen:disabled input,fieldset.sektionen:disabled select,fieldset.sektionen:disabled textarea{color:var(--schwarz); -webkit-text-fill-color:var(--schwarz); opacity:1; background:var(--feld); cursor:default}
+fieldset.sektionen:disabled button{opacity:.55}
+fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label{cursor:default}
+.sperrbox{margin:12px 0}
+.sperrbox b{font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.07em}
+#unterschriften-hinweis[hidden]{display:none}

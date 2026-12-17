@@ -204,12 +204,12 @@ export function createDb() {
       if (!pdf || !(pdf.data instanceof ArrayBuffer) || typeof pdf.name !== 'string') throw new TypeError('PDF ohne ArrayBuffer oder Namen');
       const vorhanden = await lesen(p.id);
       if (vorhanden?.status === 'abgeschlossen') throw new Error('Das Protokoll ist bereits abgeschlossen.');
-      const datensatz = { ...p, pdf: { name: pdf.name, bytes: pdf.bytes ?? pdf.data.byteLength, erstellt: pdf.erstellt ?? p.lockedAt ?? null } };
+      const datensatz = { ...p, pdf: { name: pdf.name, bytes: pdf.bytes ?? pdf.data.byteLength, erstellt: pdf.erstellt ?? p.lockedAt ?? null, ...(Number.isInteger(pdf.seiten) ? { seiten: pdf.seiten } : {}) } };
       await lauf(
         'readwrite',
         (store, _setze, t) => {
           store.put(datensatz);
-          t.objectStore(PDFS).put({ protokollId: p.id, data: pdf.data, name: pdf.name, bytes: datensatz.pdf.bytes, erstellt: datensatz.pdf.erstellt });
+          t.objectStore(PDFS).put({ protokollId: p.id, data: pdf.data, ...datensatz.pdf });
         },
         [STORE, PDFS],
       );
@@ -219,7 +219,7 @@ export function createDb() {
         'readonly',
         (store, setze) => {
           const anfrage = store.get(protokollId);
-          anfrage.onsuccess = () => setze(anfrage.result ? { data: anfrage.result.data, name: anfrage.result.name, bytes: anfrage.result.bytes, erstellt: anfrage.result.erstellt } : null);
+          anfrage.onsuccess = () => setze(anfrage.result ? { data: anfrage.result.data, name: anfrage.result.name, bytes: anfrage.result.bytes, erstellt: anfrage.result.erstellt, seiten: anfrage.result.seiten } : null);
         },
         [PDFS],
       );

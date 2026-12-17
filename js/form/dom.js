@@ -50,19 +50,19 @@ export function tastaturAttribute(schluessel, tag) {
 // Wert aus der Eingabe übernehmen. Auch während einer Komposition (Gboard, Wortvorschläge) wird der Stand vorgemerkt:
 // Speichern zeichnet nichts neu und stört die Eingabe nicht, ein Verlassen mitten im Wort verliert so nichts.
 export function bindeEingabe(ctx, eingabe, schreibe) {
-  const uebernehmen = () => schreibe(eingabe.value);
-  eingabe.addEventListener('input', () => {
-    uebernehmen();
-    ctx.aenderung();
-  });
-  eingabe.addEventListener('compositionend', () => {
-    uebernehmen();
-    ctx.aenderung();
-  });
-  eingabe.addEventListener('change', () => {
-    uebernehmen();
-    ctx.aenderung();
-  });
+  // Ein Feld, das nicht mehr im Dokument steht (neu gezeichnet, zum Beispiel nach abgebrochener Rückfrage zu den
+  // Unterschriften), schreibt nichts mehr in das Protokoll.
+  const uebernehmen = () => {
+    // Während des Neuzeichnens löst der Browser auf dem entfernten Feld noch «change» aus: das darf nichts schreiben
+    if (!eingabe.isConnected || ctx.neuzeichnen) return false;
+    schreibe(eingabe.value);
+    return true;
+  };
+  for (const ereignis of ['input', 'compositionend', 'change']) {
+    eingabe.addEventListener(ereignis, () => {
+      if (uebernehmen()) ctx.aenderung();
+    });
+  }
 }
 
 export function autoWachsen(textarea) {

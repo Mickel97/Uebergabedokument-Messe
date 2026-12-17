@@ -46,7 +46,7 @@ export async function exportiere(db, protokollId) {
     exportiert: new Date().toISOString(),
     protokoll: p,
     fotos,
-    pdf: pdf ? { name: pdf.name, bytes: pdf.bytes, erstellt: pdf.erstellt, daten: nachBase64(pdf.data) } : null,
+    pdf: pdf ? { name: pdf.name, bytes: pdf.bytes, erstellt: pdf.erstellt, seiten: pdf.seiten, daten: nachBase64(pdf.data) } : null,
   };
   const name = dateiname(p.fields, new Date(p.createdAt || Date.now())).replace('_Übergabeprotokoll.pdf', '_Protokoll.json');
   return { name, blob: new Blob([JSON.stringify(inhalt)], { type: 'application/json' }) };
@@ -93,7 +93,7 @@ export async function importiere(db, text) {
   for (const m of p.maengel ?? []) {
     m.fotos = (m.fotos ?? []).filter((f) => fotoIds.has(f?.id)).map((f) => ({ ...f, id: fotoIds.get(f.id) }));
   }
-  const pdf = p.status === 'abgeschlossen' ? { data: vonBase64(inhalt.pdf.daten), name: String(inhalt.pdf.name ?? 'Protokoll.pdf'), bytes: Number(inhalt.pdf.bytes) || undefined, erstellt: inhalt.pdf.erstellt ?? p.lockedAt } : null;
+  const pdf = p.status === 'abgeschlossen' ? { data: vonBase64(inhalt.pdf.daten), name: String(inhalt.pdf.name ?? 'Protokoll.pdf'), bytes: Number(inhalt.pdf.bytes) || undefined, seiten: inhalt.pdf.seiten, erstellt: inhalt.pdf.erstellt ?? p.lockedAt } : null;
   p.id = idNeu;
 
   try {

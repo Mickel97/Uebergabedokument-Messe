@@ -66,7 +66,11 @@ async function verarbeite(ctx, mangelId, dateien) {
       if (ctx.protokoll.id !== protokollId || !ctx.protokoll.maengel.some((x) => x.id === mangelId)) break;
       fuegeFotoHinzu(ctx.protokoll, mangelId, { id, bytes: foto.bytes, breite: foto.breite, hoehe: foto.hoehe });
       verweis = true;
-      ctx.aenderung();
+      // Wird die Rückfrage zu den Unterschriften abgebrochen, ist die Änderung zurückgenommen: das Foto entfällt samt Bild
+      if (!ctx.aenderung()) {
+        verweis = false;
+        break;
+      }
       ctx.fotoSummeAktualisieren();
       ansicht(ctx, mangelId)?.zeichneListe();
       await ctx.flush();
@@ -160,7 +164,7 @@ export function baueFotos(ctx, m) {
 
   async function entfernen(f) {
     entferneFoto(ctx.protokoll, m.id, f.id);
-    ctx.aenderung();
+    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: Foto und Bild bleiben
     ctx.fotoSummeAktualisieren();
     zeichneListe();
     try {
