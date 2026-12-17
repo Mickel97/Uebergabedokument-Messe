@@ -15,7 +15,7 @@ function standardId() {
 }
 
 export function neuerMangel(erzeugeId = standardId) {
-  return { id: erzeugeId(), gewerk: '', ort: '', text: '', prio: '', frist: '', verantw: 'EVENOMENT AG', erledigt: '', visum: '' };
+  return { id: erzeugeId(), gewerk: '', ort: '', text: '', prio: '', frist: '', verantw: 'EVENOMENT AG', erledigt: '', visum: '', fotos: [] };
 }
 
 // Hat der Mangel irgendeine Eingabe? Die Vorgabe beim Verantwortlichen allein zählt nicht.
@@ -23,7 +23,11 @@ export function neuerMangel(erzeugeId = standardId) {
 export function mangelHatInhalt(m) {
   const vorgabe = neuerMangel(() => '').verantw;
   const hat = (s) => typeof s === 'string' && s.trim() !== '';
-  return [m.gewerk, m.ort, m.text, m.prio, m.frist, m.erledigt, m.visum].some(hat) || (hat(m.verantw) && m.verantw.trim() !== vorgabe);
+  return (
+    [m.gewerk, m.ort, m.text, m.prio, m.frist, m.erledigt, m.visum].some(hat) ||
+    (hat(m.verantw) && m.verantw.trim() !== vorgabe) ||
+    (Array.isArray(m.fotos) && m.fotos.length > 0)
+  );
 }
 
 const ZEILEN = {
@@ -171,4 +175,46 @@ export function setzeUnterschrift(p, art, dataUrl, jetzt = new Date()) {
   if (art !== 'K' && art !== 'E') throw new Error(`Unbekannte Unterschrift: ${art}`);
   p[`sig${art}`] = dataUrl ? { bild: dataUrl, zeit: jetzt.toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : null;
   return p;
+}
+
+// ---------- Fotos je Mangel ----------
+// Das Protokoll trägt nur Metadaten, die Bilddaten liegen im Foto-Store der Datenbank (js/db.js).
+
+function findeMangel(p, mangelId) {
+  const m = p.maengel.find((x) => x.id === mangelId);
+  if (!m) throw new Error(`Unbekannter Mangel: ${mangelId}`);
+  return m;
+}
+
+function findeFoto(m, fotoId) {
+  const i = (m.fotos ?? []).findIndex((f) => f.id === fotoId);
+  if (i < 0) throw new Error(`Unbekanntes Foto: ${fotoId}`);
+  return i;
+}
+
+export function fuegeFotoHinzu(p, mangelId, { id, bytes, breite, hoehe }) {
+  const m = findeMangel(p, mangelId);
+  if (typeof id !== 'string' || !id) throw new Error('Foto ohne gültige id');
+  m.fotos ??= [];
+  if (p.maengel.some((x) => (x.fotos ?? []).some((f) => f.id === id))) throw new Error(`Foto bereits vorhanden: ${id}`);
+  const zeile = { id, bytes, breite, hoehe, bildtext: '' };
+  m.fotos.push(zeile);
+  return zeile;
+}
+
+export function setzeFotoText(p, mangelId, fotoId, text) {
+  const m = findeMangel(p, mangelId);
+  m.fotos[findeFoto(m, fotoId)].bildtext = text;
+  return p;
+}
+
+export function entferneFoto(p, mangelId, fotoId) {
+  const m = findeMangel(p, mangelId);
+  return m.fotos.splice(findeFoto(m, fotoId), 1)[0];
+}
+
+// Anzahl, Bytes und IDs aller Fotos des Protokolls (ältere Mängel ohne Fotoliste zählen nicht).
+export function fotoUebersicht(p) {
+  const fotos = (p.maengel ?? []).flatMap((m) => m.fotos ?? []);
+  return { anzahl: fotos.length, bytes: fotos.reduce((s, f) => s + (Number(f.bytes) || 0), 0), ids: fotos.map((f) => f.id) };
 }

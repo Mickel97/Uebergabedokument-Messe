@@ -4,8 +4,8 @@ import * as schema from '../../js/schema.js';
 
 const { GEWERKE, UNTERLAGEN, ENTSCHEIDE, RECHTSTEXT, ABSCHNITTE, FELDER, SCHEMA_VERSION } = schema;
 
-test('Datenversion ist 1', () => {
-  assert.equal(SCHEMA_VERSION, 1);
+test('Datenversion ist 2', () => {
+  assert.equal(SCHEMA_VERSION, 2);
 });
 
 test('13 Gewerke A bis M mit zusammen 71 Positionen', () => {

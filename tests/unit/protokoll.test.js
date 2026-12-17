@@ -15,7 +15,7 @@ const neu = () => neuesProtokoll({ jetzt: JETZT, erzeugeId: zaehlId() });
 test('neues Protokoll: Entwurf mit Vorgaben aus dem Altformular', () => {
   const p = neu();
   assert.equal(p.status, 'entwurf');
-  assert.equal(p.schema, 1);
+  assert.equal(p.schema, 2);
   assert.equal(p.createdAt, JETZT.toISOString());
   assert.equal(p.updatedAt, JETZT.toISOString());
   assert.equal(p.anw.length, 2);
@@ -93,7 +93,7 @@ test('neuer Mangel: keine vorgewählte Priorität, Verantwortlich EVENOMENT AG',
   const m = neuerMangel(zaehlId());
   assert.equal(m.prio, '');
   assert.equal(m.verantw, 'EVENOMENT AG');
-  assert.deepEqual(Object.keys(m).sort(), ['erledigt', 'frist', 'gewerk', 'id', 'ort', 'prio', 'text', 'verantw', 'visum']);
+  assert.deepEqual(Object.keys(m).sort(), ['erledigt', 'fotos', 'frist', 'gewerk', 'id', 'ort', 'prio', 'text', 'verantw', 'visum']);
 });
 
 test('Zeilen: hinzufügen, ändern, nur die Zeile mit der ID entfernen', () => {
@@ -162,4 +162,61 @@ test('mangelHatInhalt: leerer Mangel mit Vorgabe-Verantwortlich zählt nicht, je
   assert.equal(mangelHatInhalt({ ...leer, verantw: 'Messeplatz' }), true, 'anderer Verantwortlicher');
   assert.equal(mangelHatInhalt({ ...leer, verantw: '' }), false, 'leerer Verantwortlicher allein');
   assert.equal(mangelHatInhalt({ ...leer, text: '   \n ' }), false, 'nur Leerraum');
+});
+
+// ---------- Fotos (Phase 3) ----------
+
+test('neuer Mangel hat eine leere Fotoliste', async () => {
+  const { neuerMangel } = await import('../../js/protokoll.js');
+  assert.deepEqual(neuerMangel(() => 'x').fotos, []);
+});
+
+test('fuegeFotoHinzu legt Metadaten mit leerer Bildunterschrift an, setzeFotoText ändert nur diese Zeile', async () => {
+  const { fuegeFotoHinzu, setzeFotoText, fuegeZeileHinzu, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll();
+  const m = fuegeZeileHinzu(p, 'maengel');
+  const a = fuegeFotoHinzu(p, m.id, { id: 'f1', bytes: 100, breite: 1600, hoehe: 1200 });
+  const b = fuegeFotoHinzu(p, m.id, { id: 'f2', bytes: 200, breite: 900, hoehe: 1600 });
+  assert.deepEqual(a, { id: 'f1', bytes: 100, breite: 1600, hoehe: 1200, bildtext: '' });
+  assert.equal(m.fotos.length, 2);
+  setzeFotoText(p, m.id, 'f2', 'Kante links');
+  assert.equal(m.fotos[0].bildtext, '');
+  assert.equal(m.fotos[1].bildtext, 'Kante links');
+  assert.deepEqual(b.id, 'f2');
+});
+
+test('entferneFoto gibt die entfernte Zeile zurück, unbekannte Mängel, Fotos und doppelte IDs werfen', async () => {
+  const { fuegeFotoHinzu, entferneFoto, setzeFotoText, fuegeZeileHinzu, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll();
+  const m = fuegeZeileHinzu(p, 'maengel');
+  fuegeFotoHinzu(p, m.id, { id: 'f1', bytes: 100, breite: 10, hoehe: 10 });
+  assert.throws(() => fuegeFotoHinzu(p, m.id, { id: 'f1', bytes: 1, breite: 1, hoehe: 1 }), /Foto/);
+  assert.throws(() => fuegeFotoHinzu(p, 'nix', { id: 'f9', bytes: 1, breite: 1, hoehe: 1 }), /Mangel/);
+  assert.throws(() => fuegeFotoHinzu(p, m.id, { id: '', bytes: 1, breite: 1, hoehe: 1 }), /Foto/);
+  assert.throws(() => setzeFotoText(p, m.id, 'nix', 'x'), /Foto/);
+  assert.throws(() => entferneFoto(p, m.id, 'nix'), /Foto/);
+  assert.equal(entferneFoto(p, m.id, 'f1').id, 'f1');
+  assert.deepEqual(m.fotos, []);
+});
+
+test('fotoUebersicht zählt Fotos und Bytes über alle Mängel, ältere Mängel ohne Liste stören nicht', async () => {
+  const { fuegeFotoHinzu, fotoUebersicht, fuegeZeileHinzu, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll();
+  assert.deepEqual(fotoUebersicht(p), { anzahl: 0, bytes: 0, ids: [] });
+  const m1 = fuegeZeileHinzu(p, 'maengel');
+  const m2 = fuegeZeileHinzu(p, 'maengel');
+  fuegeFotoHinzu(p, m1.id, { id: 'a', bytes: 100, breite: 1, hoehe: 1 });
+  fuegeFotoHinzu(p, m2.id, { id: 'b', bytes: 250, breite: 1, hoehe: 1 });
+  fuegeFotoHinzu(p, m2.id, { id: 'c', bytes: 50, breite: 1, hoehe: 1 });
+  delete p.maengel[0].fotos; // ältere Daten ohne Liste
+  assert.deepEqual(fotoUebersicht(p), { anzahl: 2, bytes: 300, ids: ['b', 'c'] });
+});
+
+test('mangelHatInhalt: ein Mangel nur mit Foto zählt als gefüllt', async () => {
+  const { fuegeFotoHinzu, mangelHatInhalt, fuegeZeileHinzu, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll();
+  const m = fuegeZeileHinzu(p, 'maengel');
+  assert.equal(mangelHatInhalt(m), false);
+  fuegeFotoHinzu(p, m.id, { id: 'a', bytes: 1, breite: 1, hoehe: 1 });
+  assert.equal(mangelHatInhalt(m), true);
 });

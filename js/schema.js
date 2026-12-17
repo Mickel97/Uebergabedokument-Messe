@@ -3,7 +3,7 @@
 // legacy/Standuebergabeprotokoll_EVENOMENT.html und werden nicht umformuliert. python3 tools/check_texte.py prüft das.
 // IDs sind fest und werden nie wiederverwendet.
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 // Abschnitte, nummeriert wie im Altformular
 export const ABSCHNITTE = [
@@ -796,6 +796,18 @@ export const APP_TEXTE = {
   "empfaengerHinweis": "Beim Teilen wird der Empfänger in der Mail-App gewählt.",
   "empfaenger": "Empfänger",
   "adresseKopiert": "Adresse kopiert.",
+  "fotosTitel": "Fotos",
+  "knopfFotoAufnehmen": "Foto aufnehmen",
+  "knopfFotoWaehlen": "Foto wählen",
+  "knopfFotoEntfernen": "Foto entfernen",
+  "labelBildtext": "Bildunterschrift",
+  "fotoHinweisPersonen": "Bitte keine Personen fotografieren.",
+  "fotoWirdVerarbeitet": "Foto wird verarbeitet.",
+  "fotoFehler": "Das Foto konnte nicht gespeichert werden. {grund}",
+  "fotosGesamt": "Fotos: {n}, zusammen {gr}.",
+  "fotosZuGross": "Die Fotos sind zusammen sehr gross. Ein PDF über 15 MB lässt sich oft nicht per Mail verschicken. Bitte weniger oder kleinere Fotos verwenden.",
+  "rueckfrageMangelMitFotos": "Dieser Mangel hat Fotos. Mangel samt Fotos entfernen?",
+  "fotoFehlt": "Foto nicht verfügbar",
   "betreffLabel": "Betreff",
   "knopfBetreffKopieren": "Betreff kopieren",
   "betreffKopiert": "Betreff kopiert.",

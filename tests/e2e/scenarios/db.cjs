@@ -31,13 +31,13 @@ function imBrowser(page, fn, arg) {
 const unterschrift = 'data:image/png;base64,' + 'iVBORw0KGgo'.repeat(2000);
 const beispiel = (id, updatedAt, extra = {}) => ({
   id,
-  schema: 1,
+  schema: 2,
   status: 'entwurf',
   createdAt: '2026-12-17T08:00:00.000Z',
   updatedAt,
   fields: { messe: 'Probemesse 2027', k_name: 'Zoë Müller-Šťastná «Test»', lang: 'x'.repeat(5000) },
   check: { A01: 'ok', A02: 'warn' },
-  maengel: [{ id: 'm1', text: 'Kante beschädigt', prio: '' }],
+  maengel: [{ id: 'm1', text: 'Kante beschädigt', prio: '', fotos: [] }],
   sigK: unterschrift,
   sigE: null,
   ...extra,
@@ -289,7 +289,7 @@ module.exports = {
         () =>
           new Promise((ok) => {
             let blockiert = false;
-            const anfrage = indexedDB.open('uebergabe', 2);
+            const anfrage = indexedDB.open('uebergabe', 3);
             anfrage.onblocked = () => {
               blockiert = true;
             };
@@ -312,6 +312,91 @@ module.exports = {
         }
       });
       assert.equal(alt, 'VersionError');
+      await context.close();
+    }
+
+    // 12. Upgrade von Datenbankversion 1: vorhandener Entwurf bleibt lesbar und wird auf Datenversion 2 gebracht, Foto-Store entsteht
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      await page.evaluate(
+        () =>
+          new Promise((ok, fehl) => {
+            const anfrage = indexedDB.open('uebergabe', 1);
+            anfrage.onupgradeneeded = () => {
+              const store = anfrage.result.createObjectStore('protokolle', { keyPath: 'id' });
+              store.createIndex('updatedAt', 'updatedAt');
+            };
+            anfrage.onsuccess = () => {
+              const t = anfrage.result.transaction('protokolle', 'readwrite');
+              t.objectStore('protokolle').put({
+                id: 'alt1', schema: 1, status: 'entwurf', createdAt: '2026-12-16T08:00:00.000Z', updatedAt: '2026-12-16T09:00:00.000Z',
+                fields: { messe: 'Alte Messe' }, maengel: [{ id: 'm1', text: 'Kratzer', prio: '2' }],
+              });
+              t.oncomplete = () => {
+                anfrage.result.close();
+                ok();
+              };
+              t.onerror = () => fehl(t.error);
+            };
+            anfrage.onerror = () => fehl(anfrage.error);
+          }),
+      );
+      const r = await imBrowser(page, async (db) => {
+        const geladen = await db.lade('alt1');
+        await db.speichereFoto({ id: 'f1', protokollId: 'alt1', mangelId: 'm1', data: new Uint8Array([1, 2, 3]).buffer, bytes: 3, typ: 'image/jpeg' });
+        return { schema: geladen.schema, messe: geladen.fields.messe, maengel: geladen.maengel, foto: (await db.ladeFoto('f1'))?.bytes };
+      });
+      assert.deepEqual(r, { schema: 2, messe: 'Alte Messe', maengel: [{ id: 'm1', text: 'Kratzer', prio: '2', fotos: [] }], foto: 3 });
+      await context.close();
+    }
+
+    // 13. Foto-Store: speichern, laden (Bytes gleich), Ids je Protokoll, einzeln löschen, ungültige Eingaben werden abgelehnt
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const daten = new Uint8Array(70000).map((_, i) => (i * 7) % 251);
+        await db.speichereFoto({ id: 'a', protokollId: 'p1', mangelId: 'm1', data: daten.buffer.slice(0), bytes: daten.length, typ: 'image/jpeg' });
+        await db.speichereFoto({ id: 'b', protokollId: 'p1', mangelId: 'm1', data: new Uint8Array([9]).buffer, bytes: 1, typ: 'image/jpeg' });
+        await db.speichereFoto({ id: 'c', protokollId: 'p2', mangelId: 'm9', data: new Uint8Array([8]).buffer, bytes: 1, typ: 'image/jpeg' });
+        const a = await db.ladeFoto('a');
+        const gleich = a.data instanceof ArrayBuffer && a.data.byteLength === daten.length && new Uint8Array(a.data).every((v, i) => v === daten[i]);
+        const ids1 = (await db.fotoIds('p1')).sort();
+        const ids2 = await db.fotoIds('p2');
+        await db.loescheFoto('b');
+        const nachLoeschen = (await db.fotoIds('p1')).sort();
+        const fehlt = await db.ladeFoto('gibt-es-nicht');
+        await db.loescheFoto('gibt-es-nicht');
+        const namen = [];
+        for (const f of [null, {}, { id: 'x' }, { id: 'x', protokollId: 'p', data: 'text' }, { id: 'x', protokollId: 'p', data: new Uint8Array(1) }]) {
+          try {
+            await db.speichereFoto(f);
+            namen.push('gespeichert');
+          } catch (e) {
+            namen.push(e.name);
+          }
+        }
+        return { gleich, ids1, ids2, nachLoeschen, fehlt, namen, typ: a.typ, mangelId: a.mangelId, protokollId: a.protokollId };
+      });
+      assert.deepEqual(r, {
+        gleich: true, ids1: ['a', 'b'], ids2: ['c'], nachLoeschen: ['a'], fehlt: null,
+        namen: ['TypeError', 'TypeError', 'TypeError', 'TypeError', 'TypeError'], typ: 'image/jpeg', mangelId: 'm1', protokollId: 'p1',
+      });
+      await context.close();
+    }
+
+    // 14. Protokoll löschen entfernt auch seine Fotos, Fotos anderer Protokolle bleiben; schlägt das Löschen fehl, bleibt alles
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        await db.speichere({ id: 'p1', schema: 2, status: 'entwurf', updatedAt: '1', maengel: [] });
+        await db.speichere({ id: 'p2', schema: 2, status: 'entwurf', updatedAt: '2', maengel: [] });
+        for (const [id, pid] of [['a', 'p1'], ['b', 'p1'], ['c', 'p2']]) {
+          await db.speichereFoto({ id, protokollId: pid, mangelId: 'm', data: new Uint8Array([1]).buffer, bytes: 1, typ: 'image/jpeg' });
+        }
+        await db.loesche('p1');
+        return { p1: await db.lade('p1'), fotosP1: await db.fotoIds('p1'), fotosP2: await db.fotoIds('p2'), p2: (await db.lade('p2'))?.id };
+      });
+      assert.deepEqual(r, { p1: null, fotosP1: [], fotosP2: ['c'], p2: 'p2' });
       await context.close();
     }
   },

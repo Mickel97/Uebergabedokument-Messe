@@ -1,13 +1,22 @@
 // Speicher der Protokolle in IndexedDB. Nur einfache Objekte, keine Blobs (WebKit).
-// Unterschriften liegen als Daten-URL-Strings im Protokoll.
+// Unterschriften liegen als Daten-URL-Strings im Protokoll, Fotos als ArrayBuffer im eigenen Store «fotos»
+// (das Protokoll trägt nur ihre Metadaten).
 import { SCHEMA_VERSION } from './schema.js';
 
 const DB_NAME = 'uebergabe';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'protokolle';
+const FOTOS = 'fotos';
 
 // Schlüssel n hebt einen Datensatz von Version n auf n+1. Neue Schritte nur anhängen, nie ändern.
-export const MIGRATIONEN = {};
+export const MIGRATIONEN = {
+  // 1 auf 2 (Phase 3): jeder Mangel bekommt eine Fotoliste.
+  1: (p) => ({
+    ...p,
+    schema: 2,
+    ...(Array.isArray(p.maengel) ? { maengel: p.maengel.map((m) => ({ ...m, fotos: Array.isArray(m.fotos) ? m.fotos : [] })) } : {}),
+  }),
+};
 
 // Reine Funktion: verändert den übergebenen Datensatz nicht.
 // Höhere Version als das Ziel: unverändert zurück, nie herabstufen.
@@ -36,6 +45,9 @@ function oeffnen(beiGeschlossen) {
       if (!db.objectStoreNames.contains(STORE)) {
         const store = db.createObjectStore(STORE, { keyPath: 'id' });
         store.createIndex('updatedAt', 'updatedAt');
+      }
+      if (!db.objectStoreNames.contains(FOTOS)) {
+        db.createObjectStore(FOTOS, { keyPath: 'id' }).createIndex('protokollId', 'protokollId');
       }
     };
     anfrage.onsuccess = () => {
@@ -86,31 +98,36 @@ export function createDb() {
     return verbindung;
   };
 
-  const transaktion = async (modus) => {
+  const transaktion = async (modus, stores) => {
     const db = await datenbank();
     try {
-      return db.transaction(STORE, modus, { durability: 'strict' });
+      return db.transaction(stores, modus, { durability: 'strict' });
     } catch (fehler) {
       // Verbindung still getrennt (InvalidStateError): einmal neu öffnen. Es wurde noch nichts geschrieben.
       if (fehler?.name !== 'InvalidStateError') throw fehler;
       vergiss(db);
       const neu = await datenbank();
-      return neu.transaction(STORE, modus, { durability: 'strict' });
+      return neu.transaction(stores, modus, { durability: 'strict' });
     }
   };
 
   // Löst erst nach Abschluss der Transaktion auf (beim Schreiben: Daten sind festgeschrieben).
-  const lauf = async (modus, aktion) => {
-    const t = await transaktion(modus);
+  // aktion(store, setze, t): store ist der erste genannte Store, t die Transaktion für weitere Stores.
+  const lauf = async (modus, aktion, stores = [STORE]) => {
+    const t = await transaktion(modus, stores);
     return new Promise((ok, fehl) => {
       let ergebnis;
       t.oncomplete = () => ok(ergebnis);
       // Ein Fehler einer Anfrage bricht die Transaktion ab (kein preventDefault), onabort meldet ihn.
       t.onabort = () => fehl(t.error ?? abbruchFehler());
       try {
-        ergebnis = aktion(t.objectStore(STORE), (wert) => {
-          ergebnis = wert;
-        });
+        ergebnis = aktion(
+          t.objectStore(stores[0]),
+          (wert) => {
+            ergebnis = wert;
+          },
+          t,
+        );
       } catch (fehler) {
         try {
           t.abort();
@@ -153,10 +170,59 @@ export function createDb() {
       }
       return bester ? migriere(bester) : null;
     },
+    // Löscht das Protokoll und alle seine Fotos in einer Transaktion.
     async loesche(id) {
-      await lauf('readwrite', (store) => {
-        store.delete(id);
-      });
+      await lauf(
+        'readwrite',
+        (store, _setze, t) => {
+          store.delete(id);
+          const fotos = t.objectStore(FOTOS);
+          const schluessel = fotos.index('protokollId').getAllKeys(id);
+          schluessel.onsuccess = () => schluessel.result.forEach((k) => fotos.delete(k));
+        },
+        [STORE, FOTOS],
+      );
+    },
+    async speichereFoto(f) {
+      if (!f || typeof f.id !== 'string' || !f.id || typeof f.protokollId !== 'string' || !f.protokollId || !(f.data instanceof ArrayBuffer)) {
+        throw new TypeError('Foto ohne gültige id, protokollId oder ArrayBuffer kann nicht gespeichert werden');
+      }
+      await lauf(
+        'readwrite',
+        (store) => {
+          store.put({ id: f.id, protokollId: f.protokollId, mangelId: f.mangelId ?? '', data: f.data, bytes: f.bytes ?? f.data.byteLength, typ: f.typ ?? 'image/jpeg' });
+        },
+        [FOTOS],
+      );
+    },
+    async ladeFoto(id) {
+      return lauf(
+        'readonly',
+        (store, setze) => {
+          const anfrage = store.get(id);
+          anfrage.onsuccess = () => setze(anfrage.result ?? null);
+        },
+        [FOTOS],
+      );
+    },
+    async loescheFoto(id) {
+      await lauf(
+        'readwrite',
+        (store) => {
+          store.delete(id);
+        },
+        [FOTOS],
+      );
+    },
+    async fotoIds(protokollId) {
+      return lauf(
+        'readonly',
+        (store, setze) => {
+          const anfrage = store.index('protokollId').getAllKeys(protokollId);
+          anfrage.onsuccess = () => setze(anfrage.result);
+        },
+        [FOTOS],
+      );
     },
     async alle() {
       const liste = (await holeAlle()) ?? [];

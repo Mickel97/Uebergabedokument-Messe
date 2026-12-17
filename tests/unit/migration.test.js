@@ -59,7 +59,28 @@ test('Migration, die die Version nicht erhöht, wirft einen Fehler', () => {
   assert.throws(() => migriere({ id: 'a', schema: 0 }, { 0: (p) => ({ ...p }) }, 1), /Migration/);
 });
 
-test('Standard: MIGRATIONEN ist leer, Ziel ist SCHEMA_VERSION', () => {
-  assert.deepEqual(MIGRATIONEN, {});
-  assert.equal(SCHEMA_VERSION, 1);
+test('Standard: Migration 1 auf 2 ist eingetragen, Ziel ist SCHEMA_VERSION 2', () => {
+  assert.deepEqual(Object.keys(MIGRATIONEN), ['1']);
+  assert.equal(SCHEMA_VERSION, 2);
+});
+
+test('Migration 1 auf 2 ergänzt fotos: [] in jedem Mangel und lässt vorhandene Listen unberührt', () => {
+  const alt = {
+    id: 'a', schema: 1, fields: { messe: 'Test' },
+    maengel: [{ id: 'm1', text: 'x' }, { id: 'm2', fotos: [{ id: 'f1', bytes: 10, breite: 1, hoehe: 1, bildtext: 'schon da' }] }, { id: 'm3', fotos: null }],
+  };
+  const kopie = structuredClone(alt);
+  const neu = migriere(alt);
+  assert.deepEqual(alt, kopie, 'Eingang wurde verändert');
+  assert.equal(neu.schema, 2);
+  assert.deepEqual(neu.maengel[0], { id: 'm1', text: 'x', fotos: [] });
+  assert.equal(neu.maengel[1].fotos[0].bildtext, 'schon da');
+  assert.deepEqual(neu.maengel[2].fotos, []);
+  assert.deepEqual(neu.fields, { messe: 'Test' });
+});
+
+test('Migration 1 auf 2: ohne Mängelliste bleibt der Datensatz sonst gleich und wird nicht abgebrochen', () => {
+  const neu = migriere({ id: 'a', schema: 1 });
+  assert.equal(neu.schema, 2);
+  assert.equal(neu.maengel, undefined);
 });
