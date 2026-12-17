@@ -1,6 +1,6 @@
 // Bausteine des PDF für pdfmake: Abschnittskopf, Feldraster, Listen, Statusmarken, Kästchen, Hinweisblock, Fusszeile.
 // Reine Funktionen ohne DOM. Texte kommen bereits aufbereitet an (text.js), Beschriftungen aus js/schema.js.
-import { ABSTAND, ADRESSE, DECKKRAFT, FARBE, FUSS, INHALT, INTER_ZEILE, PT, RAND, SEITE, px } from './masse.js';
+import { ABSTAND, ADRESSE, DECKKRAFT, FARBE, FOTO, FUSS, INHALT, INTER_ZEILE, PT, RAND, SEITE, fotoZelle, px } from './masse.js';
 import { gross } from './text.js';
 
 const LEER = '\u00A0'; // geschütztes Leerzeichen: leeres Feld behält seine Höhe
@@ -187,6 +187,48 @@ export function karte(stack, { id, breite = INHALT, links = LINIE, linksFarbe = 
 }
 
 export const ohneRahmenLayout = ohneRahmen;
+
+// Grösse eines Fotos in der Zelle aus seinen Massen in Pixel, wie fit sie setzt: so breit wie die Zelle, höchstens
+// FOTO.maxHoehe hoch, Seitenverhältnis bleibt. Ohne brauchbare Masse 4:3.
+export function fotoGroesse(zelle, breite, hoehe) {
+  const verhaeltnis = breite > 0 && hoehe > 0 ? hoehe / breite : 0.75;
+  const h = Math.min(FOTO.maxHoehe, zelle * verhaeltnis);
+  return { breite: h / verhaeltnis, hoehe: h };
+}
+
+// Platzhalter für ein Foto ohne Bild: heller Rahmen in der Grösse des Fotos, Hinweis klein in der Mitte
+function fotoPlatzhalter({ breite, hoehe }, text) {
+  return {
+    table: {
+      widths: [breite - 2 * LINIE],
+      heights: [hoehe - 2 * LINIE],
+      body: [[{ text, fontSize: FOTO.bildtext, color: FARBE.grau, alignment: 'center', margin: [px(4), Math.max(0, hoehe / 2 - FOTO.bildtext), px(4), 0] }]],
+    },
+    layout: { ...ohneRahmen, hLineWidth: () => LINIE, vLineWidth: () => LINIE, hLineColor: () => FARBE.linie, vLineColor: () => FARBE.linie },
+  };
+}
+
+// Fotozeile im Mangel: bis zu drei Zellen gleicher Breite (fotoZelle), Bild mit fit eingepasst, nie verzerrt und
+// nie breiter als die Zelle, linksbündig wie die Bildunterschrift (klein und grau darunter). Die Zeile bleibt auf einer Seite.
+// zellen: [{ bild: Schlüssel in images oder null, breite, hoehe: Masse des Fotos in Pixel, bildtext }]
+export function fotoZeile(zellen, { id, breite = INHALT, fehlt, letzte = false }) {
+  const zelle = fotoZelle(breite);
+  return {
+    id,
+    unbreakable: true,
+    columnGap: FOTO.abstand,
+    margin: [0, 0, 0, letzte ? 0 : FOTO.zeile],
+    columns: zellen.map((z) => ({
+      width: zelle,
+      stack: [
+        z.bild
+          ? { image: z.bild, fit: [zelle, FOTO.maxHoehe] }
+          : fotoPlatzhalter(fotoGroesse(zelle, z.breite, z.hoehe), fehlt),
+        ...(z.bildtext ? [{ text: z.bildtext, fontSize: FOTO.bildtext, color: FARBE.grau, lineHeight: zeilenabstand(1.3), margin: [0, FOTO.bildtextAbstand, 0, 0] }] : []),
+      ],
+    })),
+  };
+}
 
 // Fusszeile des Briefbogens auf jeder Seite. Der Text steht im Fluss (Text mit absolutePosition wird in der
 // Fusszeile nicht gedruckt), nur der QR-Code als Vektor ist absolut gesetzt.

@@ -48,6 +48,12 @@ for (const name of ['beispiel', 'leeres', 'extrem']) {
   const { definition } = buildDokument({ protokoll: fx[name + 'Protokoll'](), assets, zeit: new Date(2026, 11, 17, 10, 15) });
   fs.writeFileSync(path.join(ziel, name + '.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
 }
+// Fotos: Mängel mit 0, 1, 4 und 3 Fotos (Phase 3, Task 3)
+const fo = await imp('tests/fixtures/fotos.js');
+const p = fx.fotoProtokoll([0, 1, 4, 3]);
+const fotos = Object.fromEntries(p.maengel.flatMap((m) => m.fotos ?? []).map((f) => [f.id, fo.fotoDatenUrl(fo.fotoNummer(f.id))]));
+const { definition } = buildDokument({ protokoll: p, assets: { ...assets, fotos }, zeit: new Date(2026, 11, 17, 10, 15) });
+fs.writeFileSync(path.join(ziel, 'fotos.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
 """
 
 
@@ -126,7 +132,17 @@ def test_extremprotokoll_verliert_keine_eingaben(node_pdf):
     assert "?????? Łukasz Šimić ?" in flach
 
 
-@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem"])
+def test_fotos_aendern_keine_geschuetzten_texte(node_pdf, schema):
+    text = pdftext(node_pdf / "fotos.pdf")
+    assert fehlende(text, geschuetzte_texte(schema)) == []
+    for n in range(1, 9):
+        assert f"Bildtext {n}" in text
+    fotos = [z.split() for z in subprocess.run(["pdfimages", "-list", str(node_pdf / "fotos.pdf")], capture_output=True, text=True, check=True).stdout.splitlines()[2:]]
+    fotos = [z for z in fotos if z[2] == "image" and (z[3], z[4]) in {("800", "600"), ("600", "800"), ("600", "600")}]
+    assert len(fotos) == 8 and all(z[8] == "jpeg" for z in fotos)
+
+
+@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem", "fotos-gemischt", "fotos-10"])
 def test_pdf_aus_dem_browser_szenario(name, schema):
     datei = E2E_ORDNER / f"{name}.pdf"
     if not datei.exists():

@@ -1,30 +1,90 @@
 // PDF-Dokument (Phase 2, Task 2): erzeugePdf im Browser mit den drei Beispielprotokollen, Prüfung mit poppler.
+// Phase 3, Task 3: Fotos pro Mangel (0, 1, 3, 4 und 10 Fotos), JPEG unverändert im PDF, nichts über dem Rand.
 // Die erzeugten Dateien bleiben in <tmp>/uebergabe-pdf-protokoll/ für tests/py/test_pdf_inhalt.py liegen.
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const werkzeug = (name, ...args) => execFileSync(`/usr/bin/${name}`, args, { encoding: 'utf8' });
 const AUSGABE = path.join(os.tmpdir(), 'uebergabe-pdf-protokoll');
 const einheitlich = (s) => s.replace(/\s+/g, ' ').trim();
 // Inhaltsbreite: A4 595.28 pt minus rechter Rand 18 mm
 const RECHTS_MAX = 595.28 - (18 * 72) / 25.4;
+const LINKS_MIN = (29.2 * 72) / 25.4;
+const UNTEN_MAX = 841.89 - (34 * 72) / 25.4;
 
-// Im Browser: Fixture bauen, PDF erzeugen, Bytes als Base64 zurück
-async function erzeuge(page, fixture, anpassen = '') {
-  return page.evaluate(async ({ fixture, anpassen }) => {
+// Im Browser: Fixture bauen, PDF erzeugen, Bytes als Base64 zurück.
+// fotos: Argumente für fotoProtokoll; die Bilder liefert ladeFoto aus tests/fixtures/fotos.js, ohne die IDs in «fehlen».
+async function erzeuge(page, fixture, anpassen = '', { fotos, fehlen = [] } = {}) {
+  return page.evaluate(async ({ fixture, anpassen, fotos, fehlen }) => {
     const { erzeugePdf } = await import('./js/pdf/erzeuge.js');
     const fx = await import('./tests/fixtures/beispiel.js');
-    const p = fx[fixture]();
+    const fo = await import('./tests/fixtures/fotos.js');
+    const p = fotos ? fx[fixture](fotos) : fx[fixture]();
     if (anpassen) new Function('p', anpassen)(p);
-    const r = await erzeugePdf(p, { assetUrl: (pfad) => new URL(pfad, document.baseURI).href, jetzt: new Date(2026, 11, 17, 10, 15) });
+    const ladeFoto = fotos ? async (id) => (fehlen.includes(id) ? null : fo.fotoBytes(fo.fotoNummer(id)).buffer) : undefined;
+    const r = await erzeugePdf(p, { assetUrl: (pfad) => new URL(pfad, document.baseURI).href, jetzt: new Date(2026, 11, 17, 10, 15), ladeFoto });
     const daten = new Uint8Array(await r.blob.arrayBuffer());
     let binaer = '';
     for (let i = 0; i < daten.length; i += 0x8000) binaer += String.fromCharCode.apply(null, daten.subarray(i, i + 0x8000));
-    return { b64: btoa(binaer), bytes: r.bytes, seiten: r.seiten, ms: r.ms, ersetzt: r.ersetzt, typ: r.blob.type };
-  }, { fixture, anpassen });
+    return { b64: btoa(binaer), bytes: r.bytes, seiten: r.seiten, ms: r.ms, ersetzt: r.ersetzt, typ: r.blob.type, fehlendeFotos: r.fehlendeFotos };
+  }, { fixture, anpassen, fotos, fehlen });
+}
+
+// Fotos im PDF: pdfimages listet jedes Foto genau einmal als JPEG mit seinen Massen, die ausgelesenen JPEG-Daten
+// sind byte-gleich mit den Eingaben (keine Neukomprimierung), kein Bild liegt ausserhalb der Inhaltsfläche,
+// keine Seite ist leer. erwartet: Foto-Nummern (fotoBytes aus tests/fixtures/fotos.js).
+function pruefeFotos(datei, seiten, erwartet, fo) {
+  const zeilen = werkzeug('pdfimages', '-list', datei).split('\n').slice(2).filter(Boolean).map((l) => l.trim().split(/\s+/));
+  const bilder = zeilen.filter((c) => c[2] === 'image' && !(c[3] === '1653' && c[4] === '2338')); // ohne Briefbogen
+  // Fotos: ohne Logo (1200 x 314) und Unterschriften (300 x 150)
+  const fotos = bilder.filter((c) => !(c[3] === '1200' && c[4] === '314') && !(c[3] === '300' && c[4] === '150'));
+  assert.equal(fotos.length, erwartet.length, `Anzahl Fotos im PDF:\n${fotos.map((c) => c.join(' ')).join('\n')}`);
+  assert.ok(fotos.every((c) => c[8] === 'jpeg'), 'alle Fotos als JPEG');
+  assert.equal(new Set(fotos.map((c) => c[10])).size, erwartet.length, 'jedes Foto ein eigenes Objekt');
+  const masse = fotos.map((c) => `${c[3]}x${c[4]}`).sort();
+  assert.deepEqual(masse, erwartet.map((n) => `${fo.fotoMasse(n).breite}x${fo.fotoMasse(n).hoehe}`).sort());
+  // JPEG-Durchreichung: ausgelesene Datenströme gleich den Eingaben
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'fotos-'));
+  try {
+    execFileSync('/usr/bin/pdfimages', ['-j', datei, path.join(ordner, 'b')]);
+    const jpegs = fs.readdirSync(ordner).filter((f) => f.endsWith('.jpg')).map((f) => fs.readFileSync(path.join(ordner, f)));
+    for (const n of erwartet) {
+      const soll = Buffer.from(fo.fotoBytes(n));
+      assert.equal(jpegs.filter((j) => j.equals(soll)).length, 1, `Foto ${n} nicht unverändert im PDF`);
+    }
+  } finally {
+    fs.rmSync(ordner, { recursive: true, force: true });
+  }
+  // Bildpositionen (pdftohtml, Punkte): innerhalb der Inhaltsfläche, Briefbogen ausgenommen
+  const html = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-'));
+  let mitBildern;
+  try {
+    execFileSync('/usr/bin/pdftohtml', ['-xml', '-zoom', '1', '-q', datei, path.join(html, 'p')]);
+    mitBildern = fs.readFileSync(path.join(html, 'p.xml'), 'utf8');
+  } finally {
+    fs.rmSync(html, { recursive: true, force: true });
+  }
+  const seitenMitInhalt = new Set();
+  let geprueft = 0;
+  for (const seite of mitBildern.split('<page ').slice(1)) {
+    const nr = Number(/number="(\d+)"/.exec(seite)[1]);
+    for (const m of seite.matchAll(/<image top="(-?\d+)" left="(-?\d+)" width="(\d+)" height="(\d+)"/g)) {
+      const [oben, links, breite, hoehe] = m.slice(1).map(Number);
+      if (breite >= 590) continue; // Briefbogen
+      geprueft += 1;
+      seitenMitInhalt.add(nr);
+      assert.ok(links >= LINKS_MIN - 1.5 && links + breite <= RECHTS_MAX + 1.5, `Bild auf Seite ${nr} ausserhalb der Breite: ${links} + ${breite}`);
+      assert.ok(oben >= 0 && oben + hoehe <= UNTEN_MAX + 1.5, `Bild auf Seite ${nr} in der Fusszone: ${oben} + ${hoehe}`);
+    }
+    // Text im Inhaltsbereich (ohne Fusszeile)
+    for (const m of seite.matchAll(/<text top="(\d+)"[^>]*>(.*?)<\/text>/g)) if (Number(m[1]) < UNTEN_MAX && m[2].replace(/<[^>]+>/g, '').trim()) seitenMitInhalt.add(nr);
+  }
+  assert.equal(geprueft, bilder.length, 'Fotos, Logo und Unterschriften in der Positionsprüfung');
+  for (let s = 1; s <= seiten; s++) assert.ok(seitenMitInhalt.has(s), `Seite ${s} ist leer`);
 }
 
 function speichere(name, r) {
@@ -135,8 +195,50 @@ module.exports = {
       assert.ok(extrem.text.includes('Zeile 30 mit längerem Text zur Vereinbarung.'), 'letzte Zeile der Vereinbarungen');
       assert.ok(einheitlich(extrem.text).replace(/ /g, '').includes('W'.repeat(80)), '80 Zeichen langes Wort vollständig');
       for (let n = 1; n <= 23; n++) assert.ok(extrem.text.includes(`MANGEL ${n}\n`) || extrem.text.includes(`MANGEL ${n} `), `Mangel ${n}`);
-      fs.writeFileSync(path.join(AUSGABE, 'messwerte.json'), JSON.stringify({ beispiel: { bytes: rb.bytes, ms: rb.ms, seiten }, extrem: { bytes: rx.bytes, ms: rx.ms, seiten: extrem.seiten }, leer: { bytes: rl.bytes, seiten: leer.seiten } }, null, 2));
+
+      // ---------- Fotos: Mängel mit 0, 1, 4 und 3 Fotos, lange Bildunterschrift ----------
+      const fo = await import(pathToFileURL(path.join(root, 'tests/fixtures/fotos.js')).href);
+      const lang = `${'Lange Bildunterschrift mit vielen Wörtern '.repeat(5)}${'Z'.repeat(60)}`;
+      const rg = await erzeuge(page, 'fotoProtokoll', `p.maengel[2].fotos[1].bildtext = ${JSON.stringify(lang)};`, { fotos: [0, 1, 4, 3] });
+      const g = speichere('fotos-gemischt', rg);
+      const gemischt = pruefeGrundlagen(g.datei, g.daten, rg);
+      assert.deepEqual(rg.fehlendeFotos, []);
+      pruefeFotos(g.datei, gemischt.seiten, [1, 2, 3, 4, 5, 6, 7, 8], fo);
+      for (const n of [1, 2, 4, 5, 6, 7, 8]) assert.ok(gemischt.text.includes(`Bildtext ${n}`), `Bildunterschrift ${n}`);
+      assert.ok(einheitlich(gemischt.text).replace(/ /g, '').includes('Z'.repeat(60)), 'lange Bildunterschrift vollständig');
+      for (let n = 1; n <= 4; n++) assert.ok(gemischt.text.includes(`MANGEL ${n}`), `Mangel ${n}`);
+
+      // ---------- Fotos: ein Bild fehlt im Speicher ----------
+      const rf = await erzeuge(page, 'fotoProtokoll', '', { fotos: [3], fehlen: ['foto-2'] });
+      const f = speichere('fotos-fehlt', rf);
+      const fehlt = pruefeGrundlagen(f.datei, f.daten, rf);
+      assert.deepEqual(rf.fehlendeFotos, ['foto-2']);
+      pruefeFotos(f.datei, fehlt.seiten, [1, 3], fo);
+      assert.ok(fehlt.text.includes(schema.APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar'), 'Platzhalter');
+      assert.ok(fehlt.text.includes('Bildtext 2'), 'Bildunterschrift des fehlenden Fotos');
+
+      // ---------- Fotos: 10 Fotos in einem Mangel, CPU 4-fach gedrosselt ----------
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const rz = await erzeuge(page, 'fotoProtokoll', '', { fotos: [10] });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      const z = speichere('fotos-10', rz);
+      const zehn = pruefeGrundlagen(z.datei, z.daten, rz);
+      pruefeFotos(z.datei, zehn.seiten, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], fo);
+      const fotoBytes = Array.from({ length: 10 }, (_, i) => fo.fotoBytes(i + 1).length).reduce((a, b) => a + b, 0);
+      assert.ok(z.daten.length < 2 * 1024 * 1024, `10 Fotos: PDF zu gross: ${z.daten.length}`);
+      assert.ok(rz.ms < 3000, `10 Fotos zu langsam: ${rz.ms} ms`);
+      for (let n = 1; n <= 10; n++) assert.ok(zehn.text.includes(`Bildtext ${n}`), `Bildunterschrift ${n}`);
+      // Seiten zur Sichtprüfung
+      for (const name of ['fotos-gemischt', 'fotos-fehlt', 'fotos-10']) {
+        execFileSync('/usr/bin/pdftoppm', ['-r', '70', '-png', path.join(AUSGABE, `${name}.pdf`), path.join(AUSGABE, `${name}-seite`)]);
+      }
+
+      fs.writeFileSync(path.join(AUSGABE, 'messwerte.json'), JSON.stringify({
+        beispiel: { bytes: rb.bytes, ms: rb.ms, seiten }, extrem: { bytes: rx.bytes, ms: rx.ms, seiten: extrem.seiten }, leer: { bytes: rl.bytes, seiten: leer.seiten },
+        fotos10: { bytes: rz.bytes, fotoBytes, ms: rz.ms, seiten: zehn.seiten }, fotosGemischt: { bytes: rg.bytes, seiten: gemischt.seiten },
+      }, null, 2));
       console.log(`  Beispiel ${rb.bytes} B, ${seiten} S., ${rb.ms} ms; Extrem ${rx.bytes} B, ${extrem.seiten} S., ${rx.ms} ms gedrosselt; leer ${leer.seiten} S.`);
+      console.log(`  10 Fotos (${fotoBytes} B): PDF ${rz.bytes} B, ${zehn.seiten} S., ${rz.ms} ms gedrosselt; gemischt ${rg.bytes} B, ${gemischt.seiten} S.`);
 
       assert.deepEqual(fremd, [], `fremde Anfragen: ${fremd.join(', ')}`);
       assert.deepEqual(seitenFehler, []);

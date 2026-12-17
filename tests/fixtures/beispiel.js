@@ -2,6 +2,7 @@
 import {
   fuegeExtraHinzu, fuegeZeileHinzu, neuesProtokoll, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile,
 } from '../../js/protokoll.js';
+import { fotoBytes, fotoMasse } from './fotos.js';
 
 export const UNTERSCHRIFT_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACWCAYAAABkW7XSAAAErklEQVR42u3dTVIbMRAGUFBxAHP/Q+IbkBVVmALMOCOpf95bJYtULLfU82k0tp+eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKCVZ29BPpfL6/vHn6/XNzWkjeEtADQspqer7/4OGhaAhjUndXRIV5/vXUlZaFjJFvHl8vpu4YKGRdB0JWWhYSXfClq4oGERLF2BhpU4XXXdHnUat/TMqDRxK6YP6er2QEXT0rBKpQwpy4JGw0qxFayWQqQrBysUTFhHt45SFmhY29NV9zRS+YLztaaa8u1D0xpWkbSUtZi2g/cvQJ2b1tdm1eW9GNUmcedFXmlb+N3rl5x/r22HpjUyFujoxM1WSOnq51p33xreG2/192N0muxSVu3tf8dm9dMjPVXfw5GtSI82oSwFlK7u19oN+Nv34Xp9e+7yLOLIsnilrB4pq9vhypkX7g5Na2RdiBUntXT191p3en+OzNvqTWtkKdL/TFCnSzXTVYet4SOnpZWb1rAoaqarzNtCF5jHm1X1pjUyFOrsBUydC0nVlHXGc2gVTxBHlYmbOWXNuneVMWWdMX4Pzd7+u0ppa3SYwFJW7W161W/omL3DyNi0RuRizZyIXZ7dyZSyzjxYyVjf2R9HqtC02t10j3Y17v4og6fa187V7E1rRJ24KxavxVJrcWZOWSvnf+amNSIWq0vKWpWuom4LOx6wRHmNWU8QQ24JVzYUKatWvbNtq3d+jU7GE8QRrWAri9UhXUVNWTNfQ5atYZTv/MrUtPyQqpTVJk1rVvmb1ohUtNUF2zVBdp0MRklZK/7vyCkr6repZmhao/KklbKkq2g1jv7Vz9Gb1ug6eSMsGs9d9dpuZvme+sgniCNC4SI+ZtAh1ewc767DlUg1jnzBinqC6Kb7wokjXflZrmz1j9a0hsJJWdWTxe6UlX1ORWpaQ+H6Jp7OtV/1eqr8vmKUpjU0iTWTOdp2cFfK6nK4UqlZRWpaY1fxspyOUCddrdwaVv3l6t0niG66L1hkfg2n19irNqvPY9mVtsaOAkY/zu3YQGZNtmj3rmanrOrNavcWcXrDynxCcsZrl67ij/2sOdqpWf00vtnjHSaulLUybXSqb5d59DHOFeOd2rCyPix31qKTruKO/eytYYW5nqHGbrpLWVNSVqen2n1wfp2xqoiZG8AjE1K6ij/2M1JWx/tW5RpWlSuOidev/kdeu2ZVKGFVK+KjEznjh1zPajiVD1g0qyINq9rNR5Owfro6ujXUrIonLIsx38L18/GaVfmGVfVo98g4Ot9sz9zQ/5KyNKtiDatD8aSsPvPg3vg1qwJbwpVPvUZLWdJV3Rp3fzC0bMPqUEwPCtat/XdbQ/Uu3rA6LsZK6erotrDbgpauNCwpy0JOMQ7NSsNKP5kr3rv6a8rq1Lg1Kw1LyrKYQ4+n6iFSVopwYrOqOKl/S48+4I2EhXQFGtbcReq5K9CwCNSYfTSF3V68BbZC0hVZuDrycJOSrrAlBNCwOHP7K12hYQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA08w/ecfKrz9ACEgAAAABJRU5ErkJggg==';
 const JETZT = new Date('2026-12-17T08:30:00.000Z');
@@ -75,5 +76,25 @@ export function extremProtokoll(jetzt = JETZT) {
       setzeExtra(p, code, e.id, { name: `Eigene Position ${code}${i + 1} ${'x'.repeat(40)}`, v: ['ok', 'warn', 'na'][i] });
     }
   }
+  return p;
+}
+
+// Beispielprotokoll mit Foto-Metadaten: anzahlProMangel[i] Fotos im Mangel i (fehlende Mängel werden ergänzt).
+// Fotos fortlaufend nummeriert, ID «foto-n», Masse und Bytes aus tests/fixtures/fotos.js, Bildunterschrift «Bildtext n».
+// Die Bilder selbst liefert fotoDatenUrl(n) bzw. fotoBytes(n) aus fotos.js.
+export function fotoProtokoll(anzahlProMangel, jetzt = JETZT) {
+  const p = beispielProtokoll(jetzt);
+  let n = 0;
+  anzahlProMangel.forEach((anzahl, i) => {
+    while (p.maengel.length <= i) {
+      const m = fuegeZeileHinzu(p, 'maengel');
+      setzeZeile(p, 'maengel', m.id, 'ort', `Fotoort ${p.maengel.length}`);
+    }
+    p.maengel[i].fotos = Array.from({ length: anzahl }, () => {
+      n += 1;
+      const { breite, hoehe } = fotoMasse(n);
+      return { id: `foto-${n}`, bytes: fotoBytes(n).length, breite, hoehe, bildtext: `Bildtext ${n}` };
+    });
+  });
   return p;
 }
