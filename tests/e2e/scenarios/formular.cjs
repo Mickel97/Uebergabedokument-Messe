@@ -12,6 +12,28 @@ async function warteGespeichert(page) {
   await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor({ timeout: 10000 });
 }
 
+// Wartet, bis die Unterschrift wirklich in der Datenbank liegt. Der Status «Entwurf gespeichert um» steht schon von früheren
+// Änderungen da und sagt nichts darüber, ob die Unterschrift bereits geschrieben ist.
+async function warteSignaturGespeichert(page, art) {
+  // Eigene Schleife: waitForFunction wartet nicht auf ein Promise der Prüffunktion
+  const ende = Date.now() + 10000;
+  while (Date.now() < ende) {
+    const da = await page.evaluate(async (a) => {
+      const { createDb } = await import('./js/db.js');
+      const db = createDb();
+      try {
+        const p = await db.ladeAktuellenEntwurf();
+        return Boolean(p?.[`sig${a}`]?.bild);
+      } finally {
+        db.schliesse();
+      }
+    }, art);
+    if (da) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`Unterschrift ${art} wurde nicht gespeichert`);
+}
+
 async function oeffne(page, baseUrl) {
   await page.goto(`${baseUrl}#protokoll`);
   await page.locator('#standdaten').waitFor();
@@ -101,6 +123,7 @@ module.exports = {
     await page.locator('[data-k="sig_k_name"]').fill('Regula Brändli');
     await zeichne(page, 'K');
     await warteGespeichert(page);
+    await warteSignaturGespeichert(page, 'K');
 
     // Neuladen und Neustart (neuer Tab im selben Profil): alles wieder da
     for (const aktion of ['reload', 'neuerTab']) {
@@ -128,12 +151,15 @@ module.exports = {
       assert.equal(await page.locator('input[name="entscheid"][value="zurueckgestellt"]').isChecked(), true);
       assert.equal(await page.locator('[data-k="neuer_termin"]').inputValue(), '8.1.2027 09:00');
       assert.equal(await page.locator('[data-k="sig_k_name"]').inputValue(), 'Regula Brändli');
-      const dunkel = await page.locator('canvas[data-sig="K"]').evaluate((c) => {
+      // Das Bild wird asynchron dekodiert und gezeichnet: bis zu 5 s warten, nicht sofort lesen
+      const zaehlePixel = (c) => {
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         let n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
         return n;
-      });
+      };
+      await page.waitForFunction((fn) => new Function(`return (${fn})`)()(document.querySelector('canvas[data-sig="K"]')) > 100, zaehlePixel.toString(), { timeout: 5000 }).catch(() => {});
+      const dunkel = await page.locator('canvas[data-sig="K"]').evaluate(zaehlePixel);
       assert.ok(dunkel > 100, `Unterschrift nach ${aktion} nicht wiederhergestellt (${dunkel} Pixel)`);
     }
     await context.close();

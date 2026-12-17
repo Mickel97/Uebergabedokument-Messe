@@ -94,3 +94,18 @@ export function createAutosave({
     },
   };
 }
+
+// flush mit Zeitgrenze: Kommt das Speichern nicht zurück (hängende Transaktion), soll die Oberfläche nicht für immer
+// warten. Ergibt «zeitgrenze», sobald die Grenze abgelaufen ist; das Speichern läuft im Hintergrund weiter.
+// Fehler aus flush werden weitergegeben.
+export async function flushMitZeitgrenze(autosave, ms = 3000) {
+  let timer;
+  const grenze = new Promise((ok) => {
+    timer = setTimeout(() => ok('zeitgrenze'), ms);
+  });
+  try {
+    return await Promise.race([autosave.flush().then(() => 'fertig'), grenze]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

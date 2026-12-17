@@ -237,3 +237,36 @@ test('fingerabdruck: Feld, Status, Mangel, Nachbestellung und Unterschrift verä
     assert.notEqual(fingerabdruck(p), basis, `Änderung ${i}`);
   }
 });
+
+// ---------- Korrekturrunde: Unterschrift und Mängel in den Prüfhinweisen ----------
+
+test('pruefHinweise: unbrauchbares Unterschriftsbild zählt als fehlend', () => {
+  const p = beispielProtokoll();
+  p.sigK = { bild: 'data:image/png;base64,AAAAAAAAAAAAAAAA', zeit: p.sigK.zeit, zone: p.sigK.zone };
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftKunde]);
+  p.sigK = { bild: 'data:,', zeit: p.sigK.zeit, zone: p.sigK.zone };
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftKunde]);
+});
+
+test('pruefHinweise: ein Mangel nur mit «erledigt» oder «Sichtvermerk» zählt als Eintrag', () => {
+  const q = leeresProtokoll();
+  setzeFeld(q, 'entscheid', 'ohne');
+  setzeFeld(q, 'k_mail', 'a@example.com');
+  setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
+  setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  const m = fuegeZeileHinzu(q, 'maengel');
+  setzeZeile(q, 'maengel', m.id, 'visum', 'MB');
+  const h = pruefHinweise(q);
+  assert.ok(h.includes(APP_TEXTE.hinweisOhneMaengelWiderspruch), 'Widerspruch fehlt');
+  assert.ok(h.includes(APP_TEXTE.hinweisPrioFehlt.replace('{n}', '1')), 'Priorität fehlt');
+});
+
+test('pruefHinweise: ein leerer Mangel löst keinen Widerspruch aus', () => {
+  const q = leeresProtokoll();
+  setzeFeld(q, 'entscheid', 'ohne');
+  setzeFeld(q, 'k_mail', 'a@example.com');
+  setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
+  setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  fuegeZeileHinzu(q, 'maengel');
+  assert.deepEqual(pruefHinweise(q), []);
+});

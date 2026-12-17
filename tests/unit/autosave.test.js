@@ -290,3 +290,20 @@ test('verwerfe: ein gescheiterter, vorgemerkter Stand wird nicht noch einmal ver
   await a.flush();
   assert.equal(versuche.length, 1, 'verworfener Stand wurde erneut versucht');
 });
+
+test('flushMitZeitgrenze: fertig, wenn flush rechtzeitig zurückkommt', async () => {
+  const { flushMitZeitgrenze } = await import('../../js/autosave.js');
+  assert.equal(await flushMitZeitgrenze({ flush: async () => {} }, 200), 'fertig');
+});
+
+test('flushMitZeitgrenze: Zeitgrenze, wenn flush nie zurückkommt', async () => {
+  const { flushMitZeitgrenze } = await import('../../js/autosave.js');
+  const t0 = Date.now();
+  assert.equal(await flushMitZeitgrenze({ flush: () => new Promise(() => {}) }, 60), 'zeitgrenze');
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+test('flushMitZeitgrenze: ein Fehler in flush wird nicht verschluckt', async () => {
+  const { flushMitZeitgrenze } = await import('../../js/autosave.js');
+  await assert.rejects(flushMitZeitgrenze({ flush: async () => { throw new Error('kaputt'); } }, 200), /kaputt/);
+});

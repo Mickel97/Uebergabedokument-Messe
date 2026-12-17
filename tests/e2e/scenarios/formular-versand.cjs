@@ -27,6 +27,7 @@ async function haken(page, opt = {}) {
       navigator.share = (daten) => {
         window.__test.geteilt.push({ name: daten.files[0].name, type: daten.files[0].type, title: daten.title, text: daten.text });
         if (offen) return Promise.reject(Object.assign(new Error('läuft'), { name: 'InvalidStateError' }));
+        if (o.teilenHaengt) return new Promise(() => {});
         offen = true;
         return new Promise((ok) => setTimeout(() => { offen = false; ok(); }, 400));
       };
@@ -187,6 +188,44 @@ module.exports = {
     await page.locator('#pdf-erstellen').click();
     await page.locator('#pdf-ersetzt').waitFor({ state: 'visible' });
     assert.match(await page.locator('#pdf-ersetzt').textContent(), /«\?»: Ж 😀$/);
+    await s.context.close();
+
+    // ---- (k) Speichern hängt (Transaktion kommt nie zurück): PDF entsteht trotzdem, «Jetzt speichern» bleibt bedienbar
+    s = await neueSeite(browser, {});
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.evaluate(() => {
+      window.__uebergabeTest.flushMs = 300;
+      window.__uebergabeTest.speichereHaengt = true;
+    });
+    await page.locator('#f-halle').fill('3');
+    await page.waitForTimeout(300); // Autosave (100 ms) hat begonnen und hängt
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(await page.evaluate(() => window.__test.letztesProtokoll.fields.halle), '3', 'PDF aus dem Stand auf dem Bildschirm');
+    assert.match(await page.locator('#pdf-status').textContent(), /Das Speichern des Entwurfs dauert ungewöhnlich lange/);
+    assert.equal(await page.locator('#pdf-erstellen').isEnabled(), true);
+    await page.locator('#jetzt-speichern').click();
+    await page.locator('#speicherstatus', { hasText: 'Das Speichern dauert ungewöhnlich lange' }).waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#jetzt-speichern').isEnabled(), true, 'Jetzt speichern bleibt gesperrt');
+    await s.context.close();
+
+    // ---- (l) Teilen kommt nie zurück: Sperre löst sich bei Rückkehr in die App und bei neuem PDF
+    s = await neueSeite(browser, { teilenHaengt: true });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    await page.locator('#pdf-teilen').click();
+    await page.waitForFunction(() => document.querySelector('#pdf-teilen').disabled);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => !document.querySelector('#pdf-teilen').disabled);
+    await page.locator('#pdf-teilen').click();
+    await page.waitForFunction(() => document.querySelector('#pdf-teilen').disabled);
+    await page.locator('#f-halle').fill('4');
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
+    assert.equal(await page.locator('#pdf-teilen').isEnabled(), true, 'Teilen nach neuem PDF weiter gesperrt');
     await s.context.close();
 
     // ---- (j) Fehler bei der Erstellung: Meldung, App bleibt bedienbar

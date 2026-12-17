@@ -18,6 +18,14 @@ export function neuerMangel(erzeugeId = standardId) {
   return { id: erzeugeId(), gewerk: '', ort: '', text: '', prio: '', frist: '', verantw: 'EVENOMENT AG', erledigt: '', visum: '' };
 }
 
+// Hat der Mangel irgendeine Eingabe? Die Vorgabe beim Verantwortlichen allein zählt nicht.
+// Leere Mängel erscheinen weder im PDF noch in den Prüfhinweisen.
+export function mangelHatInhalt(m) {
+  const vorgabe = neuerMangel(() => '').verantw;
+  const hat = (s) => typeof s === 'string' && s.trim() !== '';
+  return [m.gewerk, m.ort, m.text, m.prio, m.frist, m.erledigt, m.visum].some(hat) || (hat(m.verantw) && m.verantw.trim() !== vorgabe);
+}
+
 const ZEILEN = {
   anw: (id) => ({ id, name: '', firma: '', funktion: '' }),
   keys: (id) => ({ id, bez: '', anz: '', bem: '' }),

@@ -151,3 +151,15 @@ test('Felder, Unterlagen, Bemerkungen, Unterschriften und Zeitstempel', () => {
   assert.equal(p.updatedAt, spaeter.toISOString());
   assert.equal(p.createdAt, JETZT.toISOString());
 });
+
+test('mangelHatInhalt: leerer Mangel mit Vorgabe-Verantwortlich zählt nicht, jede Eingabe zählt', async () => {
+  const { mangelHatInhalt, neuerMangel } = await import('../../js/protokoll.js');
+  const leer = neuerMangel(() => 'x');
+  assert.equal(mangelHatInhalt(leer), false);
+  for (const feld of ['gewerk', 'ort', 'text', 'prio', 'frist', 'erledigt', 'visum']) {
+    assert.equal(mangelHatInhalt({ ...leer, [feld]: feld === 'prio' ? '2' : 'A' }), true, feld);
+  }
+  assert.equal(mangelHatInhalt({ ...leer, verantw: 'Messeplatz' }), true, 'anderer Verantwortlicher');
+  assert.equal(mangelHatInhalt({ ...leer, verantw: '' }), false, 'leerer Verantwortlicher allein');
+  assert.equal(mangelHatInhalt({ ...leer, text: '   \n ' }), false, 'nur Leerraum');
+});

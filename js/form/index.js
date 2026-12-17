@@ -1,5 +1,5 @@
 // Formular: lädt den Entwurf, baut die neun Abschnitte und speichert nach jeder Eingabe automatisch.
-import { createAutosave } from '../autosave.js';
+import { createAutosave, flushMitZeitgrenze } from '../autosave.js';
 import { createDb } from '../db.js';
 import { describeError } from '../errors.js';
 import { aktualisiereZeit, neuesProtokoll } from '../protokoll.js';
@@ -80,7 +80,7 @@ export async function mountFormular(host) {
 
   const testMs = globalThis.__uebergabeTest?.autosaveMs; // Prüfhaken: Verzögerung für Tests verlängern
   const autosave = createAutosave({
-    speichere: (p) => db.speichere(p),
+    speichere: (p) => (globalThis.__uebergabeTest?.speichereHaengt ? new Promise(() => {}) : db.speichere(p)), // Prüfhaken: hängendes Speichern
     verzoegerungMs: testMs ?? 500,
     beiFehler: (fehler) => {
       status.textContent = '';
@@ -113,8 +113,9 @@ export async function mountFormular(host) {
     speichern.disabled = true;
     status.textContent = APP_TEXTE.speichert;
     try {
-      await autosave.flush();
-      if (fehlerBox.hidden) status.textContent = `${APP_TEXTE.gespeichertUm} ${uhrzeit(new Date())}`;
+      // Zeitgrenze: Hängt das Speichern, bleibt die Oberfläche bedienbar (das PDF ist der Weg, das Protokoll zu retten).
+      if ((await flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000)) === 'zeitgrenze') status.textContent = APP_TEXTE.speichernDauertLange;
+      else if (fehlerBox.hidden) status.textContent = `${APP_TEXTE.gespeichertUm} ${uhrzeit(new Date())}`;
     } finally {
       speichern.disabled = false;
     }
@@ -209,6 +210,9 @@ export async function mountFormular(host) {
   const fokusSichtbar = (ziel) => {
     if (!ziel?.matches?.('input, select, textarea')) return;
     setTimeout(() => {
+      // Nur wenn das Feld noch den Fokus hat: bei schnellem Wechsel (oder beim Unterschreiben) darf die Seite nie
+      // zu einem früheren Feld zurückspringen.
+      if (document.activeElement !== ziel || !ziel.isConnected) return;
       const r = ziel.getBoundingClientRect();
       const hoehe = window.visualViewport?.height ?? window.innerHeight;
       if (r.top < 0 || r.bottom > hoehe) ziel.scrollIntoView({ block: 'center', behavior: 'auto' });
@@ -230,6 +234,7 @@ export async function mountFormular(host) {
     wurzel.removeEventListener('focusin', beiFokus);
     window.visualViewport?.removeEventListener('resize', beiViewport);
     ctx.pads.forEach((p) => p.zerstoere());
+    versand.zerstoere();
     autosave.flush();
     aufraeumen = null;
   };

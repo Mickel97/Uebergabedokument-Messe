@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beispielProtokoll, extremProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { ABSCHNITTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
-import { zaehler } from '../../js/protokoll.js';
+import { fuegeZeileHinzu, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { mm } from '../../js/pdf/masse.js';
 import { buildDokument } from '../../js/pdf/dokument.js';
@@ -291,8 +291,9 @@ test('buildDokument: nur eine Unterschrift ergibt ein leeres Feld für die ander
 test('buildDokument: Unterschriften aus assets haben Vorrang, ungültige Bilder werden nicht eingebettet', () => {
   const p = beispielProtokoll();
   p.sigE = { bild: 'javascript:alert(1)', zeit: '', zone: '' };
-  const { definition } = bau(p, { ...ASSETS, unterschriften: { K: 'data:image/png;base64,BBBB' } });
-  assert.equal(definition.images.sigK, 'data:image/png;base64,BBBB');
+  const anderes = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+  const { definition } = bau(p, { ...ASSETS, unterschriften: { K: anderes } });
+  assert.equal(definition.images.sigK, anderes);
   assert.equal(definition.images.sigE, undefined);
 });
 
@@ -351,4 +352,44 @@ test('buildDokument ist rein: das Protokoll bleibt unverändert', () => {
 test('zaehleSeiten zählt Seitenobjekte, nicht den Seitenbaum', () => {
   const pdf = new TextEncoder().encode('<< /Type /Pages /Count 2 >> << /Type /Page /Parent 1 0 R >> <</Type/Page>> << /Type /PageLabel >>');
   assert.equal(zaehleSeiten(pdf), 2);
+});
+
+test('buildDokument: leere Mängel fallen weg, die gedruckten werden fortlaufend nummeriert', () => {
+  const p = beispielProtokoll();
+  const leer1 = fuegeZeileHinzu(p, 'maengel');
+  p.maengel.splice(1, 0, p.maengel.pop()); // leerer Mangel mitten in der Liste
+  void leer1;
+  const { definition } = bau(p);
+  assert.ok(mitId(definition, 'mangel-3'), 'drei gefüllte Mängel');
+  assert.equal(mitId(definition, 'mangel-4'), undefined, 'leerer Mangel wird nicht gedruckt');
+  assert.ok(texte(mitId(definition, 'mangel-2')).includes('Logo Theke'), 'Nummerierung ohne Lücke');
+});
+
+test('buildDokument: nur leere Mängel ergeben «Keine Mängel erfasst»', () => {
+  const p = leeresProtokoll();
+  fuegeZeileHinzu(p, 'maengel');
+  const { definition } = bau(p);
+  assert.ok(mitId(definition, 'keine-maengel'));
+  assert.equal(mitId(definition, 'mangel-1'), undefined);
+});
+
+test('buildDokument: ein Mangel nur mit «erledigt am» oder anderem Verantwortlichen wird gedruckt', () => {
+  const p = leeresProtokoll();
+  const a = fuegeZeileHinzu(p, 'maengel');
+  setzeZeile(p, 'maengel', a.id, 'erledigt', '12.1.2027');
+  const b = fuegeZeileHinzu(p, 'maengel');
+  setzeZeile(p, 'maengel', b.id, 'verantw', 'Messeplatz');
+  const { definition } = bau(p);
+  assert.ok(mitId(definition, 'mangel-1') && mitId(definition, 'mangel-2'));
+});
+
+test('buildDokument: unbrauchbare Unterschrift bricht nicht ab, das Feld bleibt leer', () => {
+  for (const bild of ['data:image/png;base64,AAAAAAAAAAAAAAAA', 'data:,', 'data:image/jpeg;base64,iVBORw0KGgoAAAAN']) {
+    const p = beispielProtokoll();
+    p.sigK = { bild, zeit: '', zone: '' };
+    let ergebnis;
+    assert.doesNotThrow(() => { ergebnis = bau(p); }, bild);
+    assert.equal(ergebnis.definition.images.sigK, undefined, bild);
+    assert.equal(ergebnis.definition.images.sigE, UNTERSCHRIFT_PNG);
+  }
 });

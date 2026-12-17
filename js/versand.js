@@ -2,7 +2,8 @@
 // damit alles in Node testbar ist. Dateiname, Betreff und Mailtext folgen dem Altformular (fileName() und sendMail()).
 import { APP_TEXTE, GEWERKE } from './schema.js';
 import { formatDatum, heuteJJMMTT, zerlegeDatum } from './format.js';
-import { zaehler } from './protokoll.js';
+import { istBrauchbaresBild } from './bild.js';
+import { mangelHatInhalt, zaehler } from './protokoll.js';
 
 const t = (s) => (typeof s === 'string' ? s.trim() : '');
 
@@ -84,8 +85,6 @@ export function fingerabdruck(p) {
   return JSON.stringify({ ...p, updatedAt: null });
 }
 
-const mangelHatInhalt = (m) => [m.gewerk, m.ort, m.text, m.prio, m.frist].some((s) => t(s));
-
 // Hinweise vor dem Versand. Sie blockieren nichts, das PDF lässt sich immer erstellen und teilen.
 export function pruefHinweise(p) {
   const hinweise = [];
@@ -94,8 +93,8 @@ export function pruefHinweise(p) {
   const checklistenMaengel = GEWERKE.reduce((summe, g) => summe + zaehler(p, g.code).maengel, 0);
 
   if (!f.entscheid) hinweise.push(APP_TEXTE.hinweisKeinEntscheid);
-  if (!p.sigK?.bild) hinweise.push(APP_TEXTE.hinweisUnterschriftKunde);
-  if (!p.sigE?.bild) hinweise.push(APP_TEXTE.hinweisUnterschriftEvenoment);
+  if (!istBrauchbaresBild(p.sigK?.bild)) hinweise.push(APP_TEXTE.hinweisUnterschriftKunde);
+  if (!istBrauchbaresBild(p.sigE?.bild)) hinweise.push(APP_TEXTE.hinweisUnterschriftEvenoment);
   if (!t(f.k_mail)) hinweise.push(APP_TEXTE.hinweisKeineMail);
   if (f.entscheid === 'ohne' && (checklistenMaengel > 0 || liste.length > 0)) hinweise.push(APP_TEXTE.hinweisOhneMaengelWiderspruch);
   const ohnePrio = liste.filter((m) => !t(m.prio)).length;

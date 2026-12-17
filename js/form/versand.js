@@ -1,5 +1,6 @@
 // Block «PDF und Versand» im Formular: PDF erstellen, danach als eigener Tipp teilen, herunterladen oder den Mailtext öffnen.
 // Das erzeugte PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, ist es veraltet und wird nie verschickt.
+import { flushMitZeitgrenze } from '../autosave.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
 import { betreff, dateiname, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
@@ -31,6 +32,7 @@ export function baueVersand(ctx, { flush }) {
   let veraltet = false;
   let laeuft = false;
   let teilenLaeuft = false;
+  let teilenTimer = null;
 
   const knopf = (id, text, klasse = '') => el('button', { type: 'button', id, class: klasse, text });
   const erstellen = knopf('pdf-erstellen', APP_TEXTE.knopfPdfErstellen, 'primary');
@@ -89,6 +91,20 @@ export function baueVersand(ctx, { flush }) {
     mail.disabled = gesperrt;
   }
 
+  // Die Sperre während des Teilens ist nur ein Zusatzschutz (ein zweiter Aufruf gilt ohnehin als Abbruch). Kommt share()
+  // nie zurück, löst sie sich bei der Rückkehr in die App, bei einem neuen PDF und nach einer Minute.
+  function entsperreTeilen() {
+    clearTimeout(teilenTimer);
+    teilenTimer = null;
+    if (!teilenLaeuft) return;
+    teilenLaeuft = false;
+    if (element.isConnected) zeichne();
+  }
+  const beiSichtbar = () => {
+    if (document.visibilityState === 'visible') entsperreTeilen();
+  };
+  document.addEventListener('visibilitychange', beiSichtbar);
+
   function zeigeFehler(text) {
     fehler.textContent = text;
     fehler.hidden = false;
@@ -98,10 +114,13 @@ export function baueVersand(ctx, { flush }) {
     if (laeuft) return;
     laeuft = true;
     fehler.hidden = true;
+    entsperreTeilen();
     status.textContent = APP_TEXTE.pdfWirdErstellt;
     zeichne();
     try {
-      await flush(); // Entwurf zuerst sichern. Scheitert das, meldet es der Speicherstatus des Formulars.
+      // Entwurf zuerst sichern. Scheitert das, meldet es der Speicherstatus des Formulars. Hängt das Speichern, wird nach
+      // der Zeitgrenze trotzdem aus dem Stand auf dem Bildschirm erstellt: das PDF ist dann der Weg, das Protokoll zu retten.
+      const gespeichert = (await flushMitZeitgrenze({ flush }, globalThis.__uebergabeTest?.flushMs ?? 3000)) === 'fertig';
       const stand = structuredClone(ctx.protokoll);
       const jetzt = new Date();
       const erzeuge = await ladeErzeuger();
@@ -132,7 +151,7 @@ export function baueVersand(ctx, { flush }) {
       kopierStatus.textContent = '';
       adresse.textContent = mailAn;
       mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
-      status.textContent = veraltet ? '' : APP_TEXTE.pdfBereit;
+      status.textContent = veraltet ? '' : `${APP_TEXTE.pdfBereit}${gespeichert ? '' : ` ${APP_TEXTE.pdfOhneSpeichern}`}`;
     } catch (e) {
       pdf = null;
       veraltet = false;
@@ -150,6 +169,7 @@ export function baueVersand(ctx, { flush }) {
   teilen.addEventListener('click', async () => {
     if (!pdf || veraltet || teilenLaeuft) return;
     teilenLaeuft = true;
+    teilenTimer = setTimeout(entsperreTeilen, 60000);
     zeichne();
     fehler.hidden = true;
     try {
@@ -165,6 +185,8 @@ export function baueVersand(ctx, { flush }) {
       zeigeFehler(describeError(e));
     } finally {
       teilenLaeuft = false;
+      clearTimeout(teilenTimer);
+      teilenTimer = null;
       if (element.isConnected) zeichne();
     }
   });
@@ -205,6 +227,11 @@ export function baueVersand(ctx, { flush }) {
       veraltet = jetztVeraltet;
       status.textContent = veraltet ? '' : APP_TEXTE.pdfBereit;
       zeichne();
+    },
+    // Beim Verlassen der Ansicht aufräumen.
+    zerstoere() {
+      document.removeEventListener('visibilitychange', beiSichtbar);
+      clearTimeout(teilenTimer);
     },
     // Wenn das Protokoll ersetzt wird (Formular leeren), gibt es kein passendes PDF mehr.
     verwerfePdf() {

@@ -3,7 +3,8 @@
 import {
   ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, MANGEL_FELDER, PRIORITAETEN, RECHTSTEXT, SCHLUESSEL_VORGABEN, STATUS, TEXTE, UNTERLAGEN,
 } from '../schema.js';
-import { zaehler } from '../protokoll.js';
+import { istBrauchbaresBild } from '../bild.js';
+import { mangelHatInhalt, zaehler } from '../protokoll.js';
 import {
   abschnittKopf, auswahlpunkt, beigeBlock, feld, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
   ohneRahmenLayout, prioMarke, raster, zeilenabstand, zwischentitel,
@@ -21,9 +22,6 @@ const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
 const abschnitt = Object.fromEntries(ABSCHNITTE.map((a) => [a.id, a]));
 const kopf = (id) => abschnittKopf(abschnitt[id].nr, abschnitt[id].titel);
 const zwei = (n) => String(n).padStart(2, '0');
-
-// Nur Bilder als Daten-URL (PNG oder JPEG) werden eingebettet, alles andere gilt als keine Unterschrift
-const BILD = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 // Ein sehr langer Block, der nicht auf eine Seite passt, wird von pdfmake still umgebrochen. Grosse Mängel werden
 // deshalb nicht zusammengehalten, damit sie normal über die Seite laufen.
@@ -193,8 +191,9 @@ function mangelKarte(m, nummer, t) {
 
 function maengel(p, t) {
   const legende = prioLegende();
-  if (!p.maengel.length) return [mitKopf(kopf('maengel'), legende, { id: 'keine-maengel', text: KEINE_MAENGEL, color: FARBE.grau, margin: [0, px(4), 0, 0] })];
-  const karten = p.maengel.map((m, i) => mangelKarte(m, i + 1, t));
+  const gefuellt = p.maengel.filter(mangelHatInhalt); // leere Mängel fallen weg wie leere Nachbestellungen
+  if (!gefuellt.length) return [mitKopf(kopf('maengel'), legende, { id: 'keine-maengel', text: KEINE_MAENGEL, color: FARBE.grau, margin: [0, px(4), 0, 0] })];
+  const karten = gefuellt.map((m, i) => mangelKarte(m, i + 1, t));
   // Kopf, Legende und erste Karte zusammen; ist die erste Karte zu lang, bleibt nur die Legende beim Kopf
   return karten[0].unbreakable ? [mitKopf(kopf('maengel'), legende, karten[0]), ...karten.slice(1)] : [mitKopf(kopf('maengel'), legende), ...karten];
 }
@@ -318,7 +317,7 @@ function unterschriftBilder(protokoll, assets) {
   const aus = {};
   for (const art of ['E', 'K']) {
     const bild = assets.unterschriften?.[art] ?? protokoll[`sig${art}`]?.bild;
-    if (typeof bild === 'string' && BILD.test(bild)) aus[art] = bild;
+    if (istBrauchbaresBild(bild)) aus[art] = bild;
   }
   return aus;
 }

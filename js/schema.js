@@ -771,6 +771,8 @@ export const APP_TEXTE = {
   "hinweisOhneMaengelWiderspruch": "Gewählt ist «Abnahme ohne Mängel», es sind aber Mängel erfasst.",
   "hinweisPrioFehlt": "Mängel ohne Priorität: {n}.",
   "hinweisMaengelZuWenig": "Mängel in der Checkliste: {a}. Einträge in der Mängelliste: {b}. Bitte prüfen, ob alle Mängel erfasst sind.",
+  "speichernDauertLange": "Das Speichern dauert ungewöhnlich lange. Die Eingaben bleiben auf dem Bildschirm.",
+  "pdfOhneSpeichern": "Das Speichern des Entwurfs dauert ungewöhnlich lange. Das PDF enthält die Eingaben vom Bildschirm.",
   "knopfSpeichern": "Jetzt speichern",
   "knopfZumPdf": "Zum PDF",
   "versandTitel": "PDF und Versand",
