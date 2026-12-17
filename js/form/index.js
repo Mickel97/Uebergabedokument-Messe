@@ -35,7 +35,8 @@ let aufraeumen = null;
 let lauf = 0; // zählt die Aufrufe von mountFormular: nach dem Laden gewinnt nur der jüngste
 const uhrzeit = (d) => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
 
-export async function mountFormular(host) {
+export async function mountFormular(host, opts = {}) {
+  const protokollId = opts.id || null; // ohne id: der neueste Entwurf (oder ein neues Protokoll)
   const meinLauf = ++lauf;
   // Das vorige Formular zuerst sauber beenden (laufendes Foto fertig speichern, Entwurf sichern), danach erst laden:
   // sonst überschreiben sich alte und neue Instanz.
@@ -46,7 +47,7 @@ export async function mountFormular(host) {
   let protokoll = null;
   let ladeFehler = null;
   try {
-    protokoll = await db.ladeAktuellenEntwurf();
+    protokoll = protokollId ? await db.lade(protokollId) : await db.ladeAktuellenEntwurf();
   } catch (fehler) {
     ladeFehler = fehler;
   }
@@ -60,7 +61,7 @@ export async function mountFormular(host) {
     const erneut = el('button', { type: 'button', class: 'primary', text: APP_TEXTE.erneutVersuchen });
     erneut.addEventListener('click', () => {
       host.replaceChildren();
-      mountFormular(host);
+      mountFormular(host, opts);
     });
     host.append(
       el(
@@ -71,6 +72,16 @@ export async function mountFormular(host) {
         erneut,
       ),
     );
+    return;
+  }
+  if (protokollId && !protokoll) {
+    // Unbekannte ID in der Adresse: nichts anlegen, zurück zur Liste
+    db.schliesse?.();
+    const zurueck = el('button', { type: 'button', class: 'primary', text: APP_TEXTE.zurListe });
+    zurueck.addEventListener('click', () => {
+      location.hash = 'protokolle';
+    });
+    host.append(el('div', { class: 'blatt' }, el('h1', { text: TEXTE.titel }), el('p', { text: APP_TEXTE.nichtGefunden }), zurueck));
     return;
   }
   protokoll ??= neuesProtokoll();
@@ -89,6 +100,15 @@ export async function mountFormular(host) {
   }
 
   const status = el('p', { id: 'speicherstatus', class: 'status', role: 'status', text: APP_TEXTE.automatischGespeichert });
+  // Einmaliger Hinweis nach dem Duplizieren
+  try {
+    if (sessionStorage.getItem('uebergabe.hinweis') === `duplikat:${protokoll.id}`) {
+      status.textContent = APP_TEXTE.duplikatHinweis;
+      sessionStorage.removeItem('uebergabe.hinweis');
+    }
+  } catch {
+    // ohne Hinweis weiter
+  }
   const fehlerBox = el('p', { id: 'speicherfehler', class: 'speicherfehler', role: 'alert', hidden: true });
   const zeigeFehler = (text) => {
     fehlerBox.textContent = text;

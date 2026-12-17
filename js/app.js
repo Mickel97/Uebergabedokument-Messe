@@ -68,17 +68,15 @@ function renderStart(host) {
   const box = element('div', '', 'hinweisbox');
   box.append(element('p', APP_TEXTE.automatischGespeichert));
   blatt.append(box);
-  const protokoll = element('button', APP_TEXTE.protokollOeffnen, 'primary');
-  protokoll.type = 'button';
-  protokoll.addEventListener('click', () => {
-    location.hash = 'protokoll';
-  });
-  const probe = element('button', 'Technik-Probe öffnen', 'ghost');
-  probe.type = 'button';
-  probe.addEventListener('click', () => {
-    location.hash = 'probe';
-  });
-  blatt.append(protokoll, ' ', probe);
+  const knopf = (text, route, klasse) => {
+    const b = element('button', text, klasse);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      location.hash = route;
+    });
+    return b;
+  };
+  blatt.append(knopf(APP_TEXTE.menuListe, 'protokolle', 'primary'), ' ', knopf(APP_TEXTE.menuNeu, 'neu', ''), ' ', knopf('Technik-Probe öffnen', 'probe', 'ghost'));
   host.append(blatt);
 }
 
@@ -95,10 +93,10 @@ async function renderProbe(host) {
   }
 }
 
-async function renderProtokoll(host) {
+async function renderProtokoll(host, id) {
   try {
     const { mountFormular } = await import('./form/index.js');
-    await mountFormular(host);
+    await mountFormular(host, { id: id || undefined });
   } catch (fehler) {
     console.error(fehler);
     const blatt = element('div', '', 'blatt');
@@ -108,14 +106,40 @@ async function renderProtokoll(host) {
   }
 }
 
-const ROUTEN = { start: renderStart, protokoll: renderProtokoll, probe: renderProbe };
+async function renderListe(host) {
+  try {
+    const { mountListe } = await import('./liste.js');
+    await mountListe(host);
+  } catch (fehler) {
+    console.error(fehler);
+    const blatt = element('div', '', 'blatt');
+    blatt.append(element('h2', APP_TEXTE.listeTitel));
+    blatt.append(element('p', 'Die Liste konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.'));
+    host.append(blatt);
+  }
+}
+
+// Legt ein neues Protokoll an und ersetzt die Adresse durch die des neuen Protokolls (kein Eintrag im Verlauf).
+async function renderNeu(host) {
+  try {
+    const { legeNeuesProtokollAn } = await import('./liste.js');
+    location.replace(`#protokoll/${await legeNeuesProtokollAn()}`);
+  } catch (fehler) {
+    console.error(fehler);
+    const blatt = element('div', '', 'blatt');
+    blatt.append(element('p', 'Das neue Protokoll konnte nicht angelegt werden. Bitte Platz auf dem Gerät schaffen und es erneut versuchen.'));
+    host.append(blatt);
+  }
+}
+
+const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderProtokoll, neu: renderNeu, probe: renderProbe };
 
 function route() {
-  const name = location.hash.slice(1);
+  const [name, ...rest] = location.hash.slice(1).split('/');
   const aktiv = Object.hasOwn(ROUTEN, name) ? name : 'start';
   const host = $('#app');
   host.replaceChildren();
-  ROUTEN[aktiv](host);
+  ROUTEN[aktiv](host, rest.join('/'));
 }
 
 // Hinweis «Neue Version verfügbar»: lädt erst auf Tipp neu, damit keine laufende Übergabe unterbrochen wird.

@@ -181,3 +181,16 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 #fotos-warnung[hidden]{display:none}
 #pdf-gross[hidden]{display:none}
 #pdf-fotos-fehlen[hidden]{display:none}
+
+/* Liste «Meine Protokolle» */
+.liste .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+.protokollliste{display:grid; gap:12px}
+.protokoll-karte{border:1px solid var(--linie); border-left:4px solid var(--lila); padding:12px 14px; min-width:0}
+.protokoll-karte[data-status="abgeschlossen"]{border-left-color:var(--schwarz)}
+.karten-kopf{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:baseline; justify-content:space-between}
+.karten-titel{font-size:17px; overflow-wrap:anywhere}
+.status-marke{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:11px; letter-spacing:.07em; text-transform:uppercase; padding:3px 8px; border:1px solid var(--schwarz)}
+.status-marke.entwurf{border-color:var(--lila); color:var(--lila)}
+.status-marke.zu{background:var(--schwarz); color:var(--weiss)}
+.karten-zeit,.karten-zahlen{margin:4px 0; font-size:14px; color:var(--text-2)}
+.liste-leer{padding:14px; background:var(--beige-hell); border-left:3px solid var(--beige)}

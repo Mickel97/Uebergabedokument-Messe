@@ -66,11 +66,13 @@ module.exports = {
     let page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto(baseUrl);
-    await page.getByRole('button', { name: 'Protokoll öffnen' }).waitFor();
+    await page.getByRole('button', { name: 'Meine Protokolle' }).waitFor();
     await page.getByRole('button', { name: 'Menü' }).click();
-    assert.ok(await page.locator('#menu [data-route="protokoll"]').isVisible(), 'Menüeintrag Protokoll fehlt');
+    assert.ok(await page.locator('#menu [data-route="protokolle"]').isVisible(), 'Menüeintrag Meine Protokolle fehlt');
+    assert.ok(await page.locator('#menu [data-route="neu"]').isVisible(), 'Menüeintrag Neues Protokoll fehlt');
     assert.ok(await page.locator('#menu [data-route="probe"]').isVisible(), 'Menüeintrag Technik-Probe fehlt');
-    await page.getByRole('button', { name: 'Protokoll öffnen' }).click();
+    await page.getByRole('button', { name: 'Menü' }).click();
+    await page.getByRole('button', { name: 'Neues Protokoll' }).first().click();
     await page.locator('#standdaten').waitFor();
 
     // ---- (a) Ausfüllen über die Beschriftungen, Status, Zähler, Zeilen, Unterschrift

@@ -1,0 +1,179 @@
+// Liste «Meine Protokolle»: neu anlegen, öffnen, duplizieren, löschen, als Datei sichern und laden, Routen.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+async function neueSeite(browser, baseUrl) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await page.addInitScript(() => { window.__uebergabeTest = { autosaveMs: 150 }; });
+  await page.goto(baseUrl);
+  return { context, page };
+}
+
+// Legt über die Datenbank an: Entwurf A (Messe «Alpha»), Entwurf B (Messe «Beta», mit Mangel und Foto), abgeschlossenes C («Gamma»)
+async function seed(page) {
+  return page.evaluate(async () => {
+    const { createDb } = await import('./js/db.js');
+    const fx = await import('./tests/fixtures/beispiel.js');
+    const { schliesseAb } = await import('./js/abschluss.js');
+    const { fuegeFotoHinzu } = await import('./js/protokoll.js');
+    const db = createDb();
+    const a = fx.beispielProtokoll(new Date(2026, 11, 17, 9, 0));
+    a.fields.messe = 'Alpha';
+    a.updatedAt = new Date(2026, 11, 17, 9, 0).toISOString();
+    const b = fx.beispielProtokoll(new Date(2026, 11, 17, 10, 0));
+    b.fields.messe = 'Beta';
+    b.updatedAt = new Date(2026, 11, 17, 10, 0).toISOString();
+    fuegeFotoHinzu(b, b.maengel[0].id, { id: 'foto-b', bytes: 1000, breite: 10, hoehe: 10 });
+    await db.speichereFoto({ id: 'foto-b', protokollId: b.id, mangelId: b.maengel[0].id, data: new Uint8Array([1, 2, 3]).buffer, bytes: 3, typ: 'image/jpeg' });
+    const c0 = fx.beispielProtokoll(new Date(2026, 11, 17, 8, 0));
+    c0.fields.messe = 'Gamma';
+    const c = schliesseAb(c0, new Date(2026, 11, 17, 11, 8));
+    await db.speichere(a);
+    await db.speichere(b);
+    await db.speichereAbschluss(c, { data: new TextEncoder().encode('%PDF-1.4 Gamma').buffer, name: 'g.pdf', bytes: 14, erstellt: c.lockedAt });
+    db.schliesse();
+    return { a: a.id, b: b.id, c: c.id };
+  });
+}
+
+const dbStand = (page) =>
+  page.evaluate(async () => {
+    const { createDb } = await import('./js/db.js');
+    const db = createDb();
+    try {
+      const liste = await db.uebersicht();
+      const r = { liste, fotos: {}, pdfs: {} };
+      for (const p of liste) {
+        r.fotos[p.id] = (await db.fotoIds(p.id)).length;
+        r.pdfs[p.id] = Boolean(await db.ladePdf(p.id));
+      }
+      return r;
+    } finally {
+      db.schliesse();
+    }
+  });
+
+module.exports = {
+  name: 'liste',
+  async run({ browser, baseUrl }) {
+    // ---- (a) Leere Liste, Neues Protokoll legt einen Entwurf an und öffnet ihn unter #protokoll/<id>
+    let { context, page } = await neueSeite(browser, baseUrl);
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.getByRole('heading', { name: 'Meine Protokolle' }).waitFor();
+    assert.match(await page.locator('.liste-leer').textContent(), /Noch keine Protokolle\. Mit «Neues Protokoll» beginnen Sie eine Übergabe\./);
+    await page.locator('#neues-protokoll').click();
+    await page.locator('#standdaten').waitFor();
+    assert.match(page.url(), /#protokoll\/[\w-]+$/);
+    await page.getByLabel('Messe / Veranstaltung').fill('Neu angelegt');
+    await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('.protokoll-karte').first().waitFor();
+    assert.equal(await page.locator('.protokoll-karte').count(), 1);
+    assert.match(await page.locator('.protokoll-karte').first().textContent(), /Neu angelegt/);
+    await context.close();
+
+    // ---- (b) Drei Protokolle: neueste zuerst, Angaben und Marken, Öffnen führt zum richtigen Protokoll
+    ({ context, page } = await neueSeite(browser, baseUrl));
+    const id = await seed(page);
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('.protokoll-karte').nth(2).waitFor();
+    const titel = await page.locator('.protokoll-karte .karten-titel').allTextContents();
+    assert.deepEqual(titel.map((t) => t.split(',')[0]), ['Gamma', 'Beta', 'Alpha'], `Reihenfolge nach «zuletzt geändert»: ${titel}`);
+    const gamma = page.locator(`.protokoll-karte[data-id="${id.c}"]`);
+    assert.match(await gamma.locator('.status-marke').textContent(), /Abgeschlossen/);
+    assert.match(await gamma.textContent(), /Abgeschlossen am 17\.12\.2026 um 11:08/);
+    assert.match(await page.locator(`.protokoll-karte[data-id="${id.b}"] .status-marke`).textContent(), /Entwurf/);
+    assert.match(await page.locator(`.protokoll-karte[data-id="${id.b}"]`).textContent(), /Mängel: 3, Fotos: 1/);
+    assert.match(await page.locator(`.protokoll-karte[data-id="${id.a}"]`).textContent(), /Stand C 117/);
+    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).getByRole('button', { name: 'Öffnen' }).click();
+    await page.locator('#standdaten').waitFor();
+    assert.equal(await page.getByLabel('Messe / Veranstaltung').inputValue(), 'Beta');
+    assert.ok(page.url().endsWith(`#protokoll/${id.b}`));
+
+    // ---- (c) Duplizieren: nur Stammdaten, Kopie wird geöffnet, Original bleibt
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator(`.protokoll-karte[data-id="${id.a}"]`).getByRole('button', { name: 'Duplizieren' }).click();
+    await page.locator('#standdaten').waitFor();
+    assert.ok(!page.url().endsWith(`#protokoll/${id.a}`), 'Kopie hat die ID des Originals');
+    assert.equal(await page.getByLabel('Messe / Veranstaltung').inputValue(), 'Alpha');
+    assert.equal(await page.getByLabel('Halle', { exact: true }).inputValue(), '', 'Halle darf nicht übernommen werden');
+    assert.equal(await page.getByLabel('Standnummer').inputValue(), '', 'Standnummer darf nicht übernommen werden');
+    assert.equal(await page.locator('.mangel').count(), 0, 'Mängel dürfen nicht übernommen werden');
+    assert.match(await page.locator('#speicherstatus').textContent(), /Kopie erstellt\. Übernommen sind nur die Stammdaten\./);
+    let stand = await dbStand(page);
+    assert.equal(stand.liste.length, 4);
+    assert.equal(stand.liste.filter((p) => p.messe === 'Alpha').length, 2, 'Original und Kopie');
+
+    // ---- (d) Löschen: Abbrechen ändert nichts, OK entfernt Protokoll, Fotos und PDF; die Fragetexte unterscheiden sich
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('.protokoll-karte').nth(3).waitFor();
+    let frage = null;
+    page.once('dialog', (d) => { frage = d.message(); d.dismiss(); });
+    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    assert.equal(frage, 'Entwurf endgültig löschen? Das lässt sich nicht rückgängig machen.');
+    assert.equal((await dbStand(page)).liste.length, 4, 'Abbrechen hat etwas gelöscht');
+    page.once('dialog', (d) => d.accept());
+    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).waitFor({ state: 'detached' });
+    stand = await dbStand(page);
+    assert.equal(stand.liste.length, 3);
+    assert.equal(stand.fotos[id.b], undefined);
+    assert.equal((await page.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const r = await db.fotoIds(pid); db.schliesse(); return r.length; }, id.b)), 0, 'Fotos blieben liegen');
+    page.once('dialog', (d) => { frage = d.message(); d.accept(); });
+    await page.locator(`.protokoll-karte[data-id="${id.c}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await page.locator(`.protokoll-karte[data-id="${id.c}"]`).waitFor({ state: 'detached' });
+    assert.equal(frage, 'Abgeschlossenes Protokoll endgültig löschen? Bitte vorher das PDF verschicken und ablegen. Das lässt sich nicht rückgängig machen.');
+    assert.equal(await page.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const r = await db.ladePdf(pid); db.schliesse(); return r; }, id.c), null, 'PDF blieb liegen');
+
+    // ---- (e) Als Datei sichern und wieder laden: neues Protokoll mit neuer ID, kaputte Datei ändert nichts
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('.protokoll-karte').first().waitFor();
+    const vorher = (await dbStand(page)).liste.length;
+    const ziel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'liste-')), 'sicherung.json');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator(`.protokoll-karte[data-id="${id.a}"]`).getByRole('button', { name: 'Als Datei sichern' }).click()]);
+    assert.equal(download.suggestedFilename(), '261217_Alpha_Muster-AG_Protokoll.json');
+    await download.saveAs(ziel);
+    await page.locator('input[type=file][accept*=json]').setInputFiles(ziel);
+    await page.locator('#liste-status', { hasText: 'Protokoll geladen.' }).waitFor();
+    assert.equal((await dbStand(page)).liste.length, vorher + 1);
+    assert.equal(await page.locator('.protokoll-karte').count(), vorher + 1);
+    await page.locator('input[type=file][accept*=json]').setInputFiles({ name: 'kaputt.json', mimeType: 'application/json', buffer: Buffer.from('das ist kein json') });
+    await page.locator('#liste-status', { hasText: 'Die Datei konnte nicht gelesen werden. Die Datei ist kein gültiges Protokoll.' }).waitFor();
+    assert.equal((await dbStand(page)).liste.length, vorher + 1, 'kaputte Datei hat etwas gespeichert');
+
+    // ---- (f) Unbekannte ID, Menü, Startseite
+    await page.goto(`${baseUrl}#protokoll/gibt-es-nicht`);
+    await page.locator('text=Dieses Protokoll wurde nicht gefunden.').waitFor();
+    await page.getByRole('button', { name: 'Zu «Meine Protokolle»' }).click();
+    await page.getByRole('heading', { name: 'Meine Protokolle' }).waitFor();
+    await page.getByRole('button', { name: 'Menü' }).click();
+    assert.ok(await page.locator('#menu [data-route="protokolle"]').isVisible());
+    assert.ok(await page.locator('#menu [data-route="neu"]').isVisible());
+    await page.goto(baseUrl);
+    assert.ok(await page.getByRole('button', { name: 'Meine Protokolle' }).isVisible());
+    assert.ok(await page.getByRole('button', { name: 'Neues Protokoll' }).isVisible());
+    await context.close();
+
+    // ---- (g) Flugmodus: Liste, Anlegen und Öffnen ohne Netz
+    ({ context, page } = await neueSeite(browser, baseUrl));
+    const sw = await context.newPage();
+    await sw.close();
+    await context.close();
+    context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    await page.goto(baseUrl);
+    await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Meine Protokolle' }).waitFor();
+    await page.locator('#neues-protokoll').click();
+    await page.locator('#standdaten').waitFor();
+    await context.close();
+  },
+};
