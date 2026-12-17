@@ -322,6 +322,15 @@ export async function mountFormular(host, opts = {}) {
   const leeren = el('button', { type: 'button', class: 'ghost', text: TEXTE.knopfFormularLeeren });
   leeren.addEventListener('click', async () => {
     if (!window.confirm(TEXTE.rueckfrageLeeren)) return;
+    // Während des Zurücksetzens lässt sich nichts eintippen: Eingaben im alten Aufbau gingen sonst beim Neuzeichnen verloren
+    ctx.setzeBearbeitbar(false);
+    try {
+      await leereFormular();
+    } finally {
+      ctx.setzeBearbeitbar(true);
+    }
+  });
+  async function leereFormular() {
     await autosave.verwerfe(); // vorgemerkter alter Stand darf nach dem Löschen nicht wieder geschrieben werden
     // Das leere Protokoll behält die id: Adresse und Fenstersperre bleiben dieselben, ein Neuladen findet es wieder.
     const neu = neuesProtokoll();
@@ -341,7 +350,7 @@ export async function mountFormular(host, opts = {}) {
     ctx.nachDemEinfuegen.forEach((f) => f());
     alleZu.textContent = TEXTE.knopfAllesZuklappen;
     status.textContent = APP_TEXTE.automatischGespeichert;
-  });
+  }
 
   const wurzel = el(
     'div',

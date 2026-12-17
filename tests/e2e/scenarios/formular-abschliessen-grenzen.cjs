@@ -184,7 +184,11 @@ module.exports = {
     const adresse = await page.evaluate(() => location.hash);
     assert.match(adresse, /^#protokoll\/.+/);
     page.on('dialog', (d) => d.accept());
+    await page.locator('#f-messe').fill('Vor dem Leeren');
+    await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     await page.getByRole('button', { name: 'Formular leeren' }).click();
+    // Erst wenn das Formular neu gezeichnet ist (Feld leer), darf getippt werden: vorher gehörte das Feld noch zum alten Aufbau
+    await page.waitForFunction(() => document.querySelector('#f-messe').value === '');
     await page.locator('#f-messe').fill('Nach dem Leeren');
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     assert.equal(await page.evaluate(() => location.hash), adresse);

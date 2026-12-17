@@ -114,6 +114,32 @@ module.exports = {
     assert.equal(weg, true, 'Datenbank der Technik-Probe wurde nicht gelöscht');
     await context.close();
 
+    // ---- (g) Echtes PDF ohne Netz (Service Worker, Flugmodus): Menü, erstellen, laden, Inhalt prüfen
+    context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    page = await context.newPage();
+    page.setDefaultTimeout(60000);
+    await page.goto(baseUrl);
+    await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.goto(`${baseUrl}#vorlage`);
+    await page.reload();
+    await page.locator('#vorlage').click();
+    await page.locator('#vorlage-karte').waitFor({ state: 'visible' });
+    const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator('#vorlage-laden').click()]);
+    assert.equal(dl2.suggestedFilename(), NAME);
+    const echt = path.join(tmp, 'echt.pdf');
+    await dl2.saveAs(echt);
+    const { execFileSync } = require('node:child_process');
+    const text = execFileSync('pdftotext', ['-layout', echt, '-'], { encoding: 'utf8' });
+    assert.ok(text.includes('STANDÜBERGABEPROTOKOLL') || text.includes('Standübergabeprotokoll'), 'Titel fehlt');
+    assert.ok(text.includes('Standdaten') || text.includes('STANDDATEN'), 'Abschnitt Standdaten fehlt');
+    assert.ok(!/ENTWURF|GESPERRT/.test(text), 'Entwurfs- oder Sperrvermerk in der Vorlage');
+    assert.match(await page.locator('#vorlage-info').textContent(), /^PDF erstellt\. Grösse: [\d.]+ (KB|MB)\. Seiten: (\d+)\./);
+    const seiten = Number(execFileSync('pdfinfo', [echt], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]);
+    assert.ok(seiten >= 8 && seiten <= 12, `Seitenzahl ${seiten}`);
+    assert.match(await page.locator('#vorlage-info').textContent(), new RegExp(`Seiten: ${seiten}\\.`));
+    await context.close();
+
     // ---- (f) robots.txt wird ausgeliefert
     ({ context, page } = await neueSeite(browser));
     const r = await page.request.get(`${baseUrl}robots.txt`);
