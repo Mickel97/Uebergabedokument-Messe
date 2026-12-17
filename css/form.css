@@ -145,3 +145,17 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
   .seg label{border:2px solid ButtonText}
   .seg label.on-ok,.seg label.on-warn,.seg label.on-na{border-color:Highlight; outline:2px solid Highlight}
 }
+
+/* Block «PDF und Versand» */
+.versand{margin-top:34px; padding-top:14px; border-top:2px solid var(--schwarz)}
+.versand .versandtitel{margin-bottom:10px; font-size:21px; color:var(--schwarz)}
+.versand .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
+.versand .status{margin:6px 0; font-size:14px; min-height:0}
+.pdfkarte{margin-top:12px; padding:12px 14px; border:1px solid var(--linie); border-left:4px solid var(--lila); min-width:0}
+.pdfkarte[hidden],.versand p[hidden]{display:none}
+.pdfkarte[data-veraltet="true"]{border-left-color:var(--schwarz)}
+.pdfkarte[data-veraltet="true"] #pdf-info,.pdfkarte[data-veraltet="true"] #pdf-name{opacity:.55}
+.pruefhinweise{margin:8px 0; padding-left:20px; font-size:14px}
+.pruefhinweise:empty{display:none}
+.hinweisbox{margin:8px 0; padding:10px 14px; background:var(--beige-hell); border-left:3px solid var(--beige); font-size:14px}
+.empfaenger{margin:10px 0 2px; font-size:14px}

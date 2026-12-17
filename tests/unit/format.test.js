@@ -37,3 +37,11 @@ test('heuteJJMMTT: lokales Datum, auch kurz nach Mitternacht', () => {
   assert.equal(heuteJJMMTT(new Date(2026, 11, 17, 23, 59)), '261217');
   assert.equal(heuteJJMMTT(new Date(2027, 0, 5, 12, 0)), '270105');
 });
+
+test('formatBytes: B, KB gerundet, MB mit einer Nachkommastelle', async () => {
+  const { formatBytes } = await import('../../js/format.js');
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(2048), '2 KB');
+  assert.equal(formatBytes(312 * 1024 + 100), '312 KB');
+  assert.equal(formatBytes(1.25 * 1024 * 1024), '1.3 MB');
+});

@@ -45,7 +45,7 @@ async function main() {
       console.log(`PASS ${s.name} (${Date.now() - t0} ms)`);
     } catch (e) {
       failed++;
-      console.log(`FAIL ${s.name}: ${e && e.message ? e.message : e}`);
+      console.log(`FAIL ${s.name}: ${e && e.message ? e.message : e}`); if (process.env.TRACE) console.log(e.stack);
     }
   }
   await browser.close();

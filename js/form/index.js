@@ -11,6 +11,7 @@ import { baueEinweisung } from './einweisung.js';
 import { baueMaengel } from './maengel.js';
 import { baueKontakte, baueStanddaten } from './standdaten.js';
 import { baueUnterschriften } from './unterschriften.js';
+import { baueVersand } from './versand.js';
 
 const BAUER = {
   standdaten: baueStanddaten,
@@ -101,8 +102,28 @@ export async function mountFormular(host) {
       aktualisiereZeit(ctx.protokoll);
       status.textContent = APP_TEXTE.speichert;
       autosave.geaendert(ctx.protokoll);
+      versand.geaendert();
     },
   };
+  const versand = baueVersand(ctx, { flush: () => autosave.flush() });
+
+  // «Jetzt speichern»: Der Entwurf wird sofort geschrieben, die Rückmeldung steht im Speicherstatus.
+  const speichern = el('button', { type: 'button', id: 'jetzt-speichern', text: APP_TEXTE.knopfSpeichern });
+  speichern.addEventListener('click', async () => {
+    speichern.disabled = true;
+    status.textContent = APP_TEXTE.speichert;
+    try {
+      await autosave.flush();
+      if (fehlerBox.hidden) status.textContent = `${APP_TEXTE.gespeichertUm} ${uhrzeit(new Date())}`;
+    } finally {
+      speichern.disabled = false;
+    }
+  });
+  const zumPdf = el('button', { type: 'button', id: 'zum-pdf', class: 'ghost', text: APP_TEXTE.knopfZumPdf });
+  zumPdf.addEventListener('click', () => {
+    versand.element.scrollIntoView({ block: 'start' });
+    versand.element.querySelector('#pdf-erstellen')?.focus({ preventScroll: true });
+  });
 
   const sektionen = [];
   const sektionsHost = el('div');
@@ -148,6 +169,7 @@ export async function mountFormular(host) {
     await autosave.verwerfe(); // vorgemerkter alter Stand darf nach dem Löschen nicht wieder geschrieben werden
     const alt = ctx.protokoll;
     ctx.protokoll = neuesProtokoll();
+    versand.verwerfePdf();
     try {
       await db.loesche(alt.id);
     } catch (fehler) {
@@ -165,9 +187,10 @@ export async function mountFormular(host) {
     { id: 'protokoll-formular', class: 'formular' },
     el('h1', { text: 'Standübergabeprotokoll' }),
     el('p', { class: 'sub', text: TEXTE.untertitel }),
-    el('div', { class: 'kopfleiste' }, status, alleZu),
+    el('div', { class: 'kopfleiste' }, status, speichern, zumPdf, alleZu),
     fehlerBox,
     sektionsHost,
+    versand.element,
     el('div', { class: 'danger' }, leeren),
   );
   zeichneAlles();

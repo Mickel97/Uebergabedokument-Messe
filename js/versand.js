@@ -78,6 +78,12 @@ export async function shareOrDownload({ file, title, text, nav, download }) {
   }
 }
 
+// Vergleichswert für «hat sich das Protokoll seit dem Erstellen des PDF geändert?». Der Zeitstempel der letzten Änderung
+// zählt nicht: Auch ein «change»-Ereignis ohne neuen Inhalt oder das Zurücksetzen auf den alten Wert macht das PDF nicht ungültig.
+export function fingerabdruck(p) {
+  return JSON.stringify({ ...p, updatedAt: null });
+}
+
 const mangelHatInhalt = (m) => [m.gewerk, m.ort, m.text, m.prio, m.frist].some((s) => t(s));
 
 // Hinweise vor dem Versand. Sie blockieren nichts, das PDF lässt sich immer erstellen und teilen.

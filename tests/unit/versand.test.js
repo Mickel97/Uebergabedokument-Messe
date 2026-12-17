@@ -210,3 +210,30 @@ test('Texte der Hinweise: keine Gedankenstriche, kein ß, Platzhalter vorhanden'
   assert.ok(APP_TEXTE.hinweisPrioFehlt.includes('{n}'));
   assert.ok(APP_TEXTE.hinweisMaengelZuWenig.includes('{a}') && APP_TEXTE.hinweisMaengelZuWenig.includes('{b}'));
 });
+
+// ---------- Fingerabdruck: erkennt, ob sich das Protokoll seit dem Erstellen des PDF geändert hat ----------
+
+test('fingerabdruck: gleicher Inhalt, gleicher Wert, auch wenn nur updatedAt abweicht', async () => {
+  const { fingerabdruck } = await import('../../js/versand.js');
+  const p = beispielProtokoll();
+  const q = structuredClone(p);
+  q.updatedAt = '2030-01-01T00:00:00.000Z';
+  assert.equal(fingerabdruck(p), fingerabdruck(q));
+});
+
+test('fingerabdruck: Feld, Status, Mangel, Nachbestellung und Unterschrift verändern ihn', async () => {
+  const { fingerabdruck } = await import('../../js/versand.js');
+  const basis = fingerabdruck(beispielProtokoll());
+  const aenderungen = [
+    (p) => setzeFeld(p, 'messe', 'Andere Messe'),
+    (p) => setzeStatus(p, 'A01', 'warn'),
+    (p) => setzeZeile(p, 'maengel', p.maengel[0].id, 'text', 'anderer Text'),
+    (p) => setzeZeile(p, 'nachbest', p.nachbest[0].id, 'menge', '3'),
+    (p) => setzeUnterschrift(p, 'K', null),
+  ];
+  for (const [i, aendere] of aenderungen.entries()) {
+    const p = beispielProtokoll();
+    aendere(p);
+    assert.notEqual(fingerabdruck(p), basis, `Änderung ${i}`);
+  }
+});

@@ -1,0 +1,218 @@
+// Block «PDF und Versand» im Formular: PDF erstellen, danach als eigener Tipp teilen, herunterladen oder den Mailtext öffnen.
+// Das erzeugte PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, ist es veraltet und wird nie verschickt.
+import { describeError } from '../errors.js';
+import { formatBytes } from '../format.js';
+import { betreff, dateiname, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
+import { APP_TEXTE } from '../schema.js';
+import { el } from './dom.js';
+
+function herunterladen(datei) {
+  const url = URL.createObjectURL(datei);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = datei.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Prüfhaken für Tests: globalThis.__uebergabeTest.erzeugePdf ersetzt die PDF-Erzeugung.
+async function ladeErzeuger() {
+  const ersatz = globalThis.__uebergabeTest?.erzeugePdf;
+  if (ersatz) return ersatz;
+  return (await import('../pdf/erzeuge.js')).erzeugePdf;
+}
+
+const assetUrl = (pfad) => new URL(`../../${pfad}`, import.meta.url).href;
+
+export function baueVersand(ctx, { flush }) {
+  let pdf = null; // { datei, bytes, seiten, ersetzt, hinweise, felder, abdruck, betreff, text }
+  let veraltet = false;
+  let laeuft = false;
+  let teilenLaeuft = false;
+
+  const knopf = (id, text, klasse = '') => el('button', { type: 'button', id, class: klasse, text });
+  const erstellen = knopf('pdf-erstellen', APP_TEXTE.knopfPdfErstellen, 'primary');
+  const teilen = knopf('pdf-teilen', APP_TEXTE.knopfTeilen, 'primary');
+  const laden = knopf('pdf-laden', APP_TEXTE.knopfPdfHerunterladen);
+  const mail = knopf('pdf-mail', APP_TEXTE.knopfMailOeffnen, 'ghost');
+  const kopieren = knopf('pdf-adresse-kopieren', APP_TEXTE.knopfAdresseKopieren, 'ghost small');
+
+  const status = el('p', { id: 'pdf-status', class: 'status', role: 'status' });
+  const fehler = el('p', { id: 'pdf-fehler', class: 'speicherfehler', role: 'alert', hidden: true });
+  const info = el('p', { id: 'pdf-info' });
+  const name = el('p', { id: 'pdf-name', class: 'status' });
+  const veraltetHinweis = el('p', { id: 'pdf-veraltet', class: 'speicherfehler', role: 'status', text: APP_TEXTE.pdfVeraltet, hidden: true });
+  const ersetztHinweis = el('p', { id: 'pdf-ersetzt', class: 'hinweisbox', role: 'status', hidden: true });
+  const hinweisListe = el('ul', { id: 'pdf-hinweise', class: 'pruefhinweise' });
+  const adresse = el('span', { id: 'pdf-adresse' });
+  const adressZeile = el('p', { class: 'empfaenger' }, el('b', { text: `${APP_TEXTE.empfaenger}: ` }), adresse, ' ', kopieren);
+  const empfaengerHinweis = el('p', { class: 'status', text: APP_TEXTE.empfaengerHinweis });
+  const kopierStatus = el('span', { class: 'status', role: 'status' });
+  const mailHinweis = el('p', { class: 'status', text: APP_TEXTE.mailAnhangHinweis });
+  const karte = el(
+    'div',
+    { id: 'pdf-karte', class: 'pdfkarte', hidden: true },
+    info,
+    name,
+    veraltetHinweis,
+    ersetztHinweis,
+    hinweisListe,
+    adressZeile,
+    kopierStatus,
+    empfaengerHinweis,
+    el('div', { class: 'knopfzeile' }, teilen, laden),
+    el('div', { class: 'knopfzeile' }, mail),
+    mailHinweis,
+  );
+
+  const element = el(
+    'div',
+    { id: 'versand', class: 'versand' },
+    el('h2', { class: 'versandtitel', text: APP_TEXTE.versandTitel }),
+    el('p', { class: 'hint', text: APP_TEXTE.versandHinweis }),
+    el('div', { class: 'knopfzeile' }, erstellen),
+    status,
+    fehler,
+    karte,
+  );
+
+  function zeichne() {
+    erstellen.disabled = laeuft;
+    karte.hidden = !pdf;
+    karte.dataset.veraltet = String(veraltet);
+    veraltetHinweis.hidden = !veraltet;
+    const gesperrt = !pdf || veraltet || laeuft;
+    teilen.disabled = gesperrt || teilenLaeuft;
+    laden.disabled = gesperrt;
+    mail.disabled = gesperrt;
+  }
+
+  function zeigeFehler(text) {
+    fehler.textContent = text;
+    fehler.hidden = false;
+  }
+
+  async function erstelle() {
+    if (laeuft) return;
+    laeuft = true;
+    fehler.hidden = true;
+    status.textContent = APP_TEXTE.pdfWirdErstellt;
+    zeichne();
+    try {
+      await flush(); // Entwurf zuerst sichern. Scheitert das, meldet es der Speicherstatus des Formulars.
+      const stand = structuredClone(ctx.protokoll);
+      const jetzt = new Date();
+      const erzeuge = await ladeErzeuger();
+      const r = await erzeuge(stand, { assetUrl, jetzt });
+      const dateiName = dateiname(stand.fields, jetzt);
+      const betr = betreff(stand.fields);
+      pdf = {
+        datei: new File([r.blob], dateiName, { type: 'application/pdf' }),
+        bytes: r.bytes,
+        seiten: r.seiten,
+        ersetzt: r.ersetzt ?? [],
+        felder: stand.fields,
+        abdruck: fingerabdruck(stand),
+        betreff: betr,
+        text: mailText(stand.fields),
+      };
+      // Während der Erstellung weitergetippt: das neue PDF ist beim Erscheinen schon veraltet.
+      veraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
+      info.textContent = APP_TEXTE.pdfErstellt.replace('{gr}', formatBytes(r.bytes)).replace('{n}', String(r.seiten));
+      info.dataset.bytes = String(r.bytes);
+      info.dataset.seiten = String(r.seiten);
+      name.textContent = dateiName;
+      ersetztHinweis.hidden = pdf.ersetzt.length === 0;
+      ersetztHinweis.textContent = pdf.ersetzt.length ? APP_TEXTE.pdfErsetzt.replace('{zeichen}', pdf.ersetzt.join(' ')) : '';
+      hinweisListe.replaceChildren(...pruefHinweise(stand).map((h) => el('li', { text: h })));
+      const mailAn = (stand.fields.k_mail ?? '').trim();
+      adressZeile.hidden = !mailAn;
+      kopierStatus.textContent = '';
+      adresse.textContent = mailAn;
+      mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
+      status.textContent = veraltet ? '' : APP_TEXTE.pdfBereit;
+    } catch (e) {
+      pdf = null;
+      veraltet = false;
+      status.textContent = '';
+      zeigeFehler(`${APP_TEXTE.pdfFehler} ${describeError(e)}`);
+    } finally {
+      laeuft = false;
+      if (element.isConnected) zeichne();
+    }
+  }
+
+  erstellen.addEventListener('click', erstelle);
+
+  // Eigener Tipp, damit share() eine frische Nutzeraktion hat. Ein zweiter Tipp während des Teilens würde sonst einen Download auslösen.
+  teilen.addEventListener('click', async () => {
+    if (!pdf || veraltet || teilenLaeuft) return;
+    teilenLaeuft = true;
+    zeichne();
+    fehler.hidden = true;
+    try {
+      const res = await shareOrDownload({
+        file: pdf.datei,
+        title: pdf.betreff,
+        text: teilenText(pdf.betreff, pdf.text),
+        nav: navigator,
+        download: herunterladen,
+      });
+      status.textContent = { shared: APP_TEXTE.teilenOk, cancelled: APP_TEXTE.teilenAbgebrochen, downloaded: APP_TEXTE.teilenNichtMoeglich }[res];
+    } catch (e) {
+      zeigeFehler(describeError(e));
+    } finally {
+      teilenLaeuft = false;
+      if (element.isConnected) zeichne();
+    }
+  });
+
+  laden.addEventListener('click', () => {
+    if (!pdf || veraltet) return;
+    try {
+      herunterladen(pdf.datei);
+      status.textContent = APP_TEXTE.pdfHeruntergeladen;
+    } catch (e) {
+      zeigeFehler(describeError(e));
+    }
+  });
+
+  mail.addEventListener('click', () => {
+    if (!pdf || veraltet) return;
+    window.location.href = mail.dataset.href;
+  });
+
+  kopieren.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(adresse.textContent);
+      kopierStatus.textContent = APP_TEXTE.adresseKopiert;
+    } catch {
+      kopierStatus.textContent = APP_TEXTE.kopierenNichtMoeglich;
+    }
+  });
+
+  zeichne();
+
+  return {
+    element,
+    // Nach jeder Änderung des Protokolls: veraltet, sobald sich der Inhalt vom PDF unterscheidet.
+    geaendert() {
+      if (!pdf) return;
+      const jetztVeraltet = fingerabdruck(ctx.protokoll) !== pdf.abdruck;
+      if (jetztVeraltet === veraltet) return;
+      veraltet = jetztVeraltet;
+      status.textContent = veraltet ? '' : APP_TEXTE.pdfBereit;
+      zeichne();
+    },
+    // Wenn das Protokoll ersetzt wird (Formular leeren), gibt es kein passendes PDF mehr.
+    verwerfePdf() {
+      pdf = null;
+      veraltet = false;
+      status.textContent = '';
+      fehler.hidden = true;
+      zeichne();
+    },
+  };
+}

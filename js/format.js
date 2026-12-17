@@ -27,3 +27,10 @@ export function heuteJJMMTT(jetzt = new Date()) {
   const zwei = (n) => String(n).padStart(2, '0');
   return `${zwei(jetzt.getFullYear() % 100)}${zwei(jetzt.getMonth() + 1)}${zwei(jetzt.getDate())}`;
 }
+
+// Dateigrösse für die Anzeige: «512 B», «312 KB», «1.3 MB».
+export function formatBytes(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
