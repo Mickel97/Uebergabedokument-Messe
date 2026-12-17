@@ -359,6 +359,20 @@ test('buildDokument: Sperrvermerk mit beliebigem lockedAt folgt derselben Date-R
   }
 });
 
+test('buildDokument: Sperrvermerk in Ortszeit Zürich, Winter und Sommer, auch wenn der Test in UTC läuft', () => {
+  const alt = process.env.TZ;
+  process.env.TZ = 'Europe/Zurich';
+  try {
+    const text = (iso) => vermerkText(bau(abgeschlossen(iso)).definition, 'sperrvermerk');
+    assert.ok(text('2026-12-17T10:08:00.000Z').includes('am 17.12.2026 um 11:08 abgeschlossen'));
+    assert.ok(text('2026-07-17T10:08:00.000Z').includes('am 17.07.2026 um 12:08 abgeschlossen'));
+    assert.ok(text('2026-12-31T23:30:00.000Z').includes('am 01.01.2027 um 00:30 abgeschlossen'));
+  } finally {
+    if (alt === undefined) delete process.env.TZ;
+    else process.env.TZ = alt;
+  }
+});
+
 test('buildDokument: Sperrvermerk kurz nach Mitternacht lokal ergibt den neuen Tag und 00:03', () => {
   const iso = new Date(2026, 11, 18, 0, 3, 10).toISOString();
   const text = vermerkText(bau(abgeschlossen(iso)).definition, 'sperrvermerk');

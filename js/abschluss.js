@@ -4,6 +4,13 @@ import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, GEWERKE, RECHTSTEXT, SCHEMA_VERSION,
 
 export const istGesperrt = (p) => p?.status === 'abgeschlossen';
 
+// Sieht ein Speicherinhalt wie ein PDF aus (ArrayBuffer, nicht leer, beginnt mit «%PDF-»)? Schützt vor leeren oder
+// beschädigten Datensätzen und vor untergeschobenen Dateien beim Import.
+export function istGueltigesPdf(daten) {
+  if (!(daten instanceof ArrayBuffer) || daten.byteLength < 8) return false;
+  return new TextDecoder('latin1').decode(new Uint8Array(daten, 0, 5)) === '%PDF-';
+}
+
 // Klartexte, wie sie beim Abschliessen galten. Ein altes Protokoll zeigt so, was damals unterschrieben wurde, auch wenn
 // sich das Schema später ändert (Spec 5.2).
 export function erzeugeSnapshot() {

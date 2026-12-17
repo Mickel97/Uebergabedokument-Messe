@@ -24,6 +24,12 @@ function attrappe() {
 }
 
 const bytes = (n, start = 0) => Uint8Array.from({ length: n }, (_, i) => (i * 13 + start) % 256).buffer;
+// Ein PDF für die Prüfung: beginnt mit «%PDF-», der Rest ist beliebig
+const pdfBytes = (n) => {
+  const b = new Uint8Array(bytes(n));
+  b.set(new TextEncoder().encode('%PDF-1.7\n'), 0);
+  return b.buffer;
+};
 
 async function mitFotos(db, p) {
   for (const [i, id] of ['fa', 'fb'].entries()) {
@@ -77,7 +83,7 @@ test('Rundlauf Entwurf: neues Protokoll mit neuer ID, gleiche Inhalte, Fotos mit
 test('Rundlauf abgeschlossenes Protokoll: Status, lockedAt und PDF kommen mit', async () => {
   const db = attrappe();
   const zu = schliesseAb(beispielProtokoll(), new Date(2026, 11, 17, 11, 8));
-  const pdf = { data: bytes(2000), name: '261217_X_Y_Übergabeprotokoll.pdf', bytes: 2000, erstellt: zu.lockedAt };
+  const pdf = { data: pdfBytes(2000), name: '261217_X_Y_Übergabeprotokoll.pdf', bytes: 2000, erstellt: zu.lockedAt, seiten: 7, fehlend: 2, ersetzt: ['★'] };
   await db.speichereAbschluss(zu, pdf);
   const { blob } = await exportiere(db, zu.id);
   const neueId = await importiere(db, await blob.text());
@@ -87,7 +93,89 @@ test('Rundlauf abgeschlossenes Protokoll: Status, lockedAt und PDF kommen mit', 
   const neuesPdf = await db.ladePdf(neueId);
   assert.equal(neuesPdf.bytes, 2000);
   assert.equal(neuesPdf.name, pdf.name);
-  assert.equal(new Uint8Array(neuesPdf.data)[7], new Uint8Array(bytes(2000))[7]);
+  assert.equal(new Uint8Array(neuesPdf.data)[20], new Uint8Array(pdfBytes(2000))[20]);
+  assert.deepEqual([neuesPdf.seiten, neuesPdf.fehlend, neuesPdf.ersetzt], [7, 2, ['★']], 'Hinweise zum PDF gehen beim Sichern verloren');
+});
+
+// Abgeschlossenes Protokoll samt PDF als Datei, daraus Varianten für die Prüfungen
+async function abgeschlossenerInhalt() {
+  const db = attrappe();
+  const zu = schliesseAb(beispielProtokoll(), new Date(2026, 11, 17, 11, 8));
+  await db.speichereAbschluss(zu, { data: pdfBytes(500), name: 'A_Übergabeprotokoll.pdf', bytes: 500, erstellt: zu.lockedAt });
+  return JSON.parse(await (await exportiere(db, zu.id)).blob.text());
+}
+const einlesen = async (inhalt) => {
+  const db = attrappe();
+  const id = await importiere(db, JSON.stringify(inhalt));
+  return { db, id };
+};
+
+test('importiere: ein abgeschlossenes Protokoll braucht ein echtes PDF und einen gültigen Sperrzeitpunkt', async () => {
+  const gut = await abgeschlossenerInhalt();
+  await einlesen(gut); // Ausgangslage geht durch
+  const falschesPdf = { ...gut, pdf: { ...gut.pdf, daten: btoa('das ist kein PDF, nur Text') } };
+  await assert.rejects(einlesen(falschesPdf), /kein gültiges PDF/, 'Text als PDF angenommen');
+  await assert.rejects(einlesen({ ...gut, pdf: { ...gut.pdf, daten: '' } }), /kein gültiges PDF/, 'leeres PDF angenommen');
+  await assert.rejects(einlesen({ ...gut, protokoll: { ...gut.protokoll, lockedAt: 'gestern' } }), /kein gültiges PDF/, 'ungültiger Sperrzeitpunkt angenommen');
+  await assert.rejects(einlesen({ ...gut, protokoll: { ...gut.protokoll, lockedAt: null } }), /kein gültiges PDF/, 'fehlender Sperrzeitpunkt angenommen');
+});
+
+test('importiere: PDF-Name wird bereinigt, Grösse stammt aus den Daten, Hinweise werden geprüft übernommen', async () => {
+  const gut = await abgeschlossenerInhalt();
+  const mit = (pdf) => einlesen({ ...gut, pdf: { ...gut.pdf, ...pdf } }).then(({ db, id }) => db.ladePdf(id));
+  assert.equal((await mit({ name: '../../etc/passwd' })).name, 'Protokoll.pdf', 'Name ohne .pdf behalten');
+  assert.equal((await mit({ name: 'a/b\\c:d.pdf' })).name, 'a_b_c_d.pdf', 'Pfadzeichen im Namen behalten');
+  assert.equal((await mit({ name: 42 })).name, 'Protokoll.pdf');
+  assert.equal((await mit({ name: `${'x'.repeat(250)}.pdf` })).name, 'Protokoll.pdf', 'zu langer Name behalten');
+  assert.equal((await mit({ bytes: 5 })).bytes, 500, 'Grösse aus der Datei statt aus den Daten');
+  const h = await mit({ seiten: 'viele', fehlend: -3, ersetzt: ['★', 7, null, '☺'] });
+  assert.deepEqual([h.seiten, h.fehlend, h.ersetzt], [undefined, undefined, ['★', '☺']]);
+  assert.equal((await mit({ erstellt: 'unsinn' })).erstellt, gut.protokoll.lockedAt, 'ungültiges Erstelldatum übernommen');
+});
+
+test('importiere: Unterschriften sind eingebettete PNG, nie eine Web-Adresse', async () => {
+  const db = attrappe();
+  const p = beispielProtokoll();
+  await db.speichere(p);
+  const gut = JSON.parse(await (await exportiere(db, p.id)).blob.text());
+  assert.ok(gut.protokoll.sigK?.bild?.startsWith('data:image/png;base64,'), 'Beispiel hat keine Unterschrift');
+  await einlesen(gut);
+  for (const bild of ['https://example.org/spion.png', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 5, 'data:image/png;base64,AAAA"onerror="x']) {
+    await assert.rejects(einlesen({ ...gut, protokoll: { ...gut.protokoll, sigE: { ...gut.protokoll.sigE, bild } } }), /Unterschrift/, String(bild));
+  }
+  await assert.rejects(einlesen({ ...gut, protokoll: { ...gut.protokoll, sigK: 'x' } }), /Unterschrift/);
+});
+
+test('importiere: Struktur wird geprüft, bevor etwas gespeichert wird', async () => {
+  const db = attrappe();
+  const p = beispielProtokoll();
+  await db.speichere(p);
+  const gut = JSON.parse(await (await exportiere(db, p.id)).blob.text());
+  const mit = (aenderung) => ({ ...gut, protokoll: { ...gut.protokoll, ...aenderung } });
+  const faelle = {
+    'Datenversion fehlt': mit({ schema: undefined }),
+    'Datenversion 0': mit({ schema: 0 }),
+    'Status unbekannt': mit({ status: 'offen' }),
+    'Status fehlt': mit({ status: undefined }),
+    'Mangel ist null': mit({ maengel: [null] }),
+    'Mangel ohne id': mit({ maengel: [{ text: 'x', fotos: [] }] }),
+    'Fotoliste kein Array': mit({ maengel: [{ id: 'm', fotos: 'x' }] }),
+    'Fotoeintrag ohne id': mit({ maengel: [{ id: 'm', fotos: [{}] }] }),
+    'Schlüssel ist Text': mit({ keys: ['a'] }),
+    'Nachbestellung ist Zahl': mit({ nachbest: [5] }),
+  };
+  for (const [name, inhalt] of Object.entries(faelle)) {
+    await assert.rejects(einlesen(inhalt), (e) => e instanceof Error && /unvollständig|kein gültiges/.test(e.message) && !/Migration|undefined/.test(e.message), name);
+  }
+});
+
+test('exportiere: eine Sicherung über 60 MB wird nicht erzeugt, weil sie sich nicht mehr laden liesse', async () => {
+  const db = attrappe();
+  const p = beispielProtokoll();
+  fuegeFotoHinzu(p, p.maengel[0].id, { id: 'gross', bytes: 1, breite: 1, hoehe: 1 });
+  await db.speichereFoto({ id: 'gross', protokollId: p.id, mangelId: p.maengel[0].id, data: new ArrayBuffer(48 * 1024 * 1024), bytes: 1, typ: 'image/jpeg' });
+  await db.speichere(p);
+  await assert.rejects(exportiere(db, p.id), /grösser als 60 MB/);
 });
 
 test('importiere: kaputte Dateien werden mit deutscher Meldung abgelehnt, nichts wird gespeichert', async () => {

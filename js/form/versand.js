@@ -3,6 +3,7 @@
 import { flushMitZeitgrenze } from '../autosave.js';
 import { schliesseAb } from '../abschluss.js';
 import { PDF_WARNUNG_BYTES } from '../foto.js';
+import { fotosWerdenVerarbeitet } from './fotos.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
 import { betreff, betreffInTextZeile, dateiname, istComputer, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
@@ -29,7 +30,7 @@ async function ladeErzeuger() {
 
 const assetUrl = (pfad) => new URL(`../../${pfad}`, import.meta.url).href;
 
-export function baueVersand(ctx, { flush, gespeichertesPdf = null, nurLesen = false }) {
+export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler = false, nurLesen = false }) {
   const abgeschlossen = Boolean(gespeichertesPdf) || ctx.protokoll.status === 'abgeschlossen';
   let pdf = null; // { datei, bytes, seiten, ersetzt, hinweise, felder, abdruck, betreff, text }
   let veraltet = false;
@@ -89,7 +90,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, nurLesen = fa
     'div',
     { id: 'versand', class: 'versand' },
     el('h2', { class: 'versandtitel', text: APP_TEXTE.versandTitel }),
-    el('p', { class: 'hint', text: abgeschlossen ? (gespeichertesPdf ? APP_TEXTE.pdfAbgeschlossenHinweis : APP_TEXTE.pdfFehltImSpeicher) : APP_TEXTE.versandHinweis }),
+    el('p', { class: 'hint', text: abgeschlossen ? (gespeichertesPdf ? APP_TEXTE.pdfAbgeschlossenHinweis : pdfLesefehler ? APP_TEXTE.pdfLesefehler : APP_TEXTE.pdfFehltImSpeicher) : APP_TEXTE.versandHinweis }),
     // Abgeschlossen oder nur lesbar: nichts zu erstellen oder abzuschliessen, das gespeicherte PDF wird verwendet
     ...(abgeschlossen || nurLesen ? [] : [el('div', { class: 'knopfzeile' }, erstellen, abschliessen)]),
     status,
@@ -195,35 +196,60 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, nurLesen = fa
 
   // Abschliessen: Rückfrage mit den Prüfhinweisen, Protokoll einfrieren, PDF aus dem eingefrorenen Stand erzeugen und beides
   // in einer Transaktion ablegen. Scheitert etwas, bleibt das Protokoll ein Entwurf (nichts ist halb abgeschlossen).
+  // Das Formular ist von Anfang an gesperrt (auch «Formular leeren» und neue Fotos): Was abgeschlossen wird, ist genau
+  // das, was der Nutzer bestätigt hat.
   async function schliesseProtokollAb() {
     if (laeuft || abgeschlossen) return;
     laeuft = true;
     fehler.hidden = true;
     zeichne();
-    let gesperrt = false;
+    let erfolg = false;
+    ctx.setzeBearbeitbar(false);
     try {
-      await flush();
+      // Ein Foto, das noch verarbeitet wird, gehört noch nicht zum Protokoll: erst abwarten lassen
+      if (fotosWerdenVerarbeitet(ctx)) {
+        zeigeFehler(APP_TEXTE.abschliessenFotosLaufen);
+        return;
+      }
+      // Hängt oder scheitert das Speichern, wird nicht abgeschlossen (der Entwurf bleibt wie er ist)
+      if ((await flushMitZeitgrenze({ flush }, globalThis.__uebergabeTest?.flushMs ?? 3000)) !== 'fertig') {
+        zeigeFehler(APP_TEXTE.abschliessenSpeichernFehler);
+        return;
+      }
       const hinweise = pruefHinweise(ctx.protokoll);
       const frage = [...(hinweise.length ? [APP_TEXTE.abschliessenHinweiseKopf, ...hinweise.map((h) => `- ${h}`), ''] : []), APP_TEXTE.abschliessenFrage].join('\n');
       if (!window.confirm(frage)) return;
-      // Während des Abschliessens lässt sich nichts mehr ändern
-      ctx.setzeBearbeitbar(false);
-      gesperrt = true;
       status.textContent = APP_TEXTE.abschliessenLaeuft;
       const jetzt = new Date();
       const zu = schliesseAb(ctx.protokoll, jetzt);
       const erzeuge = await ladeErzeuger();
       const r = await erzeuge(zu, { assetUrl, jetzt, ladeFoto: async (id) => (await ctx.db.ladeFoto(id))?.data ?? null });
+      // Fehlende Bilder und ersetzte Zeichen bleiben für immer im PDF: vorher ausdrücklich bestätigen lassen
+      const fehlend = r.fehlendeFotos?.length ?? 0;
+      const ersetzt = r.ersetzt ?? [];
+      if (fehlend || ersetzt.length) {
+        const zeilen = [APP_TEXTE.abschliessenHinweiseKopf];
+        if (fehlend) zeilen.push(`- ${APP_TEXTE.pdfFotosFehlen.replace('{n}', String(fehlend))}`);
+        if (ersetzt.length) zeilen.push(`- ${APP_TEXTE.pdfErsetzt.replace('{zeichen}', ersetzt.join(' '))}`);
+        if (!window.confirm([...zeilen, '', APP_TEXTE.abschliessenTrotzdem].join('\n'))) {
+          status.textContent = '';
+          return;
+        }
+      }
       const daten = await r.blob.arrayBuffer();
-      await ctx.db.speichereAbschluss(zu, { data: daten, name: dateiname(zu.fields, jetzt), bytes: r.bytes, seiten: r.seiten, erstellt: zu.lockedAt });
+      await ctx.db.speichereAbschluss(zu, { data: daten, name: dateiname(zu.fields, jetzt), bytes: r.bytes, seiten: r.seiten, erstellt: zu.lockedAt, fehlend, ersetzt });
+      erfolg = true;
       laeuft = false;
       await ctx.neuLaden(); // das Formular schreibgeschützt neu aufbauen
       return;
     } catch (e) {
-      if (gesperrt) ctx.setzeBearbeitbar(true);
       status.textContent = '';
       zeigeFehler(APP_TEXTE.abschliessenFehler.replace('{grund}', describeError(e)));
     } finally {
+      if (!erfolg) {
+        ctx.setzeBearbeitbar(true);
+        if (status.textContent === APP_TEXTE.abschliessenLaeuft) status.textContent = '';
+      }
       laeuft = false;
       if (element.isConnected) zeichne();
     }
@@ -301,7 +327,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, nurLesen = fa
   if (gespeichertesPdf) {
     // Abgeschlossenes Protokoll: das beim Abschliessen erzeugte PDF, nie ein neu erzeugtes (Sperrzeitpunkt bleibt fest)
     const daten = gespeichertesPdf.data;
-    zeigePdf({ datei: new File([daten], gespeichertesPdf.name, { type: 'application/pdf' }), bytes: gespeichertesPdf.bytes, seiten: gespeichertesPdf.seiten || '?', ersetzt: [], stand: ctx.protokoll, fehlend: 0 });
+    zeigePdf({ datei: new File([daten], gespeichertesPdf.name, { type: 'application/pdf' }), bytes: gespeichertesPdf.bytes, seiten: gespeichertesPdf.seiten || '?', ersetzt: gespeichertesPdf.ersetzt ?? [], stand: ctx.protokoll, fehlend: gespeichertesPdf.fehlend ?? 0 });
   }
   zeichne();
 

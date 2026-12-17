@@ -495,5 +495,77 @@ module.exports = {
       assert.deepEqual(r, { verweigert: 'Das Protokoll ist abgeschlossen und lässt sich nicht ändern.', messe: 'B', danach: { p: null, pdf: null, fotos: [] } });
       await context.close();
     }
+
+    // 19. Abschluss und gleichzeitiges Speichern eines Entwurfs: der Abschluss bleibt in jeder Reihenfolge erhalten
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const basis = { schema: 2, createdAt: '1', updatedAt: '2', fields: {}, maengel: [] };
+        const pdf = () => ({ data: new Uint8Array([1, 2, 3]).buffer, name: 'a.pdf', bytes: 3, erstellt: 'x' });
+        const ergebnisse = [];
+        for (const abschlussZuerst of [true, false]) {
+          const id = abschlussZuerst ? 'zuerst' : 'danach';
+          await db.speichere({ id, status: 'entwurf', ...basis, fields: { halle: 'VORHER' } });
+          const abschluss = () => db.speichereAbschluss({ id, status: 'abgeschlossen', lockedAt: '3', ...basis, fields: { halle: 'VORHER' } }, pdf());
+          const entwurf = () => db.speichere({ id, status: 'entwurf', ...basis, fields: { halle: 'NACHHER' } });
+          const [a, b] = await Promise.allSettled(abschlussZuerst ? [abschluss(), entwurf()] : [entwurf(), abschluss()]);
+          const p = await db.lade(id);
+          ergebnisse.push({ id, abschluss: (abschlussZuerst ? a : b).status, status: p.status, lockedAt: p.lockedAt, pdf: Boolean(await db.ladePdf(id)) });
+        }
+        return ergebnisse;
+      });
+      for (const e of r) {
+        assert.equal(e.abschluss, 'fulfilled', `Abschluss ${e.id}`);
+        assert.equal(e.status, 'abgeschlossen', `Status ${e.id}`);
+        assert.equal(e.lockedAt, '3', `lockedAt ${e.id}`);
+        assert.equal(e.pdf, true, `PDF ${e.id}`);
+      }
+      await context.close();
+    }
+
+    // 20. Entwurf zurücksetzen (Formular leeren): gleiche id, Fotos und PDF weg, ein Abschluss bleibt unangetastet
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const basis = { schema: 2, createdAt: '1', updatedAt: '2', maengel: [] };
+        const foto = (id, protokollId) => ({ id, protokollId, mangelId: 'm', data: new Uint8Array([1]).buffer, bytes: 1, typ: 'image/jpeg' });
+        await db.speichere({ id: 'e', status: 'entwurf', ...basis, fields: { messe: 'alt' } });
+        await db.speichereFoto(foto('e1', 'e'));
+        await db.speichereFoto(foto('e2', 'e'));
+        await db.speichereFoto(foto('x1', 'anderes'));
+        await db.ersetzeEntwurf({ id: 'e', status: 'entwurf', ...basis, fields: { messe: 'neu' } });
+        const e = { messe: (await db.lade('e')).fields.messe, fotos: await db.fotoIds('e'), fremd: await db.fotoIds('anderes') };
+        await db.ersetzeEntwurf({ id: 'neu-id', status: 'entwurf', ...basis, fields: {} });
+        e.neu = (await db.lade('neu-id')) !== null;
+        await db.speichere({ id: 'f', status: 'entwurf', ...basis, fields: { messe: 'F' } });
+        await db.speichereAbschluss({ id: 'f', status: 'abgeschlossen', lockedAt: '3', ...basis, fields: { messe: 'F' } }, { data: new Uint8Array([1]).buffer, name: 'f.pdf', bytes: 1, erstellt: '3' });
+        try { await db.ersetzeEntwurf({ id: 'f', status: 'entwurf', ...basis, fields: { messe: 'X' } }); e.abgeschlossen = 'ersetzt'; } catch (x) { e.abgeschlossen = x.message; }
+        e.fMesse = (await db.lade('f')).fields.messe;
+        e.fPdf = Boolean(await db.ladePdf('f'));
+        try { await db.ersetzeEntwurf({ id: 'g', status: 'abgeschlossen', ...basis }); e.typ = 'ersetzt'; } catch (x) { e.typ = x.name; }
+        return e;
+      });
+      assert.deepEqual(r, { messe: 'neu', fotos: [], fremd: ['x1'], neu: true, abgeschlossen: 'Das Protokoll ist abgeschlossen und lässt sich nicht ändern.', fMesse: 'F', fPdf: true, typ: 'TypeError' });
+      await context.close();
+    }
+
+    // 21. Hinweise zum PDF (fehlende Bilder, ersetzte Zeichen) bleiben beim PDF und beim Protokoll gespeichert
+    {
+      const { context, page } = await neueSeite(browser, baseUrl);
+      const r = await imBrowser(page, async (db) => {
+        const basis = { schema: 2, createdAt: '1', updatedAt: '2', fields: {}, maengel: [] };
+        await db.speichere({ id: 'h', status: 'entwurf', ...basis });
+        await db.speichereAbschluss({ id: 'h', status: 'abgeschlossen', lockedAt: '3', ...basis }, { data: new Uint8Array([1]).buffer, name: 'h.pdf', bytes: 1, erstellt: '3', fehlend: 2, ersetzt: ['★', '☺'] });
+        await db.speichere({ id: 'i', status: 'entwurf', ...basis });
+        await db.speichereAbschluss({ id: 'i', status: 'abgeschlossen', lockedAt: '3', ...basis }, { data: new Uint8Array([1]).buffer, name: 'i.pdf', bytes: 1, erstellt: '3', fehlend: 0, ersetzt: [] });
+        const h = await db.ladePdf('h');
+        const i = await db.ladePdf('i');
+        return { h: { fehlend: h.fehlend, ersetzt: h.ersetzt }, hp: (await db.lade('h')).pdf, i: { fehlend: i.fehlend, ersetzt: i.ersetzt } };
+      });
+      assert.deepEqual(r.h, { fehlend: 2, ersetzt: ['★', '☺'] });
+      assert.deepEqual({ fehlend: r.hp.fehlend, ersetzt: r.hp.ersetzt }, { fehlend: 2, ersetzt: ['★', '☺'] });
+      assert.deepEqual(r.i, { fehlend: undefined, ersetzt: undefined });
+      await context.close();
+    }
   },
 };

@@ -6,6 +6,7 @@ import { describeError } from './errors.js';
 import { el } from './form/dom.js';
 import { dupliziere, neuesProtokoll } from './protokoll.js';
 import { APP_TEXTE } from './schema.js';
+import { erwerbeSperre } from './sperre.js';
 
 const MAX_DATEI_BYTES = 60 * 1024 * 1024;
 
@@ -69,8 +70,10 @@ export async function mountListe(host) {
 
   function karte(e) {
     const zu = e.status === 'abgeschlossen';
+    const kartenTitel = titel(e);
+    // Der Knopf nennt sein Protokoll (Screenreader hören sonst vier Mal «Öffnen»)
     const knopf = (text, aktion, klasse = 'small ghost') => {
-      const b = el('button', { type: 'button', class: klasse, text });
+      const b = el('button', { type: 'button', class: klasse, text, 'aria-label': `${text}: ${kartenTitel}` });
       b.addEventListener('click', async () => {
         b.disabled = true;
         try {
@@ -85,8 +88,8 @@ export async function mountListe(host) {
     };
     return el(
       'article',
-      { class: 'protokoll-karte', dataset: { id: e.id, status: e.status } },
-      el('div', { class: 'karten-kopf' }, el('b', { class: 'karten-titel', text: titel(e) }), el('span', { class: `status-marke ${zu ? 'zu' : 'entwurf'}`, text: zu ? APP_TEXTE.statusAbgeschlossen : APP_TEXTE.statusEntwurf })),
+      { class: 'protokoll-karte', dataset: { id: e.id, status: e.status }, 'aria-label': kartenTitel },
+      el('div', { class: 'karten-kopf' }, el('b', { class: 'karten-titel', text: kartenTitel }), el('span', { class: `status-marke ${zu ? 'zu' : 'entwurf'}`, text: zu ? APP_TEXTE.statusAbgeschlossen : APP_TEXTE.statusEntwurf })),
       el('p', { class: 'karten-zeit', text: zeitzeile(zu ? APP_TEXTE.listeAbgeschlossen : APP_TEXTE.listeGeaendert, zu ? e.lockedAt : e.updatedAt) }),
       el('p', { class: 'karten-zahlen', text: APP_TEXTE.listeZahlen.replace('{m}', String(e.anzahlMaengel)).replace('{f}', String(e.anzahlFotos)) }),
       el(
@@ -116,9 +119,20 @@ export async function mountListe(host) {
         }),
         knopf(APP_TEXTE.knopfLoeschen, async () => {
           if (!window.confirm(zu ? APP_TEXTE.loeschenFrageAbgeschlossen : APP_TEXTE.loeschenFrageEntwurf)) return;
-          await mitDb((db) => db.loesche(e.id));
+          // Ein Entwurf, der in einem anderen Fenster bearbeitet wird, lässt sich dort nicht mehr retten: erst die Sperre holen
+          const sperre = zu ? { gehalten: true, freigeben() {} } : await erwerbeSperre(e.id);
+          if (!sperre.gehalten) {
+            meldung(APP_TEXTE.loeschenGesperrt);
+            return;
+          }
+          try {
+            await mitDb((db) => db.loesche(e.id));
+          } finally {
+            sperre.freigeben();
+          }
           meldung('');
           await zeichne();
+          neu.focus(); // der Knopf der gelöschten Karte ist weg: der Fokus geht an den Anfang der Liste
         }),
       ),
     );
@@ -139,7 +153,7 @@ export async function mountListe(host) {
     datei.value = '';
     if (!f) return;
     try {
-      if (f.size > MAX_DATEI_BYTES) throw new Error('Die Datei ist zu gross.');
+      if (f.size > MAX_DATEI_BYTES) throw new Error(APP_TEXTE.dateiZuGross);
       await mitDb(async (db) => importiere(db, await f.text()));
       meldung(APP_TEXTE.importiert);
       await zeichne();

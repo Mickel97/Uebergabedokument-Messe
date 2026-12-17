@@ -64,3 +64,24 @@ test('sperrText: ohne gültiges Datum steht der Satz ohne Zeitangabe, nie «unde
     assert.ok(!/undefined|NaN|\{/.test(t), String(x));
   }
 });
+
+// Die Tests laufen oft in UTC: dort fallen Fehler bei der Ortszeit nicht auf. Darum wird die Zeitzone ausdrücklich gesetzt.
+function mitZeitzone(zone, fn) {
+  const alt = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    fn();
+  } finally {
+    if (alt === undefined) delete process.env.TZ;
+    else process.env.TZ = alt;
+  }
+}
+
+test('sperrText: Ortszeit Zürich im Winter (UTC+1), im Sommer (UTC+2) und beim Datumswechsel', () => {
+  mitZeitzone('Europe/Zurich', () => {
+    assert.match(sperrText('2026-12-17T10:08:00.000Z'), /am 17\.12\.2026 um 11:08 abgeschlossen/);
+    assert.match(sperrText('2026-07-17T10:08:00.000Z'), /am 17\.07\.2026 um 12:08 abgeschlossen/);
+    assert.match(sperrText('2026-12-31T23:30:00.000Z'), /am 01\.01\.2027 um 00:30 abgeschlossen/);
+    assert.match(sperrText('2026-07-17T21:59:00.000Z'), /am 17\.07\.2026 um 23:59 abgeschlossen/);
+  });
+});

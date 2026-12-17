@@ -166,7 +166,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .foto-kopf b{font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--text-2); font-size:13px}
 .foto-hinweis{font-size:13px; color:var(--text-2)}
 .fotos .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0}
-.fotos .foto-feld{position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none}
+.foto-feld{position:absolute; width:1px; height:1px; min-height:0; padding:0; border:0; opacity:0; overflow:hidden; pointer-events:none}
 .foto-status{margin:4px 0; font-size:14px; min-height:0}
 .foto-status:empty{display:none}
 .fotoliste{list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}

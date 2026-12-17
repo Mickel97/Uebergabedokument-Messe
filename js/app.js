@@ -93,53 +93,63 @@ async function renderProbe(host) {
   }
 }
 
-async function renderProtokoll(host, id) {
+// gilt() sagt, ob die Adresse noch dieselbe Ansicht verlangt: bei schnellem Wechseln darf eine überholte Ansicht
+// nichts mehr in die Seite schreiben.
+async function renderProtokoll(host, id, gilt = () => true) {
   try {
     const { mountFormular } = await import('./form/index.js');
-    await mountFormular(host, { id: id || undefined });
+    if (!gilt()) return;
+    await mountFormular(host, { id: id || undefined, gilt });
   } catch (fehler) {
     console.error(fehler);
+    if (!gilt()) return;
     const blatt = element('div', '', 'blatt');
     blatt.append(element('h2', 'Protokoll'));
-    blatt.append(element('p', 'Das Protokoll konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.'));
+    blatt.append(element('p', APP_TEXTE.fehlerProtokollOeffnen));
     host.append(blatt);
   }
 }
 
-async function renderListe(host) {
+async function renderListe(host, _rest, gilt = () => true) {
   try {
     const { mountListe } = await import('./liste.js');
+    if (!gilt()) return;
     await mountListe(host);
   } catch (fehler) {
     console.error(fehler);
+    if (!gilt()) return;
     const blatt = element('div', '', 'blatt');
     blatt.append(element('h2', APP_TEXTE.listeTitel));
-    blatt.append(element('p', 'Die Liste konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.'));
+    blatt.append(element('p', APP_TEXTE.fehlerListeOeffnen));
     host.append(blatt);
   }
 }
 
 // Legt ein neues Protokoll an und ersetzt die Adresse durch die des neuen Protokolls (kein Eintrag im Verlauf).
-async function renderNeu(host) {
+async function renderNeu(host, _rest, gilt = () => true) {
   try {
     const { legeNeuesProtokollAn } = await import('./liste.js');
-    location.replace(`#protokoll/${await legeNeuesProtokollAn()}`);
+    const id = await legeNeuesProtokollAn();
+    if (gilt()) location.replace(`#protokoll/${id}`);
   } catch (fehler) {
     console.error(fehler);
+    if (!gilt()) return;
     const blatt = element('div', '', 'blatt');
-    blatt.append(element('p', 'Das neue Protokoll konnte nicht angelegt werden. Bitte Platz auf dem Gerät schaffen und es erneut versuchen.'));
+    blatt.append(element('p', APP_TEXTE.fehlerNeuAnlegen));
     host.append(blatt);
   }
 }
 
 const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderProtokoll, neu: renderNeu, probe: renderProbe };
 
+let routenNr = 0;
 function route() {
   const [name, ...rest] = location.hash.slice(1).split('/');
   const aktiv = Object.hasOwn(ROUTEN, name) ? name : 'start';
   const host = $('#app');
+  const mein = ++routenNr;
   host.replaceChildren();
-  ROUTEN[aktiv](host, rest.join('/'));
+  ROUTEN[aktiv](host, rest.join('/'), () => mein === routenNr);
 }
 
 // Hinweis «Neue Version verfügbar»: lädt erst auf Tipp neu, damit keine laufende Übergabe unterbrochen wird.

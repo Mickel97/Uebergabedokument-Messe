@@ -13,6 +13,9 @@ import { bindeEingabe, el } from './dom.js';
 
 const neueId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+// Läuft oder wartet irgendwo noch eine Foto-Verarbeitung? Dann darf das Protokoll nicht abgeschlossen werden.
+export const fotosWerdenVerarbeitet = (ctx) => [...ctx.fotoLaeufe.values()].some((l) => l.offen > 0);
+
 // Gibt alle Vorschau-URLs frei (beim Neuzeichnen der Mängelliste und beim Verlassen).
 export function gibFotoUrlsFrei(ctx) {
   for (const url of ctx.fotoUrls.values()) URL.revokeObjectURL(url);
@@ -28,7 +31,7 @@ function gibUrlFrei(ctx, fotoId) {
 function holeLauf(ctx, mangelId) {
   let lauf = ctx.fotoLaeufe.get(mangelId);
   if (!lauf) {
-    lauf = { kette: Promise.resolve(), fortschritt: '', meldungen: [] };
+    lauf = { kette: Promise.resolve(), fortschritt: '', meldungen: [], offen: 0 };
     ctx.fotoLaeufe.set(mangelId, lauf);
   }
   return lauf;
@@ -183,7 +186,10 @@ export function baueFotos(ctx, m) {
     eingabe.value = ''; // dieselbe Datei lässt sich danach erneut wählen
     if (!dateien.length) return;
     const lauf = holeLauf(ctx, m.id);
-    lauf.kette = lauf.kette.then(() => verarbeite(ctx, m.id, dateien));
+    lauf.offen += 1;
+    lauf.kette = lauf.kette.then(() => verarbeite(ctx, m.id, dateien)).finally(() => {
+      lauf.offen -= 1;
+    });
   };
   kamera.addEventListener('change', nimm(kamera));
   galerie.addEventListener('change', nimm(galerie));

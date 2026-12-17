@@ -115,14 +115,25 @@ export function createDb() {
   };
 
   // Löst erst nach Abschluss der Transaktion auf (beim Schreiben: Daten sind festgeschrieben).
-  // aktion(store, setze, t): store ist der erste genannte Store, t die Transaktion für weitere Stores.
+  // aktion(store, setze, t, bricheAb): store ist der erste genannte Store, t die Transaktion für weitere Stores.
+  // bricheAb(fehler) bricht die Transaktion ab und lässt lauf mit genau diesem Fehler scheitern (Prüfung und Schreiben
+  // gehören in dieselbe Transaktion, sonst kann dazwischen ein anderer Vorgang schreiben).
   const lauf = async (modus, aktion, stores = [STORE]) => {
     const t = await transaktion(modus, stores);
     return new Promise((ok, fehl) => {
       let ergebnis;
+      let grund = null;
+      const bricheAb = (fehler) => {
+        grund = fehler;
+        try {
+          t.abort();
+        } catch {
+          // schon beendet
+        }
+      };
       t.oncomplete = () => ok(ergebnis);
       // Ein Fehler einer Anfrage bricht die Transaktion ab (kein preventDefault), onabort meldet ihn.
-      t.onabort = () => fehl(t.error ?? abbruchFehler());
+      t.onabort = () => fehl(grund ?? t.error ?? abbruchFehler());
       try {
         ergebnis = aktion(
           t.objectStore(stores[0]),
@@ -130,6 +141,7 @@ export function createDb() {
             ergebnis = wert;
           },
           t,
+          bricheAb,
         );
       } catch (fehler) {
         try {
@@ -148,23 +160,59 @@ export function createDb() {
       anfrage.onsuccess = () => setze(anfrage.result);
     });
 
-  // Gespeicherter Datensatz ohne Migration (für Prüfungen vor dem Schreiben)
-  const lesen = (id) =>
-    lauf('readonly', (store, setze) => {
-      const anfrage = store.get(id);
-      anfrage.onsuccess = () => setze(anfrage.result ?? null);
-    });
-
   return {
     async speichere(p) {
       if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) {
         throw new TypeError('Protokoll ohne gültige id kann nicht gespeichert werden');
       }
-      // Ein abgeschlossenes Protokoll bleibt unverändert (nur speichereAbschluss schliesst ab)
-      if ((await lesen(p.id))?.status === 'abgeschlossen') throw new Error('Das Protokoll ist abgeschlossen und lässt sich nicht ändern.');
-      await lauf('readwrite', (store) => {
-        store.put(p);
+      // Ein abgeschlossenes Protokoll bleibt unverändert (nur speichereAbschluss schliesst ab). Prüfen und Schreiben
+      // geschehen in einer Transaktion: ein gleichzeitiger Abschluss kann nicht mehr überschrieben werden.
+      await lauf('readwrite', (store, _setze, _t, bricheAb) => {
+        const vorhanden = store.get(p.id);
+        vorhanden.onsuccess = () => {
+          try {
+            if (vorhanden.result?.status === 'abgeschlossen') bricheAb(new Error('Das Protokoll ist abgeschlossen und lässt sich nicht ändern.'));
+            else store.put(p);
+          } catch (fehler) {
+            bricheAb(fehler);
+          }
+        };
       });
+    },
+    // Setzt ein Protokoll zurück (Formular leeren): ersetzt den Datensatz mit gleicher id durch p und löscht seine Fotos und
+    // sein PDF, alles in einer Transaktion. Ein abgeschlossenes Protokoll bleibt unverändert.
+    async ersetzeEntwurf(p) {
+      if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id || p.status === 'abgeschlossen') {
+        throw new TypeError('Nur ein Entwurf mit gültiger id lässt sich einsetzen');
+      }
+      await lauf(
+        'readwrite',
+        (store, _setze, t, bricheAb) => {
+          const vorhanden = store.get(p.id);
+          vorhanden.onsuccess = () => {
+            try {
+              if (vorhanden.result?.status === 'abgeschlossen') {
+                bricheAb(new Error('Das Protokoll ist abgeschlossen und lässt sich nicht ändern.'));
+                return;
+              }
+              store.put(p);
+              t.objectStore(PDFS).delete(p.id);
+              const fotos = t.objectStore(FOTOS);
+              const schluessel = fotos.index('protokollId').getAllKeys(p.id);
+              schluessel.onsuccess = () => {
+                try {
+                  schluessel.result.forEach((k) => fotos.delete(k));
+                } catch (fehler) {
+                  bricheAb(fehler);
+                }
+              };
+            } catch (fehler) {
+              bricheAb(fehler);
+            }
+          };
+        },
+        [STORE, FOTOS, PDFS],
+      );
     },
     async lade(id) {
       const p = await lauf('readonly', (store, setze) => {
@@ -202,14 +250,35 @@ export function createDb() {
         throw new TypeError('Nur ein abgeschlossenes Protokoll mit id lässt sich als Abschluss speichern');
       }
       if (!pdf || !(pdf.data instanceof ArrayBuffer) || typeof pdf.name !== 'string') throw new TypeError('PDF ohne ArrayBuffer oder Namen');
-      const vorhanden = await lesen(p.id);
-      if (vorhanden?.status === 'abgeschlossen') throw new Error('Das Protokoll ist bereits abgeschlossen.');
-      const datensatz = { ...p, pdf: { name: pdf.name, bytes: pdf.bytes ?? pdf.data.byteLength, erstellt: pdf.erstellt ?? p.lockedAt ?? null, ...(Number.isInteger(pdf.seiten) ? { seiten: pdf.seiten } : {}) } };
+      const datensatz = {
+        ...p,
+        pdf: {
+          name: pdf.name,
+          bytes: pdf.bytes ?? pdf.data.byteLength,
+          erstellt: pdf.erstellt ?? p.lockedAt ?? null,
+          ...(Number.isInteger(pdf.seiten) ? { seiten: pdf.seiten } : {}),
+          // Was beim Erstellen auffiel (fehlende Bilder, ersetzte Zeichen), bleibt beim PDF stehen
+          ...(Number.isInteger(pdf.fehlend) && pdf.fehlend > 0 ? { fehlend: pdf.fehlend } : {}),
+          ...(Array.isArray(pdf.ersetzt) && pdf.ersetzt.length ? { ersetzt: pdf.ersetzt.map(String) } : {}),
+        },
+      };
+      // Prüfen und Schreiben in einer Transaktion (kein gleichzeitiger Entwurfsspeicher kann den Abschluss überschreiben)
       await lauf(
         'readwrite',
-        (store, _setze, t) => {
-          store.put(datensatz);
-          t.objectStore(PDFS).put({ protokollId: p.id, data: pdf.data, ...datensatz.pdf });
+        (store, _setze, t, bricheAb) => {
+          const vorhanden = store.get(p.id);
+          vorhanden.onsuccess = () => {
+            try {
+              if (vorhanden.result?.status === 'abgeschlossen') {
+                bricheAb(new Error('Das Protokoll ist bereits abgeschlossen.'));
+                return;
+              }
+              store.put(datensatz);
+              t.objectStore(PDFS).put({ protokollId: p.id, data: pdf.data, ...datensatz.pdf });
+            } catch (fehler) {
+              bricheAb(fehler);
+            }
+          };
         },
         [STORE, PDFS],
       );
@@ -219,7 +288,7 @@ export function createDb() {
         'readonly',
         (store, setze) => {
           const anfrage = store.get(protokollId);
-          anfrage.onsuccess = () => setze(anfrage.result ? { data: anfrage.result.data, name: anfrage.result.name, bytes: anfrage.result.bytes, erstellt: anfrage.result.erstellt, seiten: anfrage.result.seiten } : null);
+          anfrage.onsuccess = () => setze(anfrage.result ? { data: anfrage.result.data, name: anfrage.result.name, bytes: anfrage.result.bytes, erstellt: anfrage.result.erstellt, seiten: anfrage.result.seiten, fehlend: anfrage.result.fehlend, ersetzt: anfrage.result.ersetzt } : null);
         },
         [PDFS],
       );

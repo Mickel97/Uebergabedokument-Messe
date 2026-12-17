@@ -93,7 +93,7 @@ export function baueMaengel(ctx) {
   const hinzufuegen = el('button', { type: 'button', class: 'small zeilenknopf', text: TEXTE.knopfMangel });
   hinzufuegen.addEventListener('click', () => {
     const m = fuegeZeileHinzu(ctx.protokoll, 'maengel');
-    ctx.aenderung();
+    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: das Formular ist neu gezeichnet
     zeichne(m.id);
   });
   zeichne();

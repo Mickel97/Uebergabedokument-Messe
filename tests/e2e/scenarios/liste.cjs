@@ -158,6 +158,67 @@ module.exports = {
     assert.ok(await page.getByRole('button', { name: 'Neues Protokoll' }).isVisible());
     await context.close();
 
+    // ---- (f2) Löschen achtet auf die Fenstersperre, Knöpfe nennen ihr Protokoll, das Dateifeld bleibt unsichtbar
+    ({ context, page } = await neueSeite(browser, baseUrl));
+    const ids2 = await seed(page);
+    const zweites = await context.newPage();
+    await zweites.addInitScript(() => { window.__uebergabeTest = { autosaveMs: 150 }; });
+    await zweites.goto(`${baseUrl}#protokoll/${ids2.a}`);
+    await zweites.locator('#standdaten').waitFor();
+    assert.equal(await zweites.locator('#f-messe').isEnabled(), true, 'zweites Fenster hat die Sperre nicht');
+    await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('.protokoll-karte').first().waitFor();
+    page.on('dialog', (d) => d.accept());
+    const kartea = page.locator(`.protokoll-karte[data-id="${ids2.a}"]`);
+    await kartea.getByRole('button', { name: 'Löschen' }).click();
+    await page.locator('#liste-status', { hasText: 'in einem anderen Fenster geöffnet' }).waitFor();
+    assert.equal(await kartea.count(), 1, 'Entwurf in anderem Fenster wurde gelöscht');
+    assert.ok((await dbStand(page)).liste.some((e) => e.id === ids2.a));
+    // Ein Protokoll, das nirgends offen ist, lässt sich löschen, danach steht der Fokus am Anfang der Liste
+    await page.locator(`.protokoll-karte[data-id="${ids2.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await page.waitForFunction((id) => !document.querySelector(`.protokoll-karte[data-id="${id}"]`), ids2.b);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'neues-protokoll', 'Fokus nach dem Löschen verloren');
+    // Knöpfe mit dem Namen ihres Protokolls
+    const namen = await kartea.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+    const kartenName = 'Alpha, Stand C 117, Muster AG';
+    assert.deepEqual(namen, [`Öffnen: ${kartenName}`, `Duplizieren: ${kartenName}`, `Als Datei sichern: ${kartenName}`, `Löschen: ${kartenName}`]);
+    assert.equal(await kartea.getAttribute('aria-label'), kartenName);
+    // Das Dateifeld zum Laden ist nicht zu sehen
+    const feld = await page.locator('input[type=file]').boundingBox();
+    assert.ok(feld === null || (feld.width <= 1 && feld.height <= 1), `Dateifeld sichtbar: ${JSON.stringify(feld)}`);
+    await context.close();
+
+    // ---- (f3) Schneller Wechsel der Ansicht: eine überholte Ansicht schreibt nichts mehr in die Seite
+    ({ context, page } = await neueSeite(browser, baseUrl)); // frische Seite: die Module der Liste und des Formulars sind noch nicht geladen
+    const ids3 = await seed(page);
+    const wechsle = (...hashes) =>
+      page.evaluate(async (liste) => {
+        for (const h of liste) {
+          location.hash = h;
+          await new Promise((ok) => setTimeout(ok, 0)); // der Wechsel kommt an, bevor die nächste Adresse gesetzt wird
+        }
+      }, hashes);
+    await page.goto(baseUrl);
+    await wechsle('protokolle', 'start');
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('.protokollliste').count(), 0, 'überholte Liste erscheint');
+    assert.equal(await page.getByRole('button', { name: 'Meine Protokolle' }).count(), 1);
+    // Das Formular lädt seine Daten noch (verlangsamt), die Adresse ist schon wieder eine andere
+    await page.evaluate(() => { window.__uebergabeTest.ladeVerzoegerungMs = 600; window.__uebergabeTest.ladePausen = 0; });
+    await page.evaluate((id) => { location.hash = `protokoll/${id}`; }, ids3.a);
+    await page.waitForFunction(() => window.__uebergabeTest.ladePausen === 1); // das Formular wartet jetzt auf seine Daten
+    await page.evaluate(() => { location.hash = 'protokolle'; });
+    await page.locator('.protokollliste').waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#protokoll-formular').count(), 0, 'überholtes Formular erscheint neben der Liste');
+    assert.equal(await page.locator('.protokollliste').count(), 1);
+    // Nach dem schnellen Wechsel ist der Entwurf nicht mehr gesperrt
+    await page.evaluate(() => { window.__uebergabeTest.ladeVerzoegerungMs = 0; });
+    await page.goto(`${baseUrl}#protokoll/${ids3.a}`);
+    await page.locator('#standdaten').waitFor();
+    assert.equal(await page.locator('#f-messe').isEnabled(), true, 'Sperre des überholten Formulars blieb hängen');
+    await context.close();
+
     // ---- (g) Flugmodus: Liste, Anlegen und Öffnen ohne Netz
     ({ context, page } = await neueSeite(browser, baseUrl));
     const sw = await context.newPage();

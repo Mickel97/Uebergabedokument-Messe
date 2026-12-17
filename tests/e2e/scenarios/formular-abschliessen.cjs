@@ -90,10 +90,13 @@ module.exports = {
     const c = page.locator('canvas[data-sig="K"]');
     await c.scrollIntoViewIfNeeded();
     const box = await c.boundingBox();
+    const zeichnung = () => c.evaluate((cv) => cv.toDataURL());
+    const unterschriftVorher = await zeichnung();
     await page.mouse.move(box.x + 10, box.y + 10);
     await page.mouse.down();
     await page.mouse.move(box.x + 120, box.y + 80, { steps: 5 });
     await page.mouse.up();
+    assert.equal(await zeichnung(), unterschriftVorher, 'Unterschriftenfeld liess sich im Schreibschutz bedienen');
     await page.locator('#f-messe').click({ force: true });
     await page.keyboard.type('X');
     await page.waitForTimeout(600);

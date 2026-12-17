@@ -2,7 +2,7 @@
 import { createAutosave, flushMitZeitgrenze } from '../autosave.js';
 import { createDb } from '../db.js';
 import { describeError } from '../errors.js';
-import { istGesperrt, sperrText } from '../abschluss.js';
+import { istGesperrt, istGueltigesPdf, sperrText } from '../abschluss.js';
 import { aktualisiereZeit, fotoUebersicht, hatUnterschrift, inhaltsAbdruck, loescheUnterschriften, neuesProtokoll } from '../protokoll.js';
 import { erwerbeSperre } from '../sperre.js';
 import { ABSCHNITTE, APP_TEXTE, TEXTE } from '../schema.js';
@@ -40,6 +40,8 @@ const uhrzeit = (d) => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: 
 export async function mountFormular(host, opts = {}) {
   const protokollId = opts.id || null; // ohne id: der neueste Entwurf (oder ein neues Protokoll)
   const meinLauf = ++lauf;
+  // Überholt: ein neuerer Aufruf hat übernommen, oder die Adresse zeigt inzwischen etwas anderes (opts.gilt)
+  const ueberholt = () => meinLauf !== lauf || opts.gilt?.() === false;
   // Das vorige Formular zuerst sauber beenden (laufendes Foto fertig speichern, Entwurf sichern), danach erst laden:
   // sonst überschreiben sich alte und neue Instanz.
   const vorheriges = aufraeumen;
@@ -53,7 +55,12 @@ export async function mountFormular(host, opts = {}) {
   } catch (fehler) {
     ladeFehler = fehler;
   }
-  if (meinLauf !== lauf) {
+  const ladePause = globalThis.__uebergabeTest?.ladeVerzoegerungMs; // Prüfhaken: Laden verlangsamen und melden, dass es läuft
+  if (ladePause) {
+    globalThis.__uebergabeTest.ladePausen = (globalThis.__uebergabeTest.ladePausen ?? 0) + 1;
+    await new Promise((ok) => setTimeout(ok, ladePause));
+  }
+  if (ueberholt()) {
     db.schliesse?.();
     return; // ein neuerer Aufruf hat übernommen (schnelles Wechseln der Ansicht)
   }
@@ -63,7 +70,7 @@ export async function mountFormular(host, opts = {}) {
     const erneut = el('button', { type: 'button', class: 'primary', text: APP_TEXTE.erneutVersuchen });
     erneut.addEventListener('click', () => {
       host.replaceChildren();
-      mountFormular(host, opts);
+      mountFormular(host, { ...opts, gilt: undefined });
     });
     host.append(
       el(
@@ -93,8 +100,18 @@ export async function mountFormular(host, opts = {}) {
   const sperre = gesperrt ? { gehalten: true, freigeben() {} } : await erwerbeSperre(protokoll.id);
   const andereFenster = !gesperrt && !sperre.gehalten;
   const nurLesen = gesperrt || andereFenster;
-  const gespeichertesPdf = gesperrt ? await db.ladePdf(protokoll.id).catch(() => null) : null;
-  if (meinLauf !== lauf) {
+  // Das beim Abschliessen erzeugte PDF. Ein Lesefehler ist etwas anderes als ein fehlendes oder beschädigtes PDF.
+  let gespeichertesPdf = null;
+  let pdfLesefehler = false;
+  if (gesperrt) {
+    try {
+      gespeichertesPdf = await db.ladePdf(protokoll.id);
+    } catch {
+      pdfLesefehler = true;
+    }
+    if (gespeichertesPdf && !istGueltigesPdf(gespeichertesPdf.data)) gespeichertesPdf = null;
+  }
+  if (ueberholt()) {
     sperre.freigeben();
     db.schliesse?.();
     return;
@@ -110,7 +127,8 @@ export async function mountFormular(host, opts = {}) {
   } catch {
     // Das Aufräumen ist nur Pflege: ein Fehler darf das Öffnen nicht verhindern.
   }
-  if (meinLauf !== lauf) {
+  if (ueberholt()) {
+    sperre.freigeben();
     db.schliesse?.();
     return;
   }
@@ -190,8 +208,19 @@ export async function mountFormular(host, opts = {}) {
           ctx.protokoll = structuredClone(ctx.letzterStand);
           // Das Autosave hält noch das alte, schon geänderte Objekt: den wiederhergestellten Stand übergeben
           autosave.geaendert(ctx.protokoll);
+          // Das Neuzeichnen darf Bildlauf, aufgeklappte Abschnitte und Fokus nicht verändern
+          const y = window.scrollY;
+          const zugeklappt = sektionen.filter((x) => x.classList.contains('collapsed')).map((x) => x.id);
+          const fokusId = document.activeElement?.id || '';
           zeichneAlles();
           ctx.nachDemEinfuegen.forEach((f) => f());
+          for (const sektion of sektionen) {
+            if (!zugeklappt.includes(sektion.id)) continue;
+            sektion.classList.add('collapsed');
+            sektion.querySelector('h2')?.setAttribute('aria-expanded', 'false');
+          }
+          if (fokusId) document.getElementById(fokusId)?.focus({ preventScroll: true });
+          window.scrollTo(0, y);
           return false;
         }
       } else {
@@ -210,15 +239,19 @@ export async function mountFormular(host, opts = {}) {
     setzeBearbeitbar(an) {
       sektionsHost.disabled = !an;
       ctx.pads.forEach((pad) => pad.setzeSchreibschutz(!an));
+      speichern.disabled = !an;
+      leeren.disabled = !an;
     },
-    // Das Formular neu aufbauen (nach dem Abschliessen schreibgeschützt)
+    // Das Formular neu aufbauen (nach dem Abschliessen schreibgeschützt). Hat der Nutzer das Formular inzwischen
+    // verlassen (andere Ansicht), gibt es nichts neu aufzubauen.
     neuLaden: () => {
+      if (ctx.beendet || !wurzel.isConnected) return Promise.resolve();
       host.replaceChildren();
-      return mountFormular(host, { id: protokoll.id });
+      return mountFormular(host, { id: ctx.protokoll.id });
     },
   };
   const unterschriftenHinweis = el('p', { id: 'unterschriften-hinweis', class: 'hinweisbox', role: 'status', hidden: true });
-  const versand = baueVersand(ctx, { flush: () => autosave.flush(), gespeichertesPdf, nurLesen });
+  const versand = baueVersand(ctx, { flush: () => autosave.flush(), gespeichertesPdf, pdfLesefehler, nurLesen });
 
   // «Jetzt speichern»: Der Entwurf wird sofort geschrieben, die Rückmeldung steht im Speicherstatus.
   const speichern = el('button', { type: 'button', id: 'jetzt-speichern', text: APP_TEXTE.knopfSpeichern });
@@ -230,7 +263,7 @@ export async function mountFormular(host, opts = {}) {
       if ((await flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000)) === 'zeitgrenze') status.textContent = APP_TEXTE.speichernDauertLange;
       else if (fehlerBox.hidden) status.textContent = `${APP_TEXTE.gespeichertUm} ${uhrzeit(new Date())}`;
     } finally {
-      speichern.disabled = false;
+      speichern.disabled = sektionsHost.disabled; // während des Abschliessens bleibt der Knopf gesperrt
     }
   });
   const zumPdf = el('button', { type: 'button', id: 'zum-pdf', class: 'ghost', text: APP_TEXTE.knopfZumPdf });
@@ -289,11 +322,16 @@ export async function mountFormular(host, opts = {}) {
   leeren.addEventListener('click', async () => {
     if (!window.confirm(TEXTE.rueckfrageLeeren)) return;
     await autosave.verwerfe(); // vorgemerkter alter Stand darf nach dem Löschen nicht wieder geschrieben werden
-    const alt = ctx.protokoll;
-    ctx.protokoll = neuesProtokoll();
+    // Das leere Protokoll behält die id: Adresse und Fenstersperre bleiben dieselben, ein Neuladen findet es wieder.
+    const neu = neuesProtokoll();
+    neu.id = ctx.protokoll.id;
+    ctx.protokoll = neu;
+    ctx.letzterInhalt = null;
+    ctx.letzterStand = null;
+    unterschriftenHinweis.hidden = true;
     versand.verwerfePdf();
     try {
-      await db.loesche(alt.id);
+      await db.ersetzeEntwurf(neu); // Fotos und PDF des alten Inhalts fallen in derselben Transaktion weg
     } catch (fehler) {
       zeigeFehler(describeError(fehler));
     }
