@@ -31,7 +31,7 @@ async function haken(page, opt = {}) {
         if (o.verzoegerungMs) await new Promise((ok) => setTimeout(ok, o.verzoegerungMs));
         if (o.fehler) throw new Error(o.fehler);
         const bytes = new TextEncoder().encode('%PDF-1.4\n%Stub\n');
-        return { blob: new Blob([bytes], { type: 'application/pdf' }), bytes: 312 * 1024, seiten: 5, ms: 12, ersetzt: o.ersetzt ?? [] };
+        return { blob: new Blob([bytes], { type: 'application/pdf' }), bytes: o.pdfBytes ?? 312 * 1024, seiten: 5, ms: 12, ersetzt: o.ersetzt ?? [], fehlendeFotos: o.fehlendeFotos ?? [] };
       },
     };
     if (o.teilen !== false) {
@@ -302,6 +302,27 @@ module.exports = {
     const telefonMail = await page.evaluate(() => ({ downloads: window.__test.downloads, mailto: window.__test.mailto }));
     assert.deepEqual(telefonMail.downloads, [], 'Telefon lädt nichts herunter');
     assert.equal(telefonMail.mailto.length, 1);
+    await s.context.close();
+
+    // ---- (p) Hinweise zum PDF: zu gross (über 15 MB) und fehlende Fotos, Hinweis zum Teilen am Computer
+    s = await neueSeite(browser, { userAgent: WINDOWS, pdfBytes: 16 * 1024 * 1024, fehlendeFotos: ['a', 'b'] });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#pdf-gross').isVisible(), true, 'Warnung bei PDF über 15 MB fehlt');
+    assert.match(await page.locator('#pdf-fotos-fehlen').textContent(), /^Fehlende Fotos: 2\. Sie erscheinen im PDF als «Foto nicht verfügbar»\.$/);
+    assert.equal(await page.locator('.pdfkarte', { hasText: 'Am Computer setzt das Teilen den Text oft unter die Signatur' }).count(), 1);
+    assert.equal(await page.locator('.pdfkarte p', { hasText: 'Am Computer setzt das Teilen' }).isVisible(), true, 'Computer-Hinweis nicht sichtbar');
+    await s.context.close();
+    s = await neueSeite(browser, { userAgent: IPHONE });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#pdf-gross').isVisible(), false, 'Warnung trotz kleinem PDF');
+    assert.equal(await page.locator('#pdf-fotos-fehlen').isVisible(), false);
+    assert.equal(await page.locator('.pdfkarte p', { hasText: 'Am Computer setzt das Teilen' }).isVisible(), false, 'Computer-Hinweis auf dem Telefon');
     await s.context.close();
 
     // ---- (n) Betreff und Adresse kopieren, auch wenn die Zwischenablage fehlt oder ablehnt

@@ -245,6 +245,95 @@ module.exports = {
     assert.deepEqual([s.fotos.length, s.ids.length], [0, 0], 'Bild ohne Verweis blieb liegen');
     await context.close();
 
+    // ---- (n) Ansicht wechseln mitten in einer Serie: nach der Rückkehr stimmen Anzeige, Verweise und Bilder überein
+    ({ context, page } = await neueSeite(browser));
+    karte = await mangelAnlegen(page);
+    await karte.locator('[data-feld="ort"]').fill('Wand A');
+    const serie = [];
+    for (let i = 0; i < 6; i++) serie.push(await datei(page, 3000 + i * 100, 2000, `serie${i}.jpg`));
+    await page.evaluate(() => { window.__uebergabeTest.fotoVerzoegerungMs = 500; }); // die Serie dauert, der Wechsel geschieht mittendrin
+    await karte.locator('input[type=file]:not([capture])').setInputFiles(serie);
+    await page.locator('.mangel .fotoliste li').nth(1).waitFor();
+    assert.ok((await speicher(page)).fotos.length < 6, 'Testaufbau: die Serie muss beim Wechsel noch laufen');
+    await page.evaluate(() => { location.hash = ''; });
+    await page.locator('h1', { hasText: 'Standübergabeprotokoll' }).waitFor();
+    await page.evaluate(() => { location.hash = 'protokoll'; });
+    await page.locator('#standdaten').waitFor();
+    await page.waitForTimeout(1500);
+    s = await speicher(page);
+    const angezeigt = await page.locator('.mangel .fotoliste li').count();
+    assert.equal(angezeigt, s.fotos.length, `Anzeige ${angezeigt} und Verweise ${s.fotos.length} weichen ab`);
+    assert.equal(s.ids.length, s.fotos.length, 'Bilder und Verweise weichen ab (verwaist oder fehlend)');
+    assert.ok(s.fotos.length >= 2 && s.fotos.length < 6, `erwartet: bis zum Wechsel gespeicherte Fotos, nicht alle (${s.fotos.length})`);
+    assert.deepEqual(s.orte, ['Wand A']);
+    // eine weitere Eingabe überschreibt nichts: Verweise bleiben, Bilder bleiben
+    await page.locator('.mangel [data-feld="ort"]').fill('Wand B');
+    s = await warteSpeicher(page, (x) => x.orte[0] === 'Wand B', 'Eingabe nicht gespeichert');
+    assert.equal(s.fotos.length, angezeigt);
+    assert.equal(s.ids.length, angezeigt);
+    await context.close();
+
+    // ---- (o) «+ Mangel» während einer Serie: alle Fotos erscheinen in der Karte, der Fortschritt verschwindet
+    ({ context, page } = await neueSeite(browser));
+    karte = await mangelAnlegen(page);
+    const serie2 = [];
+    for (let i = 0; i < 5; i++) serie2.push(await datei(page, 3000, 2000 + i * 100, `mehr${i}.jpg`));
+    await karte.locator('input[type=file]:not([capture])').setInputFiles(serie2);
+    await page.locator('.mangel .fotoliste li').first().waitFor();
+    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
+    await warteSpeicher(page, (x) => x.fotos.length === 5 && x.ids.length === 5, 'Serie nicht vollständig gespeichert');
+    await page.waitForFunction(() => document.querySelectorAll('.mangel')[0].querySelectorAll('.fotoliste li').length === 5);
+    assert.equal(await page.locator('.mangel').first().locator('.foto-status').innerText(), '', 'Fortschritt bleibt stehen');
+    await context.close();
+
+    // ---- (p) Bildunterschrift tippen, während weitere Fotos verarbeitet werden: Fokus und Text bleiben
+    ({ context, page } = await neueSeite(browser));
+    karte = await mangelAnlegen(page);
+    await karte.locator('input[type=file]:not([capture])').setInputFiles(await datei(page, 1600, 1200, 'a.jpg'));
+    await page.locator('.mangel .fotoliste li').first().waitFor();
+    const mehr = [];
+    for (let i = 0; i < 4; i++) mehr.push(await datei(page, 4000, 3000 + i * 50, `b${i}.jpg`));
+    await karte.locator('input[type=file]:not([capture])').setInputFiles(mehr);
+    const feld = page.locator('.mangel .fotoliste li').first().locator('input.bildtext');
+    await feld.click();
+    await feld.pressSequentially('Kratzer an der Theke links', { delay: 120 });
+    assert.equal(await feld.inputValue(), 'Kratzer an der Theke links', 'Text ging beim Neuzeichnen verloren');
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('bildtext')), true, 'Fokus ging verloren');
+    await warteSpeicher(page, (x) => x.fotos.length === 5, 'Serie nicht vollständig');
+    await context.close();
+
+    // ---- (q) Fehler mitten in einer Mehrfachauswahl: Meldung bleibt lesbar, Fortschritt verschwindet, gültige Fotos bleiben
+    ({ context, page } = await neueSeite(browser));
+    karte = await mangelAnlegen(page);
+    await karte.locator('input[type=file]:not([capture])').setInputFiles([
+      await datei(page, 1600, 1200, 'eins.jpg'),
+      { name: 'kaputt.txt', mimeType: 'text/plain', buffer: Buffer.from('kein Bild') },
+      await datei(page, 1500, 1100, 'drei.jpg'),
+    ]);
+    await warteSpeicher(page, (x) => x.fotos.length === 2, 'zwei gültige Fotos erwartet');
+    await page.waitForFunction(() => !/wird verarbeitet/.test(document.querySelector('.mangel .foto-status').textContent));
+    assert.match(await page.locator('.mangel .foto-status').textContent(), /Das Foto konnte nicht gespeichert werden\. Die Datei ist kein Bild\./);
+    await context.close();
+
+    // ---- (r) Entfernen bei fehlgeschlagenem Speichern des Protokolls: das Bild bleibt, der gespeicherte Stand bleibt gültig
+    ({ context, page } = await neueSeite(browser));
+    karte = await mangelAnlegen(page);
+    await karte.locator('input[type=file]:not([capture])').setInputFiles([await datei(page, 1600, 1200, 'x.jpg'), await datei(page, 1500, 1000, 'y.jpg')]);
+    await warteSpeicher(page, (x) => x.fotos.length === 2 && x.ids.length === 2, 'Fotos fehlen');
+    await page.evaluate(() => { window.__uebergabeTest.speichereFehler = true; });
+    await page.locator('.mangel .fotoliste li').first().getByRole('button', { name: /Foto entfernen/ }).click();
+    await page.waitForTimeout(800);
+    s = await speicher(page);
+    assert.equal(s.fotos.length, 2, 'Verweis im gespeicherten Stand muss bleiben, weil das Speichern scheiterte');
+    assert.equal(s.ids.length, 2, 'Bild wurde gelöscht, obwohl das Protokoll nicht gespeichert ist');
+    // Mangel entfernen: dasselbe
+    page.once('dialog', (d) => d.accept());
+    await page.locator('.mangel').first().getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await page.waitForTimeout(800);
+    s = await speicher(page);
+    assert.equal(s.ids.length, 2, 'Bilder des Mangels wurden gelöscht, obwohl das Protokoll nicht gespeichert ist');
+    await context.close();
+
     // ---- (l) PDF: der Rückruf liefert die gespeicherten Bilder, Foto-Änderungen machen das PDF veraltet
     ({ context, page } = await neueSeite(browser));
     await page.evaluate(() => {

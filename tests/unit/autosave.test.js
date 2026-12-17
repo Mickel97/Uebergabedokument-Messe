@@ -307,3 +307,24 @@ test('flushMitZeitgrenze: ein Fehler in flush wird nicht verschluckt', async () 
   const { flushMitZeitgrenze } = await import('../../js/autosave.js');
   await assert.rejects(flushMitZeitgrenze({ flush: async () => { throw new Error('kaputt'); } }, 200), /kaputt/);
 });
+
+test('flush gibt true zurück, wenn alles gespeichert ist, und false, wenn das Speichern scheitert', async () => {
+  const { createAutosave } = await import('../../js/autosave.js');
+  let scheitert = false;
+  const a = createAutosave({ speichere: async () => { if (scheitert) throw new Error('voll'); }, verzoegerungMs: 10000, beiFehler: () => {} });
+  assert.equal(await a.flush(), true, 'nichts zu speichern');
+  a.geaendert({ id: 'x' });
+  assert.equal(await a.flush(), true, 'gespeichert');
+  scheitert = true;
+  a.geaendert({ id: 'x', v: 2 });
+  assert.equal(await a.flush(), false, 'Fehler');
+  scheitert = false;
+  assert.equal(await a.flush(), true, 'der vorgemerkte Stand wird beim nächsten flush nachgeholt');
+});
+
+test('flushMitZeitgrenze: «fehler», wenn flush false liefert', async () => {
+  const { flushMitZeitgrenze } = await import('../../js/autosave.js');
+  assert.equal(await flushMitZeitgrenze({ flush: async () => false }, 200), 'fehler');
+  assert.equal(await flushMitZeitgrenze({ flush: async () => true }, 200), 'fertig');
+  assert.equal(await flushMitZeitgrenze({ flush: async () => undefined }, 200), 'fertig', 'ältere Attrappen ohne Rückgabewert');
+});

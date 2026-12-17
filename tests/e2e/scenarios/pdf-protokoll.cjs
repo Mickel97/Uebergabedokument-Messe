@@ -18,20 +18,22 @@ const UNTEN_MAX = 841.89 - (34 * 72) / 25.4;
 
 // Im Browser: Fixture bauen, PDF erzeugen, Bytes als Base64 zurück.
 // fotos: Argumente für fotoProtokoll; die Bilder liefert ladeFoto aus tests/fixtures/fotos.js, ohne die IDs in «fehlen».
-async function erzeuge(page, fixture, anpassen = '', { fotos, fehlen = [] } = {}) {
-  return page.evaluate(async ({ fixture, anpassen, fotos, fehlen }) => {
+async function erzeuge(page, fixture, anpassen = '', { fotos, fehlen = [], kaputt = [] } = {}) {
+  return page.evaluate(async ({ fixture, anpassen, fotos, fehlen, kaputt }) => {
     const { erzeugePdf } = await import('./js/pdf/erzeuge.js');
     const fx = await import('./tests/fixtures/beispiel.js');
     const fo = await import('./tests/fixtures/fotos.js');
     const p = fotos ? fx[fixture](fotos) : fx[fixture]();
     if (anpassen) new Function('p', anpassen)(p);
-    const ladeFoto = fotos ? async (id) => (fehlen.includes(id) ? null : fo.fotoBytes(fo.fotoNummer(id)).buffer) : undefined;
+    // kaputt: JPEG-Anfang, danach Müll (lässt sich nicht dekodieren)
+    const muell = () => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array.from({ length: 300 }, (_, i) => (i * 37) % 256)]).buffer;
+    const ladeFoto = fotos ? async (id) => (fehlen.includes(id) ? null : kaputt.includes(id) ? muell() : fo.fotoBytes(fo.fotoNummer(id)).buffer) : undefined;
     const r = await erzeugePdf(p, { assetUrl: (pfad) => new URL(pfad, document.baseURI).href, jetzt: new Date(2026, 11, 17, 10, 15), ladeFoto });
     const daten = new Uint8Array(await r.blob.arrayBuffer());
     let binaer = '';
     for (let i = 0; i < daten.length; i += 0x8000) binaer += String.fromCharCode.apply(null, daten.subarray(i, i + 0x8000));
     return { b64: btoa(binaer), bytes: r.bytes, seiten: r.seiten, ms: r.ms, ersetzt: r.ersetzt, typ: r.blob.type, fehlendeFotos: r.fehlendeFotos };
-  }, { fixture, anpassen, fotos, fehlen });
+  }, { fixture, anpassen, fotos, fehlen, kaputt });
 }
 
 // Fotos im PDF: pdfimages listet jedes Foto genau einmal als JPEG mit seinen Massen, die ausgelesenen JPEG-Daten
@@ -216,6 +218,14 @@ module.exports = {
       pruefeFotos(f.datei, fehlt.seiten, [1, 3], fo);
       assert.ok(fehlt.text.includes(schema.APP_TEXTE.fotoFehlt), 'Platzhalter');
       assert.ok(fehlt.text.includes('Bildtext 2'), 'Bildunterschrift des fehlenden Fotos');
+
+      // ---------- Fotos: kaputte Bilddaten (JPEG-Anfang, sonst Müll) lassen die Erzeugung nicht scheitern ----------
+      const rk = await erzeuge(page, 'fotoProtokoll', '', { fotos: [3], kaputt: ['foto-2'] });
+      const k = speichere('fotos-kaputt', rk);
+      const kaputt = pruefeGrundlagen(k.datei, k.daten, rk);
+      assert.deepEqual(rk.fehlendeFotos, ['foto-2'], 'kaputtes Foto gilt als fehlend');
+      pruefeFotos(k.datei, kaputt.seiten, [1, 3], fo);
+      assert.ok(kaputt.text.includes(schema.APP_TEXTE.fotoFehlt), 'Platzhalter für das kaputte Foto');
 
       // ---------- Fotos: 10 Fotos in einem Mangel, CPU 4-fach gedrosselt ----------
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

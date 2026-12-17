@@ -773,6 +773,7 @@ export const APP_TEXTE = {
   "hinweisMaengelZuWenig": "Mängel in der Checkliste: {a}. Einträge in der Mängelliste: {b}. Bitte prüfen, ob alle Mängel erfasst sind.",
   "speichernDauertLange": "Das Speichern dauert ungewöhnlich lange. Die Eingaben bleiben auf dem Bildschirm.",
   "pdfOhneSpeichern": "Das Speichern des Entwurfs dauert ungewöhnlich lange. Das PDF enthält die Eingaben vom Bildschirm.",
+  "pdfOhneSpeichernFehler": "Der Entwurf konnte nicht gespeichert werden. Das PDF enthält die Eingaben vom Bildschirm.",
   "knopfSpeichern": "Jetzt speichern",
   "knopfZumPdf": "Zum PDF",
   "versandTitel": "PDF und Versand",

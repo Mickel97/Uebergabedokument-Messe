@@ -185,7 +185,8 @@ function mangelFotos(m, nummer, t, bild, innen) {
     }));
   }
   // Beschriftung bleibt bei der ersten Fotozeile
-  return [{ stack: [label(FOTOS_TITEL), zeilen[0]], unbreakable: true }, ...zeilen.slice(1)];
+  // (mit Mangelnummer, damit die Fotos auch nach einem Seitenumbruch zum Mangel gehören)
+  return [{ stack: [label(`${MANGEL} ${nummer} ${FOTOS_TITEL}`), zeilen[0]], unbreakable: true }, ...zeilen.slice(1)];
 }
 
 function mangelKarte(m, nummer, t, bild) {
@@ -207,8 +208,9 @@ function mangelKarte(m, nummer, t, bild) {
   const kopfteil = kurz ? [{ stack: [titel, ...felder], unbreakable: true }] : [{ stack: [titel, felder[0]], unbreakable: true }, ...felder.slice(1)];
   return karte([...kopfteil, ...fotos], {
     id: `mangel-${nummer}`, links: px(4), linksFarbe: FARBE.schwarz, margin: [0, px(12), 0, 0],
-    // mit mehr als einer Fotozeile darf die Karte über die Seite laufen, jede Fotozeile bleibt zusammen
-    unbreakable: kurz && fotos.length <= 1,
+    // mit Fotos darf die Karte über die Seite laufen (sonst steht je Mangel mit Foto eine halbleere Seite), Kopfteil und jede
+    // Fotozeile bleiben zusammen, die Fotos tragen die Mangelnummer
+    unbreakable: kurz && fotos.length === 0,
   });
 }
 

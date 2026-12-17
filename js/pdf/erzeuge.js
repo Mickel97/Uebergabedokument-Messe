@@ -73,6 +73,19 @@ export function zaehleSeiten(daten) {
 
 const istJpeg = (b) => b.length > 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
 
+// Kann der Browser das Bild lesen? Ein JPEG-Anfang allein genügt nicht: Ein beschädigtes Bild würde in pdfmake die ganze
+// Erzeugung abbrechen. Ohne createImageBitmap (alte Umgebungen) bleibt es bei der Prüfung des Anfangs.
+async function laesstSichLesen(bytes) {
+  if (typeof createImageBitmap !== 'function') return true;
+  try {
+    const bild = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    bild.close?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function alsBytes(daten) {
   if (Object.prototype.toString.call(daten) === '[object ArrayBuffer]') return new Uint8Array(daten);
   if (ArrayBuffer.isView(daten)) return new Uint8Array(daten.buffer, daten.byteOffset, daten.byteLength);
@@ -94,7 +107,7 @@ export async function ladeFotos(protokoll, ladeFoto) {
     } catch {
       daten = null;
     }
-    if (daten && istJpeg(daten)) fotos[id] = `data:image/jpeg;base64,${base64(daten)}`;
+    if (daten && istJpeg(daten) && (await laesstSichLesen(daten))) fotos[id] = `data:image/jpeg;base64,${base64(daten)}`;
     else fehlend.push(id);
   }
   return { fotos, fehlend };

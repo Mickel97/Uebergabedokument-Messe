@@ -80,6 +80,7 @@ export function createAutosave({
       if (laufend) await laufend;
       ausstehend = null;
     },
+    // Gibt true zurück, wenn danach nichts mehr aussteht (alles gespeichert), und false, wenn ein Versuch scheiterte.
     async flush() {
       stoppeTimer();
       nachholen = false;
@@ -89,22 +90,24 @@ export function createAutosave({
           continue;
         }
         // Ein eigener Versuch pro flush. Scheitert er, bleibt der Stand vorgemerkt.
-        if (!(await starte())) return;
+        if (!(await starte())) return false;
       }
+      return true;
     },
   };
 }
 
 // flush mit Zeitgrenze: Kommt das Speichern nicht zurück (hängende Transaktion), soll die Oberfläche nicht für immer
-// warten. Ergibt «zeitgrenze», sobald die Grenze abgelaufen ist; das Speichern läuft im Hintergrund weiter.
-// Fehler aus flush werden weitergegeben.
+// warten. Ergibt «fertig» (alles gespeichert), «fehler» (Speichern gescheitert, der Stand bleibt vorgemerkt) oder
+// «zeitgrenze» (das Speichern läuft im Hintergrund weiter). Nur bei «fertig» darf etwas gelöscht werden, das der
+// gespeicherte Stand noch brauchen könnte. Ausnahmen aus flush werden weitergegeben.
 export async function flushMitZeitgrenze(autosave, ms = 3000) {
   let timer;
   const grenze = new Promise((ok) => {
     timer = setTimeout(() => ok('zeitgrenze'), ms);
   });
   try {
-    return await Promise.race([autosave.flush().then(() => 'fertig'), grenze]);
+    return await Promise.race([autosave.flush().then((ok) => (ok === false ? 'fehler' : 'fertig')), grenze]);
   } finally {
     clearTimeout(timer);
   }

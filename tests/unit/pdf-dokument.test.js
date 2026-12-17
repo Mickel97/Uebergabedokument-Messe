@@ -501,11 +501,20 @@ test('Fotos: ein Mangel nur mit einem Foto wird gedruckt, ohne Foto nicht', () =
   assert.deepEqual(fotoBilder(definition), ['foto:foto-1']);
 });
 
-test('Fotos: Mängelkarte bleibt bis zu einer Fotozeile zusammen, mit mehr Fotozeilen nicht', () => {
-  const { definition } = mitFotos(fotoProtokoll([0, 3, 4]));
+test('Fotos: Mängelkarte ohne Fotos bleibt zusammen, mit Fotos darf sie über die Seite laufen (sonst halbleere Seiten)', () => {
+  const { definition } = mitFotos(fotoProtokoll([0, 1, 3, 4]));
   assert.equal(mitId(definition, 'mangel-1').unbreakable, true);
-  assert.equal(mitId(definition, 'mangel-2').unbreakable, true);
+  assert.equal(mitId(definition, 'mangel-2').unbreakable, false);
   assert.equal(mitId(definition, 'mangel-3').unbreakable, false);
+  assert.equal(mitId(definition, 'mangel-4').unbreakable, false);
+});
+
+test('Fotos: Das Label über den Fotos trägt die Mangelnummer, damit sie nach einem Seitenumbruch zum Mangel gehören', () => {
+  const { definition } = mitFotos(fotoProtokoll([0, 2, 4]));
+  const t2 = texte(mitId(definition, 'mangel-2'));
+  const t3 = texte(mitId(definition, 'mangel-3'));
+  assert.ok(t2.some((x) => /MANGEL 2 FOTOS/.test(x)), 'Mangel 2');
+  assert.ok(t3.some((x) => /MANGEL 3 FOTOS/.test(x)), 'Mangel 3');
 });
 
 test('Fotos: Zeichen ausserhalb der Schrift in Bildunterschriften werden gemeldet, Eingaben bleiben unverändert', () => {

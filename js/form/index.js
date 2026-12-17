@@ -36,9 +36,12 @@ let lauf = 0; // zählt die Aufrufe von mountFormular: nach dem Laden gewinnt nu
 const uhrzeit = (d) => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
 
 export async function mountFormular(host) {
-  aufraeumen?.();
-  aufraeumen = null;
   const meinLauf = ++lauf;
+  // Das vorige Formular zuerst sauber beenden (laufendes Foto fertig speichern, Entwurf sichern), danach erst laden:
+  // sonst überschreiben sich alte und neue Instanz.
+  const vorheriges = aufraeumen;
+  aufraeumen = null;
+  await vorheriges?.();
   const db = createDb();
   let protokoll = null;
   let ladeFehler = null;
@@ -94,7 +97,12 @@ export async function mountFormular(host) {
 
   const testMs = globalThis.__uebergabeTest?.autosaveMs; // Prüfhaken: Verzögerung für Tests verlängern
   const autosave = createAutosave({
-    speichere: (p) => (globalThis.__uebergabeTest?.speichereHaengt ? new Promise(() => {}) : db.speichere(p)), // Prüfhaken: hängendes Speichern
+    speichere: (p) => {
+      // Prüfhaken: hängendes oder fehlschlagendes Speichern
+      if (globalThis.__uebergabeTest?.speichereHaengt) return new Promise(() => {});
+      if (globalThis.__uebergabeTest?.speichereFehler) return Promise.reject(new DOMException('Speicher voll', 'QuotaExceededError'));
+      return db.speichere(p);
+    },
     verzoegerungMs: testMs ?? 500,
     beiFehler: (fehler) => {
       status.textContent = '';
@@ -110,7 +118,10 @@ export async function mountFormular(host) {
     db,
     // Entwurf sichern mit Zeitgrenze: «fertig» oder «zeitgrenze» (hängendes Speichern blockiert die Oberfläche nie)
     flush: () => flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000),
-    fotoUrls: new Set(),
+    fotoUrls: new Map(), // Foto-ID -> Vorschau-URL
+    fotoLaeufe: new Map(), // Mangel-ID -> {kette, fortschritt, meldungen}: Verarbeitung gehört zum Mangel, nicht zur Karte
+    fotoAnsichten: new Map(), // Mangel-ID -> sichtbare Karte (zeichneListe, zeichneStatus)
+    beendet: false, // gesetzt beim Verlassen: die Foto-Verarbeitung hört nach dem laufenden Foto auf
     fotoSummeAktualisieren: () => {},
     protokoll,
     gewerkOffen: new Set(),
@@ -246,7 +257,8 @@ export async function mountFormular(host) {
   window.addEventListener('hashchange', beiVerlassen);
   wurzel.addEventListener('focusin', beiFokus);
   window.visualViewport?.addEventListener('resize', beiViewport);
-  aufraeumen = () => {
+  aufraeumen = async () => {
+    ctx.beendet = true;
     document.removeEventListener('visibilitychange', beiSichtbarkeit);
     window.removeEventListener('pagehide', beiVerlassen);
     window.removeEventListener('hashchange', beiVerlassen);
@@ -255,7 +267,9 @@ export async function mountFormular(host) {
     ctx.pads.forEach((p) => p.zerstoere());
     gibFotoUrlsFrei(ctx);
     versand.zerstoere();
-    autosave.flush();
+    // Das laufende Foto zu Ende speichern, danach den Entwurf sichern. Erst dann darf das nächste Formular laden.
+    await Promise.allSettled([...ctx.fotoLaeufe.values()].map((l) => l.kette));
+    await autosave.flush().catch(() => {});
     aufraeumen = null;
   };
 }

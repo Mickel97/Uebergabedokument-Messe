@@ -136,7 +136,7 @@ export function baueVersand(ctx, { flush }) {
     try {
       // Entwurf zuerst sichern. Scheitert das, meldet es der Speicherstatus des Formulars. Hängt das Speichern, wird nach
       // der Zeitgrenze trotzdem aus dem Stand auf dem Bildschirm erstellt: das PDF ist dann der Weg, das Protokoll zu retten.
-      const gespeichert = (await flushMitZeitgrenze({ flush }, globalThis.__uebergabeTest?.flushMs ?? 3000)) === 'fertig';
+      const gespeichert = await flushMitZeitgrenze({ flush }, globalThis.__uebergabeTest?.flushMs ?? 3000);
       const stand = structuredClone(ctx.protokoll);
       const jetzt = new Date();
       const erzeuge = await ladeErzeuger();
@@ -172,7 +172,7 @@ export function baueVersand(ctx, { flush }) {
       adresse.textContent = mailAn;
       betreffAnzeige.textContent = betr;
       mail.dataset.href = mailtoUrl(mailAn, betr, pdf.text);
-      status.textContent = veraltet ? '' : `${APP_TEXTE.pdfBereit}${gespeichert ? '' : ` ${APP_TEXTE.pdfOhneSpeichern}`}`;
+      status.textContent = veraltet ? '' : `${APP_TEXTE.pdfBereit}${gespeichert === 'fertig' ? '' : ` ${gespeichert === 'fehler' ? APP_TEXTE.pdfOhneSpeichernFehler : APP_TEXTE.pdfOhneSpeichern}`}`;
     } catch (e) {
       pdf = null;
       veraltet = false;
