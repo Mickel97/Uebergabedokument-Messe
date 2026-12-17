@@ -147,7 +147,17 @@ export async function registerServiceWorker() {
   return registration;
 }
 
+// Dauerhaften Speicher anfragen (iOS gewährt das nach eigenen Regeln, vor allem der installierten App). Nie ein Fehler.
+function dauerhafterSpeicher() {
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    /* nicht unterstützt */
+  }
+}
+
 export function start() {
+  dauerhafterSpeicher();
   $('#version').textContent = VERSION;
   registerServiceWorker().catch((fehler) => console.warn('Service Worker nicht registriert', fehler));
   installHinweis();

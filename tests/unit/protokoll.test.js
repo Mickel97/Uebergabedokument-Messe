@@ -140,8 +140,10 @@ test('Felder, Unterlagen, Bemerkungen, Unterschriften und Zeitstempel', () => {
   assert.throws(() => setzeUnterlage(p, 'U99', true), /Unterlage/);
   setzeBemerkung(p, 'C', 'Stühle fehlen');
   assert.equal(p.notes.C, 'Stühle fehlen');
-  setzeUnterschrift(p, 'K', 'data:image/png;base64,AAAA');
-  assert.equal(p.sigK, 'data:image/png;base64,AAAA');
+  setzeUnterschrift(p, 'K', 'data:image/png;base64,AAAA', JETZT);
+  // Spec 5.2: jede Unterschrift hat ihren eigenen Zeitstempel samt Zeitzone
+  assert.deepEqual(p.sigK, { bild: 'data:image/png;base64,AAAA', zeit: JETZT.toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  assert.equal(p.sigE, null);
   setzeUnterschrift(p, 'K', null);
   assert.equal(p.sigK, null);
   const spaeter = new Date('2026-12-17T10:05:00.000Z');

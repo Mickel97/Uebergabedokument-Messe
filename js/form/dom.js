@@ -47,12 +47,13 @@ export function tastaturAttribute(schluessel, tag) {
   return { ...STANDARD, ...(tag === 'textarea' ? { enterkeyhint: 'enter' } : { enterkeyhint: 'next' }), ...(ATTRIBUTE[schluessel] ?? {}) };
 }
 
-// Wert aus der Eingabe übernehmen. Während einer Texteingabe mit Wortvorschlägen (Gboard) wird erst am Ende gespeichert.
+// Wert aus der Eingabe übernehmen. Auch während einer Komposition (Gboard, Wortvorschläge) wird der Stand vorgemerkt:
+// Speichern zeichnet nichts neu und stört die Eingabe nicht, ein Verlassen mitten im Wort verliert so nichts.
 export function bindeEingabe(ctx, eingabe, schreibe) {
   const uebernehmen = () => schreibe(eingabe.value);
-  eingabe.addEventListener('input', (e) => {
+  eingabe.addEventListener('input', () => {
     uebernehmen();
-    if (!e.isComposing) ctx.aenderung();
+    ctx.aenderung();
   });
   eingabe.addEventListener('compositionend', () => {
     uebernehmen();

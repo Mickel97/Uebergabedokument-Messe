@@ -14,7 +14,7 @@ function box(ctx, art) {
     },
   });
   ctx.pads.push(pad);
-  ctx.nachDemEinfuegen.push(() => pad.load(ctx.protokoll[`sig${art}`] ?? null).catch(() => {}));
+  ctx.nachDemEinfuegen.push(() => pad.load(ctx.protokoll[`sig${art}`]?.bild ?? null).catch(() => {}));
   const loeschen = el('button', { type: 'button', class: 'small ghost', text: TEXTE.knopfUnterschriftLoeschen });
   loeschen.addEventListener('click', () => pad.clear());
   return el(

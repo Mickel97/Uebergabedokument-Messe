@@ -71,6 +71,15 @@ export function createAutosave({
       stoppeTimer();
       timer = uhr.setTimeout(abgelaufen, verzoegerungMs);
     },
+    // Verwirft den vorgemerkten Stand (zum Beispiel beim Leeren des Formulars). Ein bereits laufender Speichervorgang
+    // wird abgewartet, damit er nicht nach dem Löschen noch einmal schreibt.
+    async verwerfe() {
+      ausstehend = null;
+      nachholen = false;
+      stoppeTimer();
+      if (laufend) await laufend;
+      ausstehend = null;
+    },
     async flush() {
       stoppeTimer();
       nachholen = false;

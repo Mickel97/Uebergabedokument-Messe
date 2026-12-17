@@ -64,3 +64,33 @@ def test_freigabe_unterdrueckt_abweichung():
     s = schema()
     s["FELDER"]["halle"]["label"] = "Hallenname"
     assert check_texte.pruefe(s, legacy(), ["FELDER halle"]) == []
+
+
+def test_pruefung_erkennt_zusaetzlichen_abschnitt_und_falsche_reihenfolge():
+    s = schema()
+    s["ABSCHNITTE"].append({"nr": "10", "id": "extra", "titel": "Zusatz"})
+    assert any("ABSCHNITTE" in a for a in check_texte.pruefe(s, legacy(), []))
+    s = schema()
+    s["ABSCHNITTE"][0], s["ABSCHNITTE"][1] = s["ABSCHNITTE"][1], s["ABSCHNITTE"][0]
+    assert any("ABSCHNITTE" in a for a in check_texte.pruefe(s, legacy(), []))
+
+
+def test_pruefung_erkennt_zusaetzliches_feld_und_zusaetzliche_abnahme():
+    s = schema()
+    s["FELDER"]["neues_feld"] = {"label": "Neu", "typ": "text"}
+    assert any("FELDER neues_feld" in a for a in check_texte.pruefe(s, legacy(), []))
+    s = schema()
+    s["ENTSCHEIDE"].append({"wert": "x", "titel": "Zusatz", "text": "Zusatz"})
+    assert any("ENTSCHEIDE" in a for a in check_texte.pruefe(s, legacy(), []))
+
+
+def test_pruefung_erkennt_falsche_oder_doppelte_ids_und_reihenfolge_der_gewerke():
+    s = schema()
+    s["GEWERKE"][0]["positionen"][1]["id"] = "A09"
+    assert any("IDs" in a for a in check_texte.pruefe(s, legacy(), [])), "falsche Positions-ID"
+    s = schema()
+    s["UNTERLAGEN"][2]["id"] = "U07"
+    assert any("UNTERLAGEN IDs" in a for a in check_texte.pruefe(s, legacy(), [])), "falsche Unterlagen-ID"
+    s = schema()
+    s["GEWERKE"][0], s["GEWERKE"][1] = s["GEWERKE"][1], s["GEWERKE"][0]
+    assert any("GEWERKE" in a for a in check_texte.pruefe(s, legacy(), [])), "Reihenfolge der Gewerke"

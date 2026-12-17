@@ -158,8 +158,9 @@ export function entferneZeile(p, liste, id) {
   return p;
 }
 
-export function setzeUnterschrift(p, art, dataUrl) {
+// Jede Unterschrift hat ihren eigenen Zeitstempel samt Zeitzone (Spec 5.2). Leer (null) löscht sie.
+export function setzeUnterschrift(p, art, dataUrl, jetzt = new Date()) {
   if (art !== 'K' && art !== 'E') throw new Error(`Unbekannte Unterschrift: ${art}`);
-  p[`sig${art}`] = dataUrl;
+  p[`sig${art}`] = dataUrl ? { bild: dataUrl, zeit: jetzt.toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : null;
   return p;
 }

@@ -755,6 +755,8 @@ export const APP_TEXTE = {
   "speichert": "Speichern …",
   "gespeichertUm": "Entwurf gespeichert um",
   "speichernFehler": "Der Entwurf konnte nicht gespeichert werden. Die Eingaben bleiben auf dem Bildschirm. Bitte Platz auf dem Gerät schaffen.",
+  "ladenFehler": "Der gespeicherte Entwurf konnte nicht gelesen werden. Es wurde nichts überschrieben.",
+  "erneutVersuchen": "Erneut versuchen",
   "hinweisAlleStatus": "Bereits gesetzte Status bleiben bei «Alle i.O.» und «Alle n.A.» unverändert.",
   "protokollOeffnen": "Protokoll öffnen",
   "menuProtokoll": "Protokoll"

@@ -171,15 +171,19 @@ def pruefe(schema: dict, legacy_html: str, freigaben: list[str]) -> list[str]:
     soll = lese_legacy(legacy_html)
     abw: list[str] = []
 
-    # Abschnitte
+    # Abschnitte (Nummern in Reihenfolge, keine zusätzlichen)
     ist_abschnitte = {a["nr"]: a["titel"] for a in schema.get("ABSCHNITTE", [])}
+    _vergleiche(abw, "ABSCHNITTE Nummern und Reihenfolge", [a["nr"] for a in schema.get("ABSCHNITTE", [])], [a["nr"] for a in soll["ABSCHNITTE"]])
     for a in soll["ABSCHNITTE"]:
         _vergleiche(abw, f"ABSCHNITTE {a['nr']} Titel", ist_abschnitte.get(a["nr"]), a["titel"])
 
     # Gewerke
     ist_gewerke = {g["code"]: g for g in schema.get("GEWERKE", [])}
-    if set(ist_gewerke) != {g["code"] for g in soll["GEWERKE"]}:
-        abw.append(f"GEWERKE: Codes {sorted(ist_gewerke)} statt {[g['code'] for g in soll['GEWERKE']]}")
+    if [g["code"] for g in schema.get("GEWERKE", [])] != [g["code"] for g in soll["GEWERKE"]]:
+        abw.append(f"GEWERKE: Codes und Reihenfolge {[g['code'] for g in schema.get('GEWERKE', [])]} statt {[g['code'] for g in soll['GEWERKE']]}")
+    for g in schema.get("GEWERKE", []):
+        erwartete_ids = [f"{g['code']}{n:02d}" for n in range(1, len(g["positionen"]) + 1)]
+        _vergleiche(abw, f"GEWERKE {g['code']} IDs", [p["id"] for p in g["positionen"]], erwartete_ids)
     for g in soll["GEWERKE"]:
         ist = ist_gewerke.get(g["code"])
         if not ist:
@@ -188,11 +192,15 @@ def pruefe(schema: dict, legacy_html: str, freigaben: list[str]) -> list[str]:
         _vergleiche(abw, f"GEWERKE {g['code']} Positionen", [p["text"] for p in ist["positionen"]], g["positionen"])
 
     _vergleiche(abw, "UNTERLAGEN", [u["text"] for u in schema.get("UNTERLAGEN", [])], soll["UNTERLAGEN"])
+    _vergleiche(abw, "UNTERLAGEN IDs", [u["id"] for u in schema.get("UNTERLAGEN", [])], [f"U{n:02d}" for n in range(1, len(soll["UNTERLAGEN"]) + 1)])
     _vergleiche(abw, "SCHLUESSEL_VORGABEN", schema.get("SCHLUESSEL_VORGABEN"), soll["SCHLUESSEL_VORGABEN"])
     _vergleiche(abw, "VERANTWORTLICH", schema.get("VERANTWORTLICH"), soll["VERANTWORTLICH"])
 
     # Felder
     ist_felder = schema.get("FELDER", {})
+    for schluessel in ist_felder:
+        if schluessel not in soll["FELDER"]:
+            abw.append(f"FELDER {schluessel}: steht im Schema, aber nicht im Altformular")
     for schluessel, f in soll["FELDER"].items():
         ist = ist_felder.get(schluessel)
         if ist is None:
@@ -212,6 +220,7 @@ def pruefe(schema: dict, legacy_html: str, freigaben: list[str]) -> list[str]:
     # Legenden und Abnahme
     _vergleiche(abw, "STATUS", schema.get("STATUS"), soll["STATUS"])
     _vergleiche(abw, "PRIORITAETEN", schema.get("PRIORITAETEN"), soll["PRIORITAETEN"])
+    _vergleiche(abw, "ENTSCHEIDE Varianten und Reihenfolge", [e["wert"] for e in schema.get("ENTSCHEIDE", [])], [e["wert"] for e in soll["ENTSCHEIDE"]])
     ist_entscheide = {e["wert"]: e for e in schema.get("ENTSCHEIDE", [])}
     for e in soll["ENTSCHEIDE"]:
         ist = ist_entscheide.get(e["wert"], {})

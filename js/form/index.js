@@ -30,11 +30,13 @@ function baueSchluesselTabelle(ctx) {
 }
 
 let aufraeumen = null;
+let lauf = 0; // zählt die Aufrufe von mountFormular: nach dem Laden gewinnt nur der jüngste
 const uhrzeit = (d) => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
 
 export async function mountFormular(host) {
   aufraeumen?.();
   aufraeumen = null;
+  const meinLauf = ++lauf;
   const db = createDb();
   let protokoll = null;
   let ladeFehler = null;
@@ -42,6 +44,29 @@ export async function mountFormular(host) {
     protokoll = await db.ladeAktuellenEntwurf();
   } catch (fehler) {
     ladeFehler = fehler;
+  }
+  if (meinLauf !== lauf) {
+    db.schliesse?.();
+    return; // ein neuerer Aufruf hat übernommen (schnelles Wechseln der Ansicht)
+  }
+  if (ladeFehler) {
+    // Nie einen neuen Entwurf über einen unlesbaren Speicher legen: der alte Entwurf bleibt unberührt.
+    db.schliesse?.();
+    const erneut = el('button', { type: 'button', class: 'primary', text: APP_TEXTE.erneutVersuchen });
+    erneut.addEventListener('click', () => {
+      host.replaceChildren();
+      mountFormular(host);
+    });
+    host.append(
+      el(
+        'div',
+        { class: 'blatt' },
+        el('h1', { text: 'Standübergabeprotokoll' }),
+        el('p', { class: 'speicherfehler', role: 'alert', text: `${APP_TEXTE.ladenFehler} ${describeError(ladeFehler)}` }),
+        erneut,
+      ),
+    );
+    return;
   }
   protokoll ??= neuesProtokoll();
 
@@ -51,7 +76,6 @@ export async function mountFormular(host) {
     fehlerBox.textContent = text;
     fehlerBox.hidden = false;
   };
-  if (ladeFehler) zeigeFehler(`Der gespeicherte Entwurf konnte nicht gelesen werden. ${describeError(ladeFehler)}`);
 
   const testMs = globalThis.__uebergabeTest?.autosaveMs; // Prüfhaken: Verzögerung für Tests verlängern
   const autosave = createAutosave({
@@ -121,7 +145,7 @@ export async function mountFormular(host) {
   const leeren = el('button', { type: 'button', class: 'ghost', text: TEXTE.knopfFormularLeeren });
   leeren.addEventListener('click', async () => {
     if (!window.confirm(TEXTE.rueckfrageLeeren)) return;
-    await autosave.flush();
+    await autosave.verwerfe(); // vorgemerkter alter Stand darf nach dem Löschen nicht wieder geschrieben werden
     const alt = ctx.protokoll;
     ctx.protokoll = neuesProtokoll();
     try {

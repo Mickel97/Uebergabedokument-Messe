@@ -257,3 +257,36 @@ test('Standardverzögerung ist 500 ms, eigene Verzögerung wird beachtet', async
   await warte();
   assert.equal(s.aufrufe.length, 1);
 });
+
+// Fund aus dem Review: «Formular leeren» darf einen vorgemerkten alten Stand nicht später wieder schreiben
+function einfacheUhr() {
+  const geplant = [];
+  return {
+    uhr: { setTimeout: (f) => geplant.push(f), clearTimeout: (id) => { geplant[id - 1] = null; } },
+    ablaufen: () => geplant.filter(Boolean).forEach((f) => f()),
+  };
+}
+
+test('verwerfe: ein vorgemerkter Stand wird weder vom Timer noch von flush gespeichert', async () => {
+  const gespeichert = [];
+  const { uhr, ablaufen } = einfacheUhr();
+  const a = createAutosave({ speichere: async (p) => { gespeichert.push(p.id); }, uhr });
+  a.geaendert({ id: 'alt' });
+  a.verwerfe();
+  ablaufen();
+  await a.flush();
+  assert.deepEqual(gespeichert, []);
+});
+
+test('verwerfe: ein gescheiterter, vorgemerkter Stand wird nicht noch einmal versucht', async () => {
+  const versuche = [];
+  const fehler = [];
+  const { uhr } = einfacheUhr();
+  const a = createAutosave({ speichere: async (p) => { versuche.push(p.id); throw new Error('voll'); }, uhr, beiFehler: (f) => fehler.push(f.message) });
+  a.geaendert({ id: 'alt' });
+  await a.flush();
+  assert.deepEqual([versuche.length, fehler.length], [1, 1]);
+  a.verwerfe();
+  await a.flush();
+  assert.equal(versuche.length, 1, 'verworfener Stand wurde erneut versucht');
+});
