@@ -1,6 +1,6 @@
 // PDF des Protokolls im Browser erzeugen: pdfmake bei Bedarf laden, Schriften und Bilder einmal lesen und über
 // das virtuelle Dateisystem übergeben (pdfmake ruft zur Laufzeit nichts ab), Dokument bauen, Blob liefern.
-import { buildDokument } from './dokument.js';
+import { buildDokument, istGedruckt } from './dokument.js';
 
 const SCHRIFTEN = ['Inter-400.ttf', 'Inter-700.ttf', 'ReemKufi-700.ttf'];
 const SCHRIFT_FAMILIEN = {
@@ -70,12 +70,43 @@ export function zaehleSeiten(daten) {
   return (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
 }
 
+const istJpeg = (b) => b.length > 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+
+function alsBytes(daten) {
+  if (Object.prototype.toString.call(daten) === '[object ArrayBuffer]') return new Uint8Array(daten);
+  if (ArrayBuffer.isView(daten)) return new Uint8Array(daten.buffer, daten.byteOffset, daten.byteLength);
+  return null;
+}
+
+// Fotos der gedruckten Mängel einmal laden (ladeFoto(id): ArrayBuffer, Uint8Array oder null) und als JPEG-Daten-URL
+// liefern. Die JPEG-Bytes gehen unverändert ins PDF. Fehlt ein Bild, scheitert das Laden oder ist es kein JPEG,
+// steht die ID in «fehlend» und das PDF zeigt an dieser Stelle den Platzhalter.
+export async function ladeFotos(protokoll, ladeFoto) {
+  const fotos = {};
+  const fehlend = [];
+  if (typeof ladeFoto !== 'function') return { fotos, fehlend };
+  const ids = [...new Set(protokoll.maengel.filter(istGedruckt).flatMap((m) => (m.fotos ?? []).map((f) => f.id)))];
+  for (const id of ids) {
+    let daten = null;
+    try {
+      daten = alsBytes(await ladeFoto(id));
+    } catch {
+      daten = null;
+    }
+    if (daten && istJpeg(daten)) fotos[id] = `data:image/jpeg;base64,${base64(daten)}`;
+    else fehlend.push(id);
+  }
+  return { fotos, fehlend };
+}
+
+// opts: { assetUrl, jetzt?, ladeFoto? }. Ohne ladeFoto erscheinen statt der Fotos Platzhalter.
 export async function erzeugePdf(protokoll, opts) {
   const start = performance.now();
   const pdfMake = await ladePdfmake();
   const assets = await ladeDateien(pdfMake, opts.assetUrl);
-  const { definition, ersetzt } = buildDokument({ protokoll, assets, zeit: opts.jetzt ?? new Date() });
+  const { fotos, fehlend } = await ladeFotos(protokoll, opts.ladeFoto);
+  const { definition, ersetzt } = buildDokument({ protokoll, assets: { ...assets, fotos }, zeit: opts.jetzt ?? new Date() });
   const blob = await pdfMake.createPdf(definition).getBlob();
   const seiten = zaehleSeiten(new Uint8Array(await blob.arrayBuffer()));
-  return { blob, bytes: blob.size, seiten, ms: Math.round(performance.now() - start), ersetzt };
+  return { blob, bytes: blob.size, seiten, ms: Math.round(performance.now() - start), ersetzt, fehlendeFotos: fehlend };
 }

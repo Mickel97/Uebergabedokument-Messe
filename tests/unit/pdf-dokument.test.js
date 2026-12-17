@@ -1,13 +1,14 @@
 // PDF-Dokument (Phase 2, Task 2): Textaufbereitung und Aufbau der Dokumentbeschreibung für pdfmake, ohne Browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beispielProtokoll, extremProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
-import { ABSCHNITTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
+import { beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
+import { FOTO_JPEGS, fotoBytes, fotoDatenUrl, fotoNummer } from '../fixtures/fotos.js';
+import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
 import { fuegeZeileHinzu, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
-import { mm } from '../../js/pdf/masse.js';
-import { buildDokument } from '../../js/pdf/dokument.js';
-import { zaehleSeiten } from '../../js/pdf/erzeuge.js';
+import { FARBE, FOTO, mm } from '../../js/pdf/masse.js';
+import { buildDokument, istGedruckt } from '../../js/pdf/dokument.js';
+import { ladeFotos, zaehleSeiten } from '../../js/pdf/erzeuge.js';
 
 const ASSETS = {
   briefbogen: 'data:image/jpeg;base64,AAAA',
@@ -392,4 +393,184 @@ test('buildDokument: unbrauchbare Unterschrift bricht nicht ab, das Feld bleibt 
     assert.equal(ergebnis.definition.images.sigK, undefined, bild);
     assert.equal(ergebnis.definition.images.sigE, UNTERSCHRIFT_PNG);
   }
+});
+
+// ---------- Fotos (Phase 3, Task 3) ----------
+
+const FOTO_FEHLT = APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar';
+// assets.fotos für alle Fotos eines Protokolls (oder nur für die angegebenen IDs)
+const fotoAssets = (p, nur) => Object.fromEntries(p.maengel.flatMap((m) => m.fotos ?? [])
+  .filter((f) => !nur || nur.includes(f.id)).map((f) => [f.id, fotoDatenUrl(fotoNummer(f.id))]));
+const mitFotos = (p, fotos = fotoAssets(p)) => bau(p, { ...ASSETS, fotos });
+const fotoZeilen = (def, nr) => knoten(mitId(def, `mangel-${nr}`)).filter((k) => typeof k.id === 'string' && k.id.startsWith(`mangel-${nr}-fotos-`));
+const fotoBilder = (def) => Object.keys(def.images).filter((k) => k.startsWith('foto:'));
+
+test('Fotos: 0, 1, 3, 4 und 10 Fotos stehen in Zeilen zu höchstens 3 mit gleicher Zellenbreite', () => {
+  const anzahlen = [0, 1, 3, 4, 10];
+  const p = fotoProtokoll(anzahlen);
+  const { definition } = mitFotos(p);
+  anzahlen.forEach((anzahl, i) => {
+    const zeilen = fotoZeilen(definition, i + 1);
+    assert.equal(zeilen.length, Math.ceil(anzahl / 3), `Mangel ${i + 1}: Zeilen`);
+    assert.deepEqual(zeilen.map((z) => z.columns.length), Array.from({ length: Math.ceil(anzahl / 3) }, (_, z) => Math.min(3, anzahl - 3 * z)));
+    for (const z of zeilen) {
+      assert.equal(z.unbreakable, true, 'Fotozeile bleibt zusammen');
+      assert.equal(z.columnGap, FOTO.abstand);
+      const breiten = z.columns.map((c) => c.width);
+      assert.ok(breiten.every((b) => typeof b === 'number' && Math.abs(b - breiten[0]) < 1e-9), 'gleiche Zellenbreite');
+    }
+  });
+  // Zellenbreite für alle Mängel gleich, drei Zellen mit Abständen passen genau in die Karte
+  const alle = anzahlen.flatMap((_, i) => fotoZeilen(definition, i + 1)).flatMap((z) => z.columns.map((c) => c.width));
+  assert.ok(alle.every((b) => Math.abs(b - alle[0]) < 1e-9));
+  const innen = mitId(definition, 'mangel-2').table.widths[0];
+  assert.ok(3 * alle[0] + 2 * FOTO.abstand <= innen + 1e-6, `${3 * alle[0] + 2 * FOTO.abstand} > ${innen}`);
+  assert.ok(3 * alle[0] + 2 * FOTO.abstand > innen - 1, 'Zellen nutzen die Breite');
+  assert.equal(fotoBilder(definition).length, 18);
+});
+
+test('Fotos: jedes Bild einmal in definition.images unter seiner Foto-ID, eingepasst und nie verzerrt', () => {
+  const p = fotoProtokoll([4, 2]);
+  const fotos = fotoAssets(p);
+  const { definition } = mitFotos(p, fotos);
+  assert.deepEqual(fotoBilder(definition).sort(), Object.keys(fotos).map((id) => `foto:${id}`).sort());
+  for (const [id, url] of Object.entries(fotos)) assert.equal(definition.images[`foto:${id}`], url);
+  const bilder = knoten(definition.content).filter((k) => typeof k.image === 'string' && k.image.startsWith('foto:'));
+  assert.equal(bilder.length, 6, 'jedes Foto genau einmal im Inhalt');
+  for (const b of bilder) {
+    assert.ok(Array.isArray(b.fit) && b.fit.length === 2, 'fit');
+    assert.equal(b.width, undefined, 'keine feste Breite (sonst verzerrt)');
+    assert.equal(b.height, undefined, 'keine feste Höhe (sonst verzerrt)');
+    assert.ok(b.fit[1] <= FOTO.maxHoehe + 1e-9 && FOTO.maxHoehe <= mm(55) + 1e-9, 'höchstens 55 mm hoch');
+  }
+  // Querformat: volle Zellenbreite, Hochformat: begrenzt durch die Höhe
+  const zelle = fotoZeilen(definition, 1)[0].columns[0].width;
+  assert.ok(bilder.every((b) => Math.abs(b.fit[0] - zelle) < 1e-9));
+});
+
+test('Fotos: Bildunterschriften stehen klein und grau unter dem Bild, leere fallen weg', () => {
+  const p = fotoProtokoll([3]);
+  p.maengel[0].fotos[1].bildtext = '';
+  p.maengel[0].fotos[2].bildtext = 'Sehr lange Bildunterschrift '.repeat(8) + 'X'.repeat(70);
+  const { definition } = mitFotos(p);
+  const zelle = fotoZeilen(definition, 1)[0].columns;
+  const t0 = texte(zelle[0]);
+  assert.ok(t0.includes('Bildtext 1'));
+  const unterschrift = knoten(zelle[0]).find((k) => k.text === 'Bildtext 1');
+  assert.equal(unterschrift.fontSize, FOTO.bildtext);
+  assert.equal(FOTO.bildtext, 7.5);
+  assert.equal(unterschrift.color, FARBE.grau);
+  const stapel = zelle[0].stack;
+  assert.ok(stapel.findIndex((k) => k.image) < stapel.findIndex((k) => k === unterschrift), 'unter dem Bild');
+  assert.deepEqual(texte(zelle[1]).filter((s) => s.trim()), [], 'leere Bildunterschrift erscheint nicht');
+  assert.ok(texte(zelle[2]).some((s) => s.includes('X'.repeat(70))), 'lange Bildunterschrift vollständig');
+});
+
+test('Fotos: fehlendes oder unbrauchbares Bild ergibt den Platzhalter, das PDF bricht nicht ab', () => {
+  const p = fotoProtokoll([3]);
+  const fotos = fotoAssets(p, ['foto-1']);
+  fotos['foto-3'] = 'data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAA'; // PNG-Bytes als JPEG ausgegeben
+  const { definition } = mitFotos(p, fotos);
+  assert.deepEqual(fotoBilder(definition), ['foto:foto-1']);
+  const zellen = fotoZeilen(definition, 1)[0].columns;
+  assert.ok(!texte(zellen[0]).includes(FOTO_FEHLT));
+  for (const z of [zellen[1], zellen[2]]) {
+    assert.ok(texte(z).includes(FOTO_FEHLT), 'Platzhalter');
+    assert.ok(!knoten(z).some((k) => k.image), 'kein Bild');
+  }
+  assert.ok(texte(zellen[1]).includes('Bildtext 2'), 'Bildunterschrift bleibt');
+  // ohne assets.fotos: nur Platzhalter
+  const ohne = bau(p).definition;
+  assert.deepEqual(fotoBilder(ohne), []);
+  assert.equal(texte(mitId(ohne, 'mangel-1')).filter((s) => s === FOTO_FEHLT).length, 3);
+});
+
+test('Fotos: ein Mangel nur mit einem Foto wird gedruckt, ohne Foto nicht', () => {
+  const p = leeresProtokoll();
+  const a = fuegeZeileHinzu(p, 'maengel');
+  const b = fuegeZeileHinzu(p, 'maengel');
+  a.fotos = [{ id: 'foto-1', bytes: fotoBytes(1).length, breite: 800, hoehe: 600, bildtext: '' }];
+  b.fotos = [];
+  assert.equal(istGedruckt(a), true);
+  assert.equal(istGedruckt(b), false);
+  assert.equal(istGedruckt({ ...b, fotos: undefined }), false);
+  const { definition } = mitFotos(p);
+  assert.ok(mitId(definition, 'mangel-1'));
+  assert.equal(mitId(definition, 'mangel-2'), undefined);
+  assert.equal(mitId(definition, 'keine-maengel'), undefined);
+  assert.deepEqual(fotoBilder(definition), ['foto:foto-1']);
+});
+
+test('Fotos: Mängelkarte bleibt bis zu einer Fotozeile zusammen, mit mehr Fotozeilen nicht', () => {
+  const { definition } = mitFotos(fotoProtokoll([0, 3, 4]));
+  assert.equal(mitId(definition, 'mangel-1').unbreakable, true);
+  assert.equal(mitId(definition, 'mangel-2').unbreakable, true);
+  assert.equal(mitId(definition, 'mangel-3').unbreakable, false);
+});
+
+test('Fotos: Zeichen ausserhalb der Schrift in Bildunterschriften werden gemeldet, Eingaben bleiben unverändert', () => {
+  const p = fotoProtokoll([1]);
+  p.maengel[0].fotos[0].bildtext = 'Riss 😀 links';
+  const fotos = fotoAssets(p);
+  const vorher = JSON.stringify(p);
+  const vorherFotos = JSON.stringify(fotos);
+  const { definition, ersetzt } = mitFotos(p, fotos);
+  assert.deepEqual(ersetzt, ['😀']);
+  assert.ok(texte(mitId(definition, 'mangel-1')).includes('Riss ? links'));
+  assert.equal(JSON.stringify(p), vorher);
+  assert.equal(JSON.stringify(fotos), vorherFotos);
+});
+
+test('Fotos: Mängel ohne Feld «fotos» (alte Datensätze) und gleiche Foto-ID zweimal brechen nicht ab', () => {
+  const p = beispielProtokoll();
+  for (const m of p.maengel) delete m.fotos;
+  assert.doesNotThrow(() => bau(p));
+  const q = fotoProtokoll([1]);
+  q.maengel[1].fotos = [{ ...q.maengel[0].fotos[0] }];
+  const { definition } = mitFotos(q);
+  assert.deepEqual(fotoBilder(definition), ['foto:foto-1']);
+});
+
+// ---------- erzeuge.js: Fotos laden ----------
+
+test('ladeFotos lädt jedes Foto der gedruckten Mängel einmal und liefert JPEG-Daten-URLs', async () => {
+  const p = fotoProtokoll([2, 1]);
+  p.maengel[1].fotos.push({ ...p.maengel[0].fotos[0] }); // gleiche ID zweimal
+  const leer = fuegeZeileHinzu(p, 'maengel');
+  leer.fotos = []; // leerer Mangel ohne Fotos
+  const aufrufe = [];
+  const { fotos, fehlend } = await ladeFotos(p, async (id) => {
+    aufrufe.push(id);
+    const n = fotoNummer(id);
+    return n === 2 ? fotoBytes(n).buffer : fotoBytes(n); // ArrayBuffer und Uint8Array
+  });
+  assert.deepEqual(aufrufe.sort(), ['foto-1', 'foto-2', 'foto-3']);
+  assert.deepEqual(fehlend, []);
+  for (const id of ['foto-1', 'foto-2', 'foto-3']) assert.equal(fotos[id], fotoDatenUrl(fotoNummer(id)));
+});
+
+test('ladeFotos: fehlendes, fehlerhaftes oder fremdes Bild wird als fehlend gemeldet, ohne Rückruf keine Fotos', async () => {
+  const p = fotoProtokoll([4]);
+  const { fotos, fehlend } = await ladeFotos(p, async (id) => {
+    if (id === 'foto-1') return null;
+    if (id === 'foto-2') throw new Error('Speicher nicht lesbar');
+    if (id === 'foto-3') return new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]);
+    return fotoBytes(4);
+  });
+  assert.deepEqual(Object.keys(fotos), ['foto-4']);
+  assert.deepEqual(fehlend.sort(), ['foto-1', 'foto-2', 'foto-3']);
+  assert.deepEqual(await ladeFotos(p, undefined), { fotos: {}, fehlend: [] });
+  assert.equal(FOTO_JPEGS.length, 3);
+});
+
+test('Fotos: Platzhalter hat die Grösse des eingepassten Fotos', () => {
+  const p = fotoProtokoll([3]);
+  const { definition } = bau(p); // ohne Bilder: drei Platzhalter
+  const [quer, hoch, quadrat] = fotoZeilen(definition, 1)[0].columns;
+  const zelle = quer.width;
+  const rahmen = (spalte) => knoten(spalte).find((k) => k.table && k.table.heights);
+  const masse = (spalte) => ({ b: rahmen(spalte).table.widths[0] + 2 * 0.75, h: rahmen(spalte).table.heights[0] + 2 * 0.75 });
+  assert.ok(Math.abs(masse(quer).b - zelle) < 1e-6 && Math.abs(masse(quer).h - zelle * 0.75) < 1e-6, 'Querformat 4:3 volle Breite');
+  assert.ok(Math.abs(masse(hoch).h - FOTO.maxHoehe) < 1e-6 && Math.abs(masse(hoch).b - FOTO.maxHoehe * 0.75) < 1e-6, 'Hochformat durch die Höhe begrenzt');
+  assert.ok(Math.abs(masse(quadrat).b - zelle) < 1e-6 && Math.abs(masse(quadrat).h - zelle) < 1e-6, 'Quadrat');
 });

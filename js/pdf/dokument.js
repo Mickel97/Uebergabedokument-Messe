@@ -6,10 +6,10 @@ import {
 import { istBrauchbaresBild } from '../bild.js';
 import { mangelHatInhalt, zaehler } from '../protokoll.js';
 import {
-  abschnittKopf, auswahlpunkt, beigeBlock, feld, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
+  abschnittKopf, auswahlpunkt, beigeBlock, feld, fotoZeile, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
   ohneRahmenLayout, prioMarke, raster, zeilenabstand, zwischentitel,
 } from './bausteine.js';
-import { ABSTAND, DECKKRAFT, FARBE, INHALT, LOGO, PT, RAND, SEITE, px } from './masse.js';
+import { ABSTAND, DECKKRAFT, FARBE, FOTO, INHALT, LOGO, PT, RAND, SEITE, px } from './masse.js';
 import { formatDatum, formatZeit } from '../format.js';
 import { gross, textSammler } from './text.js';
 
@@ -18,6 +18,13 @@ const ENTWURF = APP_TEXTE.entwurfHinweis;
 const KEINE_MAENGEL = APP_TEXTE.keineMaengel;
 const KEINE_NACHBESTELLUNGEN = TEXTE.keineNachbestellungen;
 const MANGEL = STATUS.find((s) => s.wert === 'warn').label;
+// Übergang bis zur Zusammenführung mit Phase 3, Task 1: dann kommen beide Texte nur aus dem Schema
+const FOTOS_TITEL = APP_TEXTE.fotosTitel ?? 'Fotos';
+const FOTO_FEHLT = APP_TEXTE.fotoFehlt ?? 'Foto nicht verfügbar';
+
+// Wird der Mangel gedruckt? Wie mangelHatInhalt, dazu zählt ein Foto als Inhalt.
+// Übergang: nach der Zusammenführung mit Phase 3, Task 1 enthält mangelHatInhalt die Foto-Regel selbst.
+export const istGedruckt = (m) => mangelHatInhalt(m) || m.fotos?.length > 0;
 
 const abschnitt = Object.fromEntries(ABSCHNITTE.map((a) => [a.id, a]));
 const kopf = (id) => abschnittKopf(abschnitt[id].nr, abschnitt[id].titel);
@@ -170,30 +177,50 @@ function gewerkName(code) {
   return g ? `${g.code} ${g.titel}` : code;
 }
 
-function mangelKarte(m, nummer, t) {
+// Fotos des Mangels unter den Feldern, in Zeilen zu höchstens FOTO.proZeile. bild(id): Schlüssel in images oder null.
+function mangelFotos(m, nummer, t, bild, innen) {
+  const fotos = Array.isArray(m.fotos) ? m.fotos : [];
+  if (!fotos.length) return [];
+  const zellen = fotos.map((f) => ({ bild: bild(f.id), breite: f.breite, hoehe: f.hoehe, bildtext: t(f.bildtext).trim() }));
+  const zeilen = [];
+  for (let i = 0; i < zellen.length; i += FOTO.proZeile) {
+    zeilen.push(fotoZeile(zellen.slice(i, i + FOTO.proZeile), {
+      id: `mangel-${nummer}-fotos-${zeilen.length + 1}`, breite: innen, fehlt: FOTO_FEHLT, letzte: i + FOTO.proZeile >= zellen.length,
+    }));
+  }
+  // Beschriftung bleibt bei der ersten Fotozeile
+  return [{ stack: [label(FOTOS_TITEL), zeilen[0]], unbreakable: true }, ...zeilen.slice(1)];
+}
+
+function mangelKarte(m, nummer, t, bild) {
   const innen = INHALT - px(4) - px(1) - 2 * px(14);
   const z = (k, wert, spanne, inhalt) => ({ titel: MANGEL_FELDER[k], wert, spanne, inhalt });
   const prio = PRIORITAETEN.some((pr) => pr.nr === m.prio) ? m.prio : '';
   const text = t(m.text);
-  return karte([
-    { text: gross(`${MANGEL} ${nummer}`), font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.violett, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(10)] },
-    ...raster([
-      [z('gewerk', t(gewerkName(m.gewerk)), 4), z('ort', t(m.ort), 8)],
-      [z('text', text, 12)],
-      [z('prio', prio, 4, prio ? { stack: [prioMarke(prio)], margin: [0, px(3), 0, 0] } : undefined), z('frist', t(m.frist), 4), z('verantw', t(m.verantw), 4)],
-      [z('erledigt', t(m.erledigt), 4), z('visum', t(m.visum), 4)],
-    ], innen),
-  ], {
+  const fotos = mangelFotos(m, nummer, t, bild, innen);
+  const titel = { text: gross(`${MANGEL} ${nummer}`), font: 'ReemKufi', fontSize: PT.zwischentitel, color: FARBE.violett, characterSpacing: 0.05 * PT.zwischentitel, margin: [0, 0, 0, px(10)] };
+  const felder = raster([
+    [z('gewerk', t(gewerkName(m.gewerk)), 4), z('ort', t(m.ort), 8)],
+    [z('text', text, 12)],
+    [z('prio', prio, 4, prio ? { stack: [prioMarke(prio)], margin: [0, px(3), 0, 0] } : undefined), z('frist', t(m.frist), 4), z('verantw', t(m.verantw), 4)],
+    [z('erledigt', t(m.erledigt), 4), z('visum', t(m.visum), 4)],
+  ], innen);
+  const kurz = text.length < ZUSAMMENHALTEN_BIS && text.split('\n').length < 25;
+  // Läuft die Karte über die Seite, steht der Titel nie allein: bei kurzer Beschreibung bleiben Titel und alle Felder
+  // zusammen, sonst Titel und erste Feldzeile
+  const kopfteil = kurz ? [{ stack: [titel, ...felder], unbreakable: true }] : [{ stack: [titel, felder[0]], unbreakable: true }, ...felder.slice(1)];
+  return karte([...kopfteil, ...fotos], {
     id: `mangel-${nummer}`, links: px(4), linksFarbe: FARBE.schwarz, margin: [0, px(12), 0, 0],
-    unbreakable: text.length < ZUSAMMENHALTEN_BIS && text.split('\n').length < 25,
+    // mit mehr als einer Fotozeile darf die Karte über die Seite laufen, jede Fotozeile bleibt zusammen
+    unbreakable: kurz && fotos.length <= 1,
   });
 }
 
-function maengel(p, t) {
+function maengel(p, t, bild) {
   const legende = prioLegende();
-  const gefuellt = p.maengel.filter(mangelHatInhalt); // leere Mängel fallen weg wie leere Nachbestellungen
+  const gefuellt = p.maengel.filter(istGedruckt); // leere Mängel fallen weg wie leere Nachbestellungen
   if (!gefuellt.length) return [mitKopf(kopf('maengel'), legende, { id: 'keine-maengel', text: KEINE_MAENGEL, color: FARBE.grau, margin: [0, px(4), 0, 0] })];
-  const karten = gefuellt.map((m, i) => mangelKarte(m, i + 1, t));
+  const karten = gefuellt.map((m, i) => mangelKarte(m, i + 1, t, bild));
   // Kopf, Legende und erste Karte zusammen; ist die erste Karte zu lang, bleibt nur die Legende beim Kopf
   return karten[0].unbreakable ? [mitKopf(kopf('maengel'), legende, karten[0]), ...karten.slice(1)] : [mitKopf(kopf('maengel'), legende), ...karten];
 }
@@ -336,6 +363,13 @@ export function buildDokument({ protokoll, assets, zeit = new Date() }) {
     images.sigK = sig.K;
     bilder.K = 'sigK';
   }
+  // Fotos: nur brauchbare JPEG- oder PNG-Daten-URLs, jedes Foto einmal unter «foto:<id>»
+  const fotoBild = (id) => {
+    const url = assets.fotos?.[id];
+    if (typeof id !== 'string' || !istBrauchbaresBild(url)) return null;
+    images[`foto:${id}`] = url;
+    return `foto:${id}`;
+  };
 
   const teilKontakte = kontakte(p, t);
   const content = [
@@ -364,7 +398,7 @@ export function buildDokument({ protokoll, assets, zeit = new Date() }) {
 
     mitKopf(kopf('unterlagen'), ...unterlagen(p, t)),
 
-    ...maengel(p, t),
+    ...maengel(p, t, fotoBild),
     ...nachbestellungen(p, t),
     ...abnahme(p, t),
     unterschriften(p, t, bilder),

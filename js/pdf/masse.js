@@ -68,3 +68,10 @@ export const ABSTAND = {
   feldLabel: px(5), // .f gap
   gewerk: px(6), // .gewerk margin-top
 };
+
+// Fotos im Mangel: höchstens 3 pro Zeile, gleiche Zellenbreite für alle Zeilen, Bild in die Zelle eingepasst und
+// höchstens 55 mm hoch, Bildunterschrift 7.5 pt (wie --s 10 px) grau darunter.
+export const FOTO = { proZeile: 3, abstand: px(10), maxHoehe: mm(55), bildtext: px(10), zeile: px(10), bildtextAbstand: px(3) };
+
+// Zellenbreite aus der verfügbaren Breite: drei Zellen und zwei Abstände füllen sie genau
+export const fotoZelle = (breite) => (breite - (FOTO.proZeile - 1) * FOTO.abstand) / FOTO.proZeile;
