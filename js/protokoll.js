@@ -1,0 +1,165 @@
+// Zustand des Protokolls: reine Funktionen ohne DOM. Sie verändern das übergebene Protokoll und geben es zurück
+// (bei Hinzufügen einer Zeile die neue Zeile). Unbekannte Schlüssel werfen einen Fehler, damit Tippfehler auffallen.
+import { FELDER, GEWERKE, SCHEMA_VERSION, SCHLUESSEL_VORGABEN, UNTERLAGEN } from './schema.js';
+
+const STATUSWERTE = ['ok', 'warn', 'na', ''];
+const FELDSCHLUESSEL = new Set([...Object.keys(FELDER), 'entscheid', 'neuer_termin']);
+const POSITIONEN = new Set(GEWERKE.flatMap((g) => g.positionen.map((p) => p.id)));
+const UNTERLAGEN_IDS = new Set(UNTERLAGEN.map((u) => u.id));
+
+let laufnummer = 0;
+function standardId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  laufnummer += 1;
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${laufnummer}`;
+}
+
+export function neuerMangel(erzeugeId = standardId) {
+  return { id: erzeugeId(), gewerk: '', ort: '', text: '', prio: '', frist: '', verantw: 'EVENOMENT AG', erledigt: '', visum: '' };
+}
+
+const ZEILEN = {
+  anw: (id) => ({ id, name: '', firma: '', funktion: '' }),
+  keys: (id) => ({ id, bez: '', anz: '', bem: '' }),
+  nachbest: (id) => ({ id, was: '', menge: '', bis: '', durch: '' }),
+  maengel: (id) => neuerMangel(() => id),
+};
+
+function pruefeGewerk(code) {
+  if (!GEWERKE.some((g) => g.code === code)) throw new Error(`Unbekanntes Gewerk: ${code}`);
+}
+
+export function neuesProtokoll({ jetzt = new Date(), erzeugeId = standardId } = {}) {
+  const zeit = jetzt.toISOString();
+  return {
+    id: erzeugeId(),
+    schema: SCHEMA_VERSION,
+    status: 'entwurf',
+    createdAt: zeit,
+    updatedAt: zeit,
+    fields: {},
+    check: {},
+    notes: {},
+    extra: {},
+    anw: [ZEILEN.anw(erzeugeId()), ZEILEN.anw(erzeugeId())],
+    keys: SCHLUESSEL_VORGABEN.map((bez) => ({ ...ZEILEN.keys(erzeugeId()), bez })),
+    unterlagen: {},
+    maengel: [],
+    nachbest: [ZEILEN.nachbest(erzeugeId())],
+    sigK: null,
+    sigE: null,
+  };
+}
+
+export function aktualisiereZeit(p, jetzt = new Date()) {
+  p.updatedAt = jetzt.toISOString();
+  return p;
+}
+
+export function setzeFeld(p, schluessel, wert) {
+  if (!FELDSCHLUESSEL.has(schluessel)) throw new Error(`Unbekanntes Feld: ${schluessel}`);
+  p.fields[schluessel] = wert;
+  return p;
+}
+
+export function setzeStatus(p, positionsId, wert) {
+  if (!POSITIONEN.has(positionsId)) throw new Error(`Unbekannte Position: ${positionsId}`);
+  if (!STATUSWERTE.includes(wert)) throw new Error(`Unbekannter Status: ${wert}`);
+  if (wert === '') delete p.check[positionsId];
+  else p.check[positionsId] = wert;
+  return p;
+}
+
+// «Alle i.O.» und «Alle n.A.»: ändert nur Positionen ohne Status, gesetzte Status (auch Mängel) bleiben.
+export function setzeAlle(p, code, wert) {
+  pruefeGewerk(code);
+  if (wert !== 'ok' && wert !== 'na') throw new Error(`Unbekannter Status: ${wert}`);
+  for (const pos of GEWERKE.find((g) => g.code === code).positionen) {
+    if (!p.check[pos.id]) p.check[pos.id] = wert;
+  }
+  for (const e of p.extra[code] ?? []) {
+    if (e.name && !e.v) e.v = wert;
+  }
+  return p;
+}
+
+export function fuegeExtraHinzu(p, code) {
+  pruefeGewerk(code);
+  const zeile = { id: standardId(), name: '', v: '' };
+  (p.extra[code] ??= []).push(zeile);
+  return zeile;
+}
+
+export function setzeExtra(p, code, id, teil) {
+  pruefeGewerk(code);
+  const zeile = (p.extra[code] ?? []).find((e) => e.id === id);
+  if (!zeile) throw new Error(`Unbekannte eigene Position: ${id}`);
+  if ('v' in teil && !STATUSWERTE.includes(teil.v)) throw new Error(`Unbekannter Status: ${teil.v}`);
+  if ('name' in teil) zeile.name = teil.name;
+  if ('v' in teil) zeile.v = teil.v;
+  return p;
+}
+
+export function entferneExtra(p, code, id) {
+  pruefeGewerk(code);
+  p.extra[code] = (p.extra[code] ?? []).filter((e) => e.id !== id);
+  return p;
+}
+
+export function setzeBemerkung(p, code, text) {
+  pruefeGewerk(code);
+  p.notes[code] = text;
+  return p;
+}
+
+// Zähler eines Gewerks wie im Altformular: «3/9», «3/9, 1 Mangel», «3/9, 2 Mängel». Eigene Positionen zählen nur mit Name oder Status.
+export function zaehler(p, code) {
+  pruefeGewerk(code);
+  const gewerk = GEWERKE.find((g) => g.code === code);
+  const werte = gewerk.positionen
+    .map((pos) => p.check[pos.id] || '')
+    .concat((p.extra[code] ?? []).filter((e) => e.name || e.v).map((e) => e.v || ''));
+  const fertig = werte.filter(Boolean).length;
+  const maengel = werte.filter((v) => v === 'warn').length;
+  const text = `${fertig}/${werte.length}${maengel ? `, ${maengel} ${maengel === 1 ? 'Mangel' : 'Mängel'}` : ''}`;
+  return { fertig, gesamt: werte.length, maengel, text, hatMangel: maengel > 0 };
+}
+
+export function setzeUnterlage(p, id, an) {
+  if (!UNTERLAGEN_IDS.has(id)) throw new Error(`Unbekannte Unterlage: ${id}`);
+  if (an) p.unterlagen[id] = true;
+  else delete p.unterlagen[id];
+  return p;
+}
+
+function pruefeListe(liste) {
+  if (!Object.hasOwn(ZEILEN, liste)) throw new Error(`Unbekannte Liste: ${liste}`);
+}
+
+export function fuegeZeileHinzu(p, liste) {
+  pruefeListe(liste);
+  const zeile = ZEILEN[liste](standardId());
+  p[liste].push(zeile);
+  return zeile;
+}
+
+export function setzeZeile(p, liste, id, feld, wert) {
+  pruefeListe(liste);
+  const zeile = p[liste].find((z) => z.id === id);
+  if (!zeile) throw new Error(`Unbekannte Zeile: ${id}`);
+  if (feld === 'id' || !(feld in zeile)) throw new Error(`Unbekanntes Feld: ${feld}`);
+  zeile[feld] = wert;
+  return p;
+}
+
+export function entferneZeile(p, liste, id) {
+  pruefeListe(liste);
+  p[liste] = p[liste].filter((z) => z.id !== id);
+  return p;
+}
+
+export function setzeUnterschrift(p, art, dataUrl) {
+  if (art !== 'K' && art !== 'E') throw new Error(`Unbekannte Unterschrift: ${art}`);
+  p[`sig${art}`] = dataUrl;
+  return p;
+}

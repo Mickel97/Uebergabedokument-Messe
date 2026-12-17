@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  aktualisiereZeit, entferneExtra, entferneZeile, fuegeExtraHinzu, fuegeZeileHinzu, neuerMangel, neuesProtokoll,
+  setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile, zaehler,
+} from '../../js/protokoll.js';
+
+const JETZT = new Date('2026-12-17T10:00:00.000Z');
+const zaehlId = () => {
+  let n = 0;
+  return () => `id${++n}`;
+};
+const neu = () => neuesProtokoll({ jetzt: JETZT, erzeugeId: zaehlId() });
+
+test('neues Protokoll: Entwurf mit Vorgaben aus dem Altformular', () => {
+  const p = neu();
+  assert.equal(p.status, 'entwurf');
+  assert.equal(p.schema, 1);
+  assert.equal(p.createdAt, JETZT.toISOString());
+  assert.equal(p.updatedAt, JETZT.toISOString());
+  assert.equal(p.anw.length, 2);
+  assert.deepEqual(p.anw[0], { id: p.anw[0].id, name: '', firma: '', funktion: '' });
+  assert.deepEqual(p.keys.map((k) => k.bez), ['Reduit / Kabine', 'Theke', 'Vitrine', 'Schrank']);
+  assert.ok(p.keys.every((k) => k.anz === '' && k.bem === ''));
+  assert.equal(p.nachbest.length, 1);
+  assert.deepEqual(p.maengel, []);
+  assert.equal(p.sigK, null);
+  assert.equal(p.sigE, null);
+});
+
+test('Zähler: erledigte Positionen und Mängel wie im Altformular', () => {
+  const p = neu();
+  assert.deepEqual(zaehler(p, 'A'), { fertig: 0, gesamt: 9, maengel: 0, text: '0/9', hatMangel: false });
+  setzeStatus(p, 'A01', 'ok');
+  setzeStatus(p, 'A02', 'ok');
+  setzeStatus(p, 'A03', 'na');
+  assert.equal(zaehler(p, 'A').text, '3/9');
+  setzeStatus(p, 'A04', 'warn');
+  assert.deepEqual(zaehler(p, 'A'), { fertig: 4, gesamt: 9, maengel: 1, text: '4/9, 1 Mangel', hatMangel: true });
+  setzeStatus(p, 'A05', 'warn');
+  assert.equal(zaehler(p, 'A').text, '5/9, 2 Mängel');
+});
+
+test('Status zurücknehmen: leerer Wert zählt wieder als offen', () => {
+  const p = neu();
+  setzeStatus(p, 'B01', 'ok');
+  setzeStatus(p, 'B01', '');
+  assert.equal(zaehler(p, 'B').fertig, 0);
+});
+
+test('«Alle i.O.» lässt einen erfassten Mangel stehen und setzt die übrigen offenen Positionen', () => {
+  const p = neu();
+  setzeStatus(p, 'A02', 'warn');
+  setzeAlle(p, 'A', 'ok');
+  assert.equal(p.check.A02, 'warn');
+  assert.equal(p.check.A01, 'ok');
+  assert.equal(p.check.A09, 'ok');
+  assert.equal(zaehler(p, 'A').text, '9/9, 1 Mangel');
+});
+
+test('«Alle n.A.» ändert bereits gesetzte Status nicht', () => {
+  const p = neu();
+  setzeStatus(p, 'C01', 'ok');
+  setzeAlle(p, 'C', 'na');
+  assert.equal(p.check.C01, 'ok');
+  assert.equal(p.check.C02, 'na');
+});
+
+test('eigene Positionen: leere zählen nicht, benannte zählen zum Gesamt, mit Status zu fertig', () => {
+  const p = neu();
+  const zeile = fuegeExtraHinzu(p, 'A');
+  assert.deepEqual(zeile, { id: zeile.id, name: '', v: '' });
+  assert.equal(zaehler(p, 'A').gesamt, 9);
+  setzeExtra(p, 'A', zeile.id, { name: 'Stützen' });
+  assert.deepEqual([zaehler(p, 'A').fertig, zaehler(p, 'A').gesamt], [0, 10]);
+  setzeExtra(p, 'A', zeile.id, { v: 'ok' });
+  assert.deepEqual([zaehler(p, 'A').fertig, zaehler(p, 'A').gesamt], [1, 10]);
+  entferneExtra(p, 'A', zeile.id);
+  assert.deepEqual([zaehler(p, 'A').fertig, zaehler(p, 'A').gesamt], [0, 9]);
+});
+
+test('«Alle i.O.» setzt benannte eigene Positionen ohne Status, nie unbenannte', () => {
+  const p = neu();
+  const benannt = fuegeExtraHinzu(p, 'D');
+  const leer = fuegeExtraHinzu(p, 'D');
+  setzeExtra(p, 'D', benannt.id, { name: 'Spot Theke' });
+  setzeAlle(p, 'D', 'ok');
+  assert.equal(p.extra.D.find((e) => e.id === benannt.id).v, 'ok');
+  assert.equal(p.extra.D.find((e) => e.id === leer.id).v, '');
+});
+
+test('neuer Mangel: keine vorgewählte Priorität, Verantwortlich EVENOMENT AG', () => {
+  const m = neuerMangel(zaehlId());
+  assert.equal(m.prio, '');
+  assert.equal(m.verantw, 'EVENOMENT AG');
+  assert.deepEqual(Object.keys(m).sort(), ['erledigt', 'frist', 'gewerk', 'id', 'ort', 'prio', 'text', 'verantw', 'visum']);
+});
+
+test('Zeilen: hinzufügen, ändern, nur die Zeile mit der ID entfernen', () => {
+  const p = neu();
+  const zeile = fuegeZeileHinzu(p, 'keys');
+  setzeZeile(p, 'keys', zeile.id, 'bez', 'Büro');
+  assert.equal(p.keys.at(-1).bez, 'Büro');
+  const vorher = p.keys.length;
+  entferneZeile(p, 'keys', p.keys[0].id);
+  assert.equal(p.keys.length, vorher - 1);
+  assert.equal(p.keys.at(-1).bez, 'Büro');
+  const mangel = fuegeZeileHinzu(p, 'maengel');
+  assert.equal(mangel.prio, '');
+  assert.equal(p.maengel.length, 1);
+});
+
+test('IDs neu erzeugter Zeilen sind eindeutig', () => {
+  const p = neuesProtokoll({ jetzt: JETZT });
+  const ids = [];
+  for (let i = 0; i < 5; i++) {
+    ids.push(fuegeZeileHinzu(p, 'maengel').id, fuegeZeileHinzu(p, 'nachbest').id, fuegeExtraHinzu(p, 'B').id);
+  }
+  assert.equal(new Set([...ids, ...p.anw.map((a) => a.id), ...p.keys.map((k) => k.id)]).size, ids.length + p.anw.length + p.keys.length);
+});
+
+test('unbekannte Position, Liste, Feld oder Gewerk werfen einen Fehler (Tippfehler fallen auf)', () => {
+  const p = neu();
+  assert.throws(() => setzeStatus(p, 'Z99', 'ok'), /Position/);
+  assert.throws(() => setzeStatus(p, 'A01', 'vielleicht'), /Status/);
+  assert.throws(() => fuegeZeileHinzu(p, 'gewerke'), /Liste/);
+  assert.throws(() => setzeFeld(p, 'halllle', 'x'), /Feld/);
+  assert.throws(() => setzeAlle(p, 'Q', 'ok'), /Gewerk/);
+  assert.throws(() => setzeUnterschrift(p, 'X', 'data:image/png;base64,AAAA'), /Unterschrift/);
+});
+
+test('Felder, Unterlagen, Bemerkungen, Unterschriften und Zeitstempel', () => {
+  const p = neu();
+  setzeFeld(p, 'messe', 'Probemesse 2027');
+  setzeFeld(p, 'entscheid', 'vorbehalt');
+  setzeFeld(p, 'neuer_termin', '8.1.2027 09:00');
+  assert.deepEqual([p.fields.messe, p.fields.entscheid, p.fields.neuer_termin], ['Probemesse 2027', 'vorbehalt', '8.1.2027 09:00']);
+  setzeUnterlage(p, 'U03', true);
+  assert.equal(p.unterlagen.U03, true);
+  assert.throws(() => setzeUnterlage(p, 'U99', true), /Unterlage/);
+  setzeBemerkung(p, 'C', 'Stühle fehlen');
+  assert.equal(p.notes.C, 'Stühle fehlen');
+  setzeUnterschrift(p, 'K', 'data:image/png;base64,AAAA');
+  assert.equal(p.sigK, 'data:image/png;base64,AAAA');
+  setzeUnterschrift(p, 'K', null);
+  assert.equal(p.sigK, null);
+  const spaeter = new Date('2026-12-17T10:05:00.000Z');
+  aktualisiereZeit(p, spaeter);
+  assert.equal(p.updatedAt, spaeter.toISOString());
+  assert.equal(p.createdAt, JETZT.toISOString());
+});
