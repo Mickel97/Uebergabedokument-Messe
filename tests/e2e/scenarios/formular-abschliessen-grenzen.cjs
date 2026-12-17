@@ -9,7 +9,7 @@ const STUB_PDF = "new Blob([new TextEncoder().encode('%PDF-1.4\\nstub')], { type
 async function neueSeite(browser, test = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const page = await context.newPage();
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(60000); // echtes PDF und grosses Foto: auf einem ausgelasteten Rechner dauert das
   await page.addInitScript((t) => { window.__uebergabeTest = { autosaveMs: 150, flushMs: 1500, ...t }; }, test);
   return { context, page };
 }

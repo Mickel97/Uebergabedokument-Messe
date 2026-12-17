@@ -224,13 +224,20 @@ export function fotoUebersicht(p) {
 // Stammdaten, die ein Duplikat übernimmt (Spec 2.2 Nr. 4). Alles andere gehört zur einzelnen Übergabe.
 const STAMMDATEN = ['messe', 'gelaende', 'messestart', 'abbau', 'k_firma', 'k_name', 'k_funktion', 'k_tel', 'k_mail', 'e_pl', 'e_tel', 'e_notfall', 'e_bau', 'e_nachbest'];
 
+// Felder des Kunden: bei einer Kopie für einen anderen Kunden an derselben Messe bleiben sie leer.
+const KUNDENFELDER = ['k_firma', 'k_name', 'k_funktion', 'k_tel', 'k_mail'];
+
 // Neues Protokoll mit den Stammdaten und den Namen eigener Positionen (ohne Status). Nichts, was eine Erklärung wäre.
-export function dupliziere(p, { jetzt = new Date(), erzeugeId = standardId } = {}) {
+// fuerAnderenKunden: Messe, Ort, Termine und EVENOMENT-Kontakte bleiben, Kundendaten und eigene Positionen (gehören zum
+// einzelnen Stand) bleiben leer. So lassen sich mehrere Kunden an einer Messe nacheinander vorbereiten.
+export function dupliziere(p, { jetzt = new Date(), erzeugeId = standardId, fuerAnderenKunden = false } = {}) {
   const neu = neuesProtokoll({ jetzt, erzeugeId });
   for (const k of STAMMDATEN) {
+    if (fuerAnderenKunden && KUNDENFELDER.includes(k)) continue;
     const wert = p.fields?.[k];
     if (typeof wert === 'string' && wert !== '') neu.fields[k] = wert;
   }
+  if (fuerAnderenKunden) return neu;
   for (const g of GEWERKE) {
     const namen = (p.extra?.[g.code] ?? []).filter((e) => typeof e.name === 'string' && e.name.trim() !== '');
     if (namen.length) neu.extra[g.code] = namen.map((e) => ({ id: erzeugeId(), name: e.name, v: '' }));

@@ -267,6 +267,25 @@ test('dupliziere: eigene Positionen kommen ohne Status mit neuer ID, leere falle
   assert.notEqual(k1.extra.A[0].id, k2.extra.A[0].id);
 });
 
+test('dupliziere für anderen Kunden: Messe, Ort, Termine und EVENOMENT-Kontakte bleiben, Kundendaten und eigene Positionen nicht', async () => {
+  const { dupliziere } = await import('../../js/protokoll.js');
+  const { beispielProtokoll } = await import('../fixtures/beispiel.js');
+  const p = beispielProtokoll();
+  const vorher = JSON.stringify(p);
+  const k = dupliziere(p, { fuerAnderenKunden: true });
+  assert.equal(JSON.stringify(p), vorher, 'Original verändert');
+  const BLEIBT = ['messe', 'gelaende', 'messestart', 'abbau', 'e_pl', 'e_tel', 'e_notfall', 'e_bau', 'e_nachbest'];
+  for (const f of BLEIBT) assert.equal(k.fields[f], p.fields[f], f);
+  assert.ok(BLEIBT.filter((f) => p.fields[f]).length >= 4, 'Testdaten enthalten zu wenige Stammdaten');
+  for (const f of Object.keys(k.fields)) assert.ok(BLEIBT.includes(f), `Feld ${f} wurde zusätzlich übernommen`);
+  for (const f of ['k_firma', 'k_name', 'k_funktion', 'k_tel', 'k_mail']) assert.equal(k.fields[f], undefined, f);
+  assert.deepEqual(k.extra, {});
+  assert.deepEqual([k.status, k.sigK, k.sigE, k.maengel], ['entwurf', null, null, []]);
+  assert.notEqual(k.id, p.id);
+  // ohne die Angabe bleibt das bisherige Verhalten (gleicher Kunde)
+  assert.equal(dupliziere(p).fields.k_firma, p.fields.k_firma);
+});
+
 test('inhaltsAbdruck ändert sich bei Inhalt, nicht bei Unterschriften, sig_*-Feldern, Zeitstempel und Status', async () => {
   const { inhaltsAbdruck, setzeFeld, setzeStatus, setzeZeile, fuegeFotoHinzu, setzeUnterschrift } = await import('../../js/protokoll.js');
   const { beispielProtokoll, UNTERSCHRIFT_PNG } = await import('../fixtures/beispiel.js');

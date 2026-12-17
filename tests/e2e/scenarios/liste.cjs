@@ -108,6 +108,36 @@ module.exports = {
     assert.equal(stand.liste.length, 4);
     assert.equal(stand.liste.filter((p) => p.messe === 'Alpha').length, 2, 'Original und Kopie');
 
+    // ---- (c2) Kopie für einen anderen Kunden: Messe und EVENOMENT-Kontakte bleiben, Kundendaten und Stand leer, Original unverändert
+    const { context: ctxK, page: pageK } = await neueSeite(browser, baseUrl);
+    const idk = await seed(pageK);
+    await pageK.goto(`${baseUrl}#protokolle`);
+    const vorherA = await pageK.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const p = await db.lade(pid); db.schliesse(); return JSON.stringify(p); }, idk.a);
+    await pageK.locator(`.protokoll-karte[data-id="${idk.a}"]`).getByRole('button', { name: /^Für anderen Kunden/ }).click();
+    await pageK.locator('#standdaten').waitFor();
+    assert.ok(!pageK.url().endsWith(`#protokoll/${idk.a}`), 'Kopie hat die ID des Originals');
+    assert.equal(await pageK.locator('#f-messe').inputValue(), 'Alpha');
+    const original = JSON.parse(vorherA);
+    assert.ok(original.fields.k_firma && original.fields.e_pl && original.fields.gelaende, 'Testdaten haben keine Kundenfirma oder Projektleitung');
+    assert.equal(await pageK.locator('#f-gelaende').inputValue(), original.fields.gelaende, 'Ort nicht übernommen');
+    assert.equal(await pageK.locator('#f-e_pl').inputValue(), original.fields.e_pl, 'Projektleitung nicht übernommen');
+    for (const k of ['k_firma', 'k_name', 'k_tel', 'k_mail', 'halle', 'standnr', 'standname']) {
+      assert.equal(await pageK.locator(`#f-${k}`).inputValue(), '', `${k} darf nicht übernommen werden`);
+    }
+    assert.equal(await pageK.locator('.mangel').count(), 0);
+    assert.match(await pageK.locator('#speicherstatus').textContent(), /^Kopie für einen anderen Kunden erstellt\. Übernommen sind Messe, Ort, Termine und die Kontakte von EVENOMENT\. Die Kundendaten sind leer\.$/);
+    const kopieStand = await pageK.evaluate(async (hash) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const p = await db.lade(hash.split('/')[1]); db.schliesse(); return { extra: p.extra, status: p.status }; }, await pageK.evaluate(() => location.hash.slice(1)));
+    assert.deepEqual(kopieStand, { extra: {}, status: 'entwurf' }, 'eigene Positionen des anderen Stands wurden übernommen');
+    const nachherA = await pageK.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const p = await db.lade(pid); db.schliesse(); return JSON.stringify(p); }, idk.a);
+    assert.equal(nachherA, vorherA, 'Original wurde verändert');
+    // Die Kopie lässt sich weiterbearbeiten und bleibt neben dem Original in der Liste
+    await pageK.locator('#f-k_firma').fill('Zweite Kundin AG');
+    await pageK.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+    await pageK.goto(`${baseUrl}#protokolle`);
+    await pageK.locator('.protokoll-karte').nth(3).waitFor();
+    assert.equal(await pageK.locator('.protokoll-karte', { hasText: 'Zweite Kundin AG' }).count(), 1);
+    await ctxK.close();
+
     // ---- (d) Löschen: Abbrechen ändert nichts, OK entfernt Protokoll, Fotos und PDF; die Fragetexte unterscheiden sich
     await page.goto(`${baseUrl}#protokolle`);
     await page.locator('.protokoll-karte').nth(3).waitFor();
@@ -181,7 +211,7 @@ module.exports = {
     // Knöpfe mit dem Namen ihres Protokolls
     const namen = await kartea.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
     const kartenName = 'Alpha, Stand C 117, Muster AG';
-    assert.deepEqual(namen, [`Öffnen: ${kartenName}`, `Duplizieren: ${kartenName}`, `Als Datei sichern: ${kartenName}`, `Löschen: ${kartenName}`]);
+    assert.deepEqual(namen, [`Öffnen: ${kartenName}`, `Duplizieren: ${kartenName}`, `Für anderen Kunden: ${kartenName}`, `Als Datei sichern: ${kartenName}`, `Löschen: ${kartenName}`]);
     assert.equal(await kartea.getAttribute('aria-label'), kartenName);
     // Das Dateifeld zum Laden ist nicht zu sehen
     const feld = await page.locator('input[type=file]').boundingBox();

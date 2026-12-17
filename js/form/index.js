@@ -136,8 +136,9 @@ export async function mountFormular(host, opts = {}) {
   const status = el('p', { id: 'speicherstatus', class: 'status', role: 'status', text: gesperrt ? APP_TEXTE.abgeschlossenStatus : andereFenster ? '' : APP_TEXTE.automatischGespeichert });
   // Einmaliger Hinweis nach dem Duplizieren
   try {
-    if (sessionStorage.getItem('uebergabe.hinweis') === `duplikat:${protokoll.id}`) {
-      status.textContent = APP_TEXTE.duplikatHinweis;
+    const hinweis = sessionStorage.getItem('uebergabe.hinweis');
+    if (hinweis === `duplikat:${protokoll.id}` || hinweis === `duplikat-kunde:${protokoll.id}`) {
+      status.textContent = hinweis.startsWith('duplikat-kunde:') ? APP_TEXTE.duplikatHinweisKunde : APP_TEXTE.duplikatHinweis;
       sessionStorage.removeItem('uebergabe.hinweis');
     }
   } catch {

@@ -68,6 +68,21 @@ export async function mountListe(host) {
     liste.replaceChildren(...eintraege.map(karte));
   }
 
+  // Kopie anlegen und öffnen. fuerAnderenKunden: Kundendaten bleiben leer (mehrere Kunden an derselben Messe).
+  async function kopiere(id, fuerAnderenKunden) {
+    const kopie = await mitDb(async (db) => {
+      const k = dupliziere(await db.lade(id), { fuerAnderenKunden });
+      await db.speichere(k);
+      return k;
+    });
+    try {
+      sessionStorage.setItem('uebergabe.hinweis', `${fuerAnderenKunden ? 'duplikat-kunde' : 'duplikat'}:${kopie.id}`);
+    } catch {
+      /* ohne Hinweis weiter */
+    }
+    location.hash = `protokoll/${kopie.id}`;
+  }
+
   function karte(e) {
     const zu = e.status === 'abgeschlossen';
     const kartenTitel = titel(e);
@@ -98,20 +113,8 @@ export async function mountListe(host) {
         knopf(APP_TEXTE.knopfOeffnen, () => {
           location.hash = `protokoll/${e.id}`;
         }, 'small primary'),
-        knopf(APP_TEXTE.knopfDuplizieren, async () => {
-          const kopie = await mitDb(async (db) => {
-            const p = await db.lade(e.id);
-            const k = dupliziere(p);
-            await db.speichere(k);
-            return k;
-          });
-          try {
-            sessionStorage.setItem('uebergabe.hinweis', `duplikat:${kopie.id}`);
-          } catch {
-            /* ohne Hinweis weiter */
-          }
-          location.hash = `protokoll/${kopie.id}`;
-        }),
+        knopf(APP_TEXTE.knopfDuplizieren, () => kopiere(e.id, false)),
+        knopf(APP_TEXTE.knopfDuplizierenKunde, () => kopiere(e.id, true)),
         knopf(APP_TEXTE.knopfSichern, async () => {
           const { name, blob } = await mitDb((db) => exportiere(db, e.id));
           herunterladen(blob, name);

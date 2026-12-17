@@ -843,6 +843,8 @@ export const APP_TEXTE = {
   "loeschenFrageEntwurf": "Entwurf endgültig löschen? Das lässt sich nicht rückgängig machen.",
   "loeschenFrageAbgeschlossen": "Abgeschlossenes Protokoll endgültig löschen? Bitte vorher das PDF verschicken und ablegen. Das lässt sich nicht rückgängig machen.",
   "duplikatHinweis": "Kopie erstellt. Übernommen sind nur die Stammdaten.",
+  "knopfDuplizierenKunde": "Für anderen Kunden",
+  "duplikatHinweisKunde": "Kopie für einen anderen Kunden erstellt. Übernommen sind Messe, Ort, Termine und die Kontakte von EVENOMENT. Die Kundendaten sind leer.",
   "importFehler": "Die Datei konnte nicht gelesen werden. {grund}",
   "importiert": "Protokoll geladen.",
   "unterschriftenFrage": "Eine Änderung löscht beide Unterschriften. Fortfahren?",
