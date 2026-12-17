@@ -298,12 +298,106 @@ test('buildDokument: Unterschriften aus assets haben Vorrang, ungültige Bilder 
   assert.equal(definition.images.sigE, undefined);
 });
 
-test('buildDokument: Entwurfshinweis nur bei Status «entwurf»', () => {
+// ---------- Entwurfs- und Sperrvermerk (Phase 4, Task 2) ----------
+
+const SPERR_LABEL = gross(APP_TEXTE.sperrLabel);
+const zwei = (n) => String(n).padStart(2, '0');
+// Erwartung aus derselben Date-Rechnung wie im Code: lokale Zeit des Geräts
+const sperrSatz = (iso) => {
+  const d = new Date(iso);
+  return APP_TEXTE.sperrvermerk
+    .replace('{datum}', `${zwei(d.getDate())}.${zwei(d.getMonth() + 1)}.${d.getFullYear()}`)
+    .replace('{zeit}', `${zwei(d.getHours())}:${zwei(d.getMinutes())}`);
+};
+const SATZ_OHNE_DATUM = APP_TEXTE.sperrvermerk.replace(' am {datum} um {zeit}', '');
+const abgeschlossen = (lockedAt) => {
+  const p = beispielProtokoll();
+  p.status = 'abgeschlossen';
+  if (lockedAt !== undefined) p.lockedAt = lockedAt;
+  return p;
+};
+const vermerkText = (def, id) => texte(mitId(def, id)).join('\n');
+
+test('buildDokument: Entwurf zeigt den Entwurfsvermerk mit Stand und keinen Sperrvermerk', () => {
   const p = beispielProtokoll();
   assert.equal(p.status, 'entwurf');
-  assert.ok(mitId(bau(p).definition, 'entwurf'));
-  p.status = 'abgeschlossen';
-  assert.equal(mitId(bau(p).definition, 'entwurf'), undefined);
+  const { definition } = bau(p);
+  const text = vermerkText(definition, 'entwurf');
+  assert.ok(text.includes(gross(APP_TEXTE.entwurfHinweis)));
+  assert.ok(text.includes('Stand 17.12.2026, 10:15 Uhr'));
+  assert.equal(mitId(definition, 'sperrvermerk'), undefined);
+  assert.ok(!alleTexte(definition).includes(SPERR_LABEL));
+});
+
+test('buildDokument: abgeschlossen zeigt den Sperrvermerk mit Datum und Uhrzeit in lokaler Zeit, keinen Entwurfsvermerk', () => {
+  const iso = new Date(2026, 11, 17, 11, 8, 42).toISOString();
+  const { definition } = bau(abgeschlossen(iso));
+  assert.equal(mitId(definition, 'entwurf'), undefined);
+  assert.ok(!alleTexte(definition).includes(gross(APP_TEXTE.entwurfHinweis)));
+  const vermerk = mitId(definition, 'sperrvermerk');
+  assert.ok(vermerk);
+  const text = vermerkText(definition, 'sperrvermerk');
+  assert.ok(text.includes(SPERR_LABEL));
+  assert.equal(sperrSatz(iso), 'Dieses Protokoll wurde am 17.12.2026 um 11:08 abgeschlossen und ist schreibgeschützt. Drucken und Versenden sind weiterhin möglich.');
+  assert.ok(text.includes(sperrSatz(iso)), text);
+  assert.ok(!text.includes('{'), 'keine Platzhalter übrig');
+  // Gestaltung wie der Entwurfsvermerk: beige Box, Label in Reem Kufi, gleicher Abstand zum Untertitel
+  const zelle = vermerk.table.body[0][0];
+  assert.equal(zelle.fillColor, FARBE.beige);
+  assert.equal(zelle.stack[0].font, 'ReemKufi');
+  assert.equal(zelle.stack[0].text, SPERR_LABEL);
+  const entwurf = mitId(bau(beispielProtokoll()).definition, 'entwurf');
+  assert.deepEqual(vermerk.margin, entwurf.margin);
+  assert.equal(vermerk.unbreakable, true);
+  // steht an derselben Stelle wie der Entwurfsvermerk: direkt nach dem Untertitel
+  assert.equal(definition.content[3], vermerk);
+});
+
+test('buildDokument: Sperrvermerk mit beliebigem lockedAt folgt derselben Date-Rechnung (jede Zeitzone)', () => {
+  for (const iso of ['2026-12-17T11:08:00.000Z', '2027-03-01T23:59:59.999Z', '2026-06-30T00:00:00.000Z']) {
+    assert.ok(vermerkText(bau(abgeschlossen(iso)).definition, 'sperrvermerk').includes(sperrSatz(iso)), iso);
+  }
+});
+
+test('buildDokument: Sperrvermerk kurz nach Mitternacht lokal ergibt den neuen Tag und 00:03', () => {
+  const iso = new Date(2026, 11, 18, 0, 3, 10).toISOString();
+  const text = vermerkText(bau(abgeschlossen(iso)).definition, 'sperrvermerk');
+  assert.ok(text.includes('am 18.12.2026 um 00:03 abgeschlossen'), text);
+});
+
+test('buildDokument: abgeschlossen ohne gültiges lockedAt zeigt den Vermerk ohne Datum', () => {
+  assert.equal(SATZ_OHNE_DATUM, 'Dieses Protokoll wurde abgeschlossen und ist schreibgeschützt. Drucken und Versenden sind weiterhin möglich.');
+  for (const lockedAt of [undefined, null, '', 'kein Datum', '2026-13-45T99:99', 12345, {}]) {
+    const { definition } = bau(abgeschlossen(lockedAt));
+    const text = vermerkText(definition, 'sperrvermerk');
+    assert.ok(text.includes(SPERR_LABEL), String(lockedAt));
+    assert.ok(text.includes(SATZ_OHNE_DATUM), `${String(lockedAt)}: ${text}`);
+    assert.ok(!/\bam\b|\bum\b|NaN|undefined|\{/.test(text), `${String(lockedAt)}: ${text}`);
+    assert.equal(mitId(definition, 'entwurf'), undefined);
+  }
+});
+
+test('buildDokument: Sperrvermerk hängt nicht vom Parameter zeit ab', () => {
+  const iso = new Date(2026, 11, 17, 11, 8).toISOString();
+  const p = abgeschlossen(iso);
+  const a = buildDokument({ protokoll: p, assets: ASSETS, zeit: new Date(2026, 11, 17, 10, 15) }).definition;
+  const b = buildDokument({ protokoll: p, assets: ASSETS, zeit: new Date(2027, 4, 2, 23, 59) }).definition;
+  assert.ok(mitId(a, 'sperrvermerk'));
+  const ohneLayout = (k) => ({ ...k, layout: undefined });
+  assert.deepEqual(ohneLayout(mitId(a, 'sperrvermerk')), ohneLayout(mitId(b, 'sperrvermerk')));
+  assert.equal(vermerkText(a, 'sperrvermerk'), vermerkText(b, 'sperrvermerk'));
+  assert.ok(!vermerkText(a, 'sperrvermerk').includes('10:15'));
+});
+
+test('buildDokument: unbekannter oder fehlender Status zeigt den Entwurfsvermerk', () => {
+  for (const status of ['x', undefined, null, '']) {
+    const p = beispielProtokoll();
+    p.status = status;
+    p.lockedAt = new Date(2026, 11, 17, 11, 8).toISOString();
+    const { definition } = bau(p);
+    assert.ok(mitId(definition, 'entwurf'), String(status));
+    assert.equal(mitId(definition, 'sperrvermerk'), undefined, String(status));
+  }
 });
 
 test('buildDokument: leeres Protokoll ergibt ein vollständiges Dokument ohne Mängel und Nachbestellungen', () => {

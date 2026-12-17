@@ -238,8 +238,32 @@ module.exports = {
       assert.ok(z.daten.length < 2 * 1024 * 1024, `10 Fotos: PDF zu gross: ${z.daten.length}`);
       assert.ok(rz.ms < 3000, `10 Fotos zu langsam: ${rz.ms} ms`);
       for (let n = 1; n <= 10; n++) assert.ok(zehn.text.includes(`Bildtext ${n}`), `Bildunterschrift ${n}`);
+      // ---------- Abgeschlossen mit Fotos (Phase 4, Task 2): Sperrvermerk statt Entwurfsvermerk ----------
+      const entwurfLabel = schema.APP_TEXTE.entwurfHinweis.toLocaleUpperCase('de-CH');
+      assert.ok(gemischt.text.includes(entwurfLabel), 'Entwurf zeigt den Entwurfsvermerk');
+      assert.ok(!gemischt.text.includes('GESPERRT'), 'Entwurf ohne Sperrvermerk');
+      // lockedAt und erwarteter Satz in der lokalen Zeit des Browsers (dieselbe Date-Rechnung wie im Code)
+      const sperre = await page.evaluate((vorlage) => {
+        const iso = new Date(2026, 11, 17, 11, 8, 30).toISOString();
+        const d = new Date(iso);
+        const zwei = (n) => String(n).padStart(2, '0');
+        const satz = vorlage.replace('{datum}', `${zwei(d.getDate())}.${zwei(d.getMonth() + 1)}.${d.getFullYear()}`)
+          .replace('{zeit}', `${zwei(d.getHours())}:${zwei(d.getMinutes())}`);
+        return { iso, satz };
+      }, schema.APP_TEXTE.sperrvermerk);
+      assert.ok(sperre.satz.includes('am 17.12.2026 um 11:08 abgeschlossen'), sperre.satz);
+      const ra = await erzeuge(page, 'fotoProtokoll', `p.status = 'abgeschlossen'; p.lockedAt = ${JSON.stringify(sperre.iso)};`, { fotos: [0, 1, 4, 3] });
+      const a = speichere('abgeschlossen-fotos', ra);
+      const abg = pruefeGrundlagen(a.datei, a.daten, ra);
+      pruefeFotos(a.datei, abg.seiten, [1, 2, 3, 4, 5, 6, 7, 8], fo);
+      assert.ok(abg.text.includes('GESPERRT'), 'Label GESPERRT');
+      assert.ok(einheitlich(abg.text).includes(einheitlich(sperre.satz)), `Sperrsatz fehlt:\n${abg.text.slice(0, 600)}`);
+      assert.ok(!abg.text.includes('ENTWURF'), 'kein Entwurfsvermerk');
+      assert.ok(!/Stand \d/.test(abg.text), 'keine Stand-Zeile');
+      assert.equal(abg.seiten, gemischt.seiten, 'gleiche Seitenzahl wie der Entwurf');
+
       // Seiten zur Sichtprüfung
-      for (const name of ['fotos-gemischt', 'fotos-fehlt', 'fotos-10']) {
+      for (const name of ['fotos-gemischt', 'fotos-fehlt', 'fotos-10', 'abgeschlossen-fotos']) {
         execFileSync('/usr/bin/pdftoppm', ['-r', '70', '-png', path.join(AUSGABE, `${name}.pdf`), path.join(AUSGABE, `${name}-seite`)]);
       }
 
