@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { betreff, betreffInTextZeile, dateiname, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
+import { betreff, betreffInTextZeile, dateiname, istComputer, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
 import { APP_TEXTE } from '../../js/schema.js';
 import { setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
 import { beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
@@ -107,6 +107,23 @@ test('betreffInTextZeile: auf Android, Windows, Linux und ohne Angabe steht kein
   assert.equal(betreffInTextZeile({}), false);
   assert.equal(betreffInTextZeile(undefined), false);
   assert.equal(betreffInTextZeile({ userAgent: 42 }), false);
+});
+
+test('istComputer: Windows, Linux und Mac ohne Touch sind Computer, Telefon, Tablet und iPad nicht', () => {
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+  const linux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Safari/605.1.15';
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+  assert.equal(istComputer({ userAgent: windows, maxTouchPoints: 0 }), true, 'Windows');
+  assert.equal(istComputer({ userAgent: windows, maxTouchPoints: 10 }), true, 'Windows mit Touchscreen bleibt Computer');
+  assert.equal(istComputer({ userAgent: linux }), true, 'Linux');
+  assert.equal(istComputer({ userAgent: mac, maxTouchPoints: 0 }), true, 'Mac ohne Touch');
+  assert.equal(istComputer({ userAgent: mac, maxTouchPoints: 5 }), false, 'iPad meldet sich als Macintosh, hat aber Touch');
+  assert.equal(istComputer({ userAgent: iphone, maxTouchPoints: 5 }), false, 'iPhone');
+  assert.equal(istComputer({ userAgent: android, maxTouchPoints: 5 }), false, 'Android');
+  assert.equal(istComputer({}), false);
+  assert.equal(istComputer(undefined), false);
 });
 
 test('mailtoUrl: Adresse, Umlaute und Zeilenumbrüche sind kodiert', () => {

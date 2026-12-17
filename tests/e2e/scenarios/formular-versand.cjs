@@ -52,6 +52,7 @@ async function haken(page, opt = {}) {
     const click = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () {
       if (this.download) window.__test.downloads.push({ name: this.download, blob: this.href.startsWith('blob:') });
+      else if (this.href.startsWith('mailto:')) (window.__test.mailto ??= []).push(this.href);
       else click.call(this);
     };
   }, opt);
@@ -270,6 +271,37 @@ module.exports = {
     const windows = (await page.evaluate(() => window.__test.geteilt))[0];
     assert.equal(windows.title, BETREFF);
     assert.ok(!windows.text.includes(BETREFF), 'Betreff steht im Text, obwohl Windows die Zeile nicht nutzt');
+    await s.context.close();
+
+    // ---- (o) Computer: «Mail mit Text öffnen» lädt das PDF und öffnet die Mail (Text steht oben, Signatur darunter), Telefon öffnet nur die Mail
+    s = await neueSeite(browser, { userAgent: WINDOWS });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#pdf-karte').getAttribute('data-geraet'), 'computer');
+    assert.equal(await page.locator('#pdf-mail').textContent(), 'PDF laden und Mail öffnen');
+    assert.match(await page.locator('#pdf-karte').textContent(), /Das PDF wird heruntergeladen\. Bitte in der Mail von Hand anhängen\./);
+    await page.locator('#pdf-mail').click();
+    const computerMail = await page.evaluate(() => ({ downloads: window.__test.downloads, mailto: window.__test.mailto }));
+    assert.deepEqual(computerMail.downloads, [{ name: DATEI, blob: true }], 'PDF wurde nicht heruntergeladen');
+    assert.equal(computerMail.mailto.length, 1);
+    assert.ok(computerMail.mailto[0].startsWith('mailto:kundin%40example.com?subject='));
+    assert.equal(new URL(computerMail.mailto[0]).searchParams.get('subject'), BETREFF);
+    assert.match(new URL(computerMail.mailto[0]).searchParams.get('body'), /^Guten Tag Regula Brändli\n/);
+    await s.context.close();
+
+    s = await neueSeite(browser, { userAgent: IPHONE });
+    page = s.page;
+    await s.seed(baseUrl);
+    await page.locator('#pdf-erstellen').click();
+    await page.locator('#pdf-karte').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#pdf-karte').getAttribute('data-geraet'), 'telefon');
+    assert.equal(await page.locator('#pdf-mail').textContent(), 'Mail mit Text öffnen');
+    await page.locator('#pdf-mail').click();
+    const telefonMail = await page.evaluate(() => ({ downloads: window.__test.downloads, mailto: window.__test.mailto }));
+    assert.deepEqual(telefonMail.downloads, [], 'Telefon lädt nichts herunter');
+    assert.equal(telefonMail.mailto.length, 1);
     await s.context.close();
 
     // ---- (n) Betreff und Adresse kopieren, auch wenn die Zwischenablage fehlt oder ablehnt

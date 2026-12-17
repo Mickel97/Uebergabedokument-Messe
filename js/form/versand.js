@@ -3,7 +3,7 @@
 import { flushMitZeitgrenze } from '../autosave.js';
 import { describeError } from '../errors.js';
 import { formatBytes } from '../format.js';
-import { betreff, betreffInTextZeile, dateiname, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
+import { betreff, betreffInTextZeile, dateiname, istComputer, fingerabdruck, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../versand.js';
 import { APP_TEXTE } from '../schema.js';
 import { el } from './dom.js';
 
@@ -36,9 +36,10 @@ export function baueVersand(ctx, { flush }) {
 
   const knopf = (id, text, klasse = '') => el('button', { type: 'button', id, class: klasse, text });
   const erstellen = knopf('pdf-erstellen', APP_TEXTE.knopfPdfErstellen, 'primary');
-  const teilen = knopf('pdf-teilen', APP_TEXTE.knopfTeilen, 'primary');
+  const computer = istComputer();
+  const teilen = knopf('pdf-teilen', APP_TEXTE.knopfTeilen, computer ? 'ghost' : 'primary');
   const laden = knopf('pdf-laden', APP_TEXTE.knopfPdfHerunterladen);
-  const mail = knopf('pdf-mail', APP_TEXTE.knopfMailOeffnen, 'ghost');
+  const mail = knopf('pdf-mail', computer ? APP_TEXTE.knopfMailComputer : APP_TEXTE.knopfMailOeffnen, computer ? 'primary' : 'ghost');
   const kopieren = knopf('pdf-adresse-kopieren', APP_TEXTE.knopfAdresseKopieren, 'ghost small');
   const betreffKopieren = knopf('pdf-betreff-kopieren', APP_TEXTE.knopfBetreffKopieren, 'ghost small');
 
@@ -56,10 +57,11 @@ export function baueVersand(ctx, { flush }) {
   const betreffZeile = el('p', { class: 'empfaenger' }, el('b', { text: `${APP_TEXTE.betreffLabel}: ` }), betreffAnzeige, ' ', betreffKopieren);
   const empfaengerHinweis = el('p', { class: 'status', text: APP_TEXTE.empfaengerHinweis });
   const kopierStatus = el('span', { class: 'status', role: 'status' });
-  const mailHinweis = el('p', { class: 'status', text: APP_TEXTE.mailAnhangHinweis });
+  const mailHinweis = el('p', { class: 'status', text: computer ? APP_TEXTE.mailAnhangHinweisComputer : APP_TEXTE.mailAnhangHinweis });
+  const teilenHinweis = el('p', { class: 'status', text: APP_TEXTE.teilenHinweisComputer, hidden: !computer });
   const karte = el(
     'div',
-    { id: 'pdf-karte', class: 'pdfkarte', hidden: true },
+    { id: 'pdf-karte', class: 'pdfkarte', hidden: true, dataset: { geraet: computer ? 'computer' : 'telefon' } },
     info,
     name,
     veraltetHinweis,
@@ -70,6 +72,7 @@ export function baueVersand(ctx, { flush }) {
     kopierStatus,
     empfaengerHinweis,
     el('div', { class: 'knopfzeile' }, teilen, laden),
+    teilenHinweis,
     el('div', { class: 'knopfzeile' }, mail),
     mailHinweis,
   );
@@ -212,7 +215,20 @@ export function baueVersand(ctx, { flush }) {
 
   mail.addEventListener('click', () => {
     if (!pdf || veraltet) return;
-    window.location.href = mail.dataset.href;
+    // Am Computer zuerst das PDF laden (Ablauf wie im Altformular), danach die Mail mit Empfänger, Betreff und Text öffnen.
+    if (computer) {
+      try {
+        herunterladen(pdf.datei);
+        status.textContent = APP_TEXTE.pdfHeruntergeladen;
+      } catch (e) {
+        zeigeFehler(describeError(e));
+      }
+    }
+    const link = document.createElement('a');
+    link.href = mail.dataset.href;
+    document.body.append(link);
+    link.click();
+    link.remove();
   });
 
   // Kopieren in die Zwischenablage. Ohne Zwischenablage oder bei Ablehnung steht eine Meldung da, der Rest bleibt bedienbar.

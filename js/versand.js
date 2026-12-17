@@ -60,6 +60,17 @@ export function betreffInTextZeile(nav = globalThis.navigator) {
   return /iPhone|iPad|iPod|Macintosh/i.test(ua);
 }
 
+// Computer (Windows, Linux, Mac ohne Touch): Das Teilen-Menü des neuen Outlooks setzt den geteilten Text unter die
+// Signatur und lässt den Betreff leer (Testmail Windows). Dort ist «PDF laden und Mail öffnen» besser: Betreff, Empfänger und
+// Text stehen oben in der Mail, nur das PDF wird von Hand angehängt (wie im Altformular). iPadOS meldet sich als «Macintosh»,
+// hat aber Touch. Unbekannte Geräte zählen nicht als Computer, dort bleibt alles wie auf dem Telefon.
+export function istComputer(nav = globalThis.navigator) {
+  const ua = typeof nav?.userAgent === 'string' ? nav.userAgent : '';
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return false;
+  if (/Macintosh/i.test(ua)) return !(nav.maxTouchPoints > 1);
+  return /Windows NT|X11|CrOS|Linux/i.test(ua);
+}
+
 export function mailtoUrl(an, subject, body) {
   return `mailto:${encodeURIComponent(an)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
