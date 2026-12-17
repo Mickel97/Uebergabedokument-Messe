@@ -5,6 +5,7 @@ const MELDUNGEN = {
   NotAllowedError: 'Der Zugriff wurde nicht erlaubt.',
   AbortError: 'Abgebrochen.',
   EncodingError: 'Das Bild konnte nicht gelesen werden.',
+  VersionError: 'Die gespeicherten Daten stammen von einer neueren Version der App. Bitte die App ganz beenden und neu öffnen.',
 };
 
 export function describeError(fehler) {

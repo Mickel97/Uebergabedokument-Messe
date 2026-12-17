@@ -249,6 +249,23 @@ Entscheide, die sich beim Bauen ergeben haben:
 - Bestätigt auf dem Galaxy S23 Ultra (Chrome 159, installierte App): Installation, Kamera (97 KB bei 1600 px), PDF in 0.5 s, «Teilen» mit richtigem Betreff, Logo unterhalb des Bogens.
 - **Nicht bestätigt und mitgenommen:** iPad (nicht getestet), Apple Mail (kein Gerät), 48-Megapixel-Fotos (Phase 3), Android im Flugmodus mit Neustart-Prüfung, Fotogrösse echter Fotos auf Safari, Betreff in Outlook auf iOS nach dem Update.
 
+## 8b. Robustheit des Formulars (Recherche vom 17.12.2026)
+
+Auf Wunsch wurden typische Fehler von Formular-PWAs recherchiert (Dunkelmodus, Tastatur, Zoom, Datumsfelder, schmale Bildschirme, Drehen, Lebenszyklus). Quellen: Chrome for Developers (Auto Dark Theme, Viewport), web.dev und MDN (`color-scheme`), WebKit-Bugzilla und Apple-Foren, Can I use, Samsung-Entwicklerforum. Abruf nur über Suchauszüge, Primärseiten waren im Netz der Sitzung gesperrt. Nicht belegt sind gekennzeichnet.
+
+**Entscheide:**
+
+- **Das Formular bleibt bewusst hell** (`<meta name="color-scheme" content="only light">` und `color-scheme: only light`). Gründe: PDF, Briefpapier, Logo und Unterschrift sind hell, Chrome Android dunkelt helle Seiten sonst selbst ab (Chrome 141 invertierte im Oktober 2025 fälschlich Bilder und QR-Codes), ein eigenes Dunkel-Theme verdoppelt die Tests. Konfidenz hoch für Chrome und Safari, mittel für Samsung Internet (v24 ignorierte das Meta-Tag, ab v25 soll es wirken). Android deshalb über Chrome installieren.
+- `theme-color` und Manifest `theme_color` sind das helle CI-Weiss `#E7E6E6`, alle Eingabefelder haben explizite Farben.
+- **`autocomplete="off"` in allen Feldern.** Abweichend von der Empfehlung der Recherche (`name`, `tel`): Das Gerät gehört der Mitarbeiterin oder dem Mitarbeiter, nicht dem Kunden, Autofill würde die eigenen Kontaktdaten in Kundenfelder schreiben. Dazu `inputmode`, `autocapitalize`, `autocorrect`, `spellcheck` je Feld.
+- Speichern bei `visibilitychange` (hidden), `pagehide` und entprellt nach 500 ms. Während einer Wortvorschlags-Komposition (Gboard) wird erst am Ende gespeichert, fokussierte Felder werden nie neu gezeichnet (Test auf Cursorsprung).
+- Datums- und Zeitfelder erhalten einen Löschknopf (iOS bietet oft keinen). Werte werden nicht mit `new Date('2026-12-17')` gelesen (UTC-Falle).
+- Tabellen werden unter 560 px zu Karten (vorher 32 px breite Felder bei 320 px). Tippziele auf Touch mindestens 44 px, `touch-action: manipulation`, `overscroll-behavior-y: contain`, `text-size-adjust: 100%`, Safe-Area, `interactive-widget=resizes-content`.
+
+**Erst später:** `details/summary` für die Gewerke, `aria-live` für Meldungen, Scroll-Position und offene Gewerke je Entwurf, Hinweis auf PDF-Versand wenn `persist()` auf iOS `false` liefert.
+
+**Nur auf echten Geräten prüfbar (Testanleitung):** Dunkelmodus auf iPhone und iPad, Chrome «Dunkles Design für Websites» und Samsung Internet auf dem S23, Statusleiste und Home-Indikator im Hoch- und Querformat, Tastatur (Feld unten antippen, Tastatur schliessen, iPad schwebend und angedockt, Hardware-Tastatur Tab-Reihenfolge), Tastaturtyp je Feld ohne Zoom, Unterschrift mit Finger, Apple Pencil und Handfläche, Systemschrift gross, App mitten im Tippen wegwischen, Autofill, Pull-to-Refresh und Doppeltipp.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.

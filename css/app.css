@@ -3,7 +3,9 @@
   --schwarz:#101011; --weiss:#E7E6E6; --lila:#503689; --beige:#B39E89;
   --feld:#F4F4F4; --linie:#BCBBBB; --linie-fein:#D2D1D1; --text-2:#555454;
   --beige-hell:rgba(179,158,137,.22);
+  color-scheme:only light; /* bewusst hell: PDF, Briefpapier und Unterschrift sind hell, Chrome und Samsung Internet sollen nicht abdunkeln */
 }
+html{background:var(--weiss); -webkit-text-size-adjust:100%; text-size-adjust:100%}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -11,6 +13,7 @@ body{
   font-family:Inter,"Segoe UI",Arial,sans-serif; font-size:16px; line-height:1.5;
   -webkit-font-smoothing:antialiased;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior-y:contain; /* kein Neuladen durch Herunterziehen in der installierten App */
 }
 h1,h2,h3{
   font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; margin:0; text-transform:uppercase;
@@ -25,7 +28,9 @@ main{max-width:720px; margin:0 auto; padding:0 16px 32px}
 .blatt{background:#fff; padding:20px 16px; box-shadow:0 1px 3px rgba(16,16,17,.12)}
 .sub{color:var(--text-2); margin-top:6px}
 
+button,label.knopf{touch-action:manipulation; -webkit-tap-highlight-color:transparent}
 button{
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
   font:inherit; font-size:16px; font-weight:700; line-height:1.2; cursor:pointer; border-radius:0;
   border:2px solid var(--schwarz); background:transparent; color:var(--schwarz); padding:10px 16px; min-height:44px;
 }
@@ -35,7 +40,11 @@ button.ghost{border-color:var(--linie); color:var(--text-2)}
 input,select,textarea{
   font:inherit; font-size:16px; width:100%; min-height:44px; padding:8px 10px;
   border:1px solid var(--linie); border-radius:0; background:var(--feld); color:var(--schwarz);
+  -webkit-text-fill-color:var(--schwarz); accent-color:var(--lila); min-width:0;
 }
+input::placeholder,textarea::placeholder{color:#868585; -webkit-text-fill-color:#868585; opacity:1}
+@media (hover:hover){button:hover{background:rgba(16,16,17,.06)} button.primary:hover{background:var(--schwarz); border-color:var(--schwarz)}}
+@media (pointer:coarse){button{min-width:44px}}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(80,54,137,.35); border-color:var(--lila)}
 
 .menue{max-width:720px; margin:0 auto; padding:0 16px 12px; display:flex; flex-wrap:wrap; gap:8px}

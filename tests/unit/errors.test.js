@@ -34,3 +34,9 @@ test('nicht lesbares Bild wird verständlich gemeldet', () => {
   e.name = 'EncodingError';
   assert.equal(describeError(e), 'Das Bild konnte nicht gelesen werden.');
 });
+
+test('neuere Datenbank als die App: verständlicher Hinweis zum Neustart', () => {
+  const e = new Error('The requested version is less than the existing version.');
+  e.name = 'VersionError';
+  assert.equal(describeError(e), 'Die gespeicherten Daten stammen von einer neueren Version der App. Bitte die App ganz beenden und neu öffnen.');
+});

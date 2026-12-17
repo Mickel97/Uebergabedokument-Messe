@@ -36,7 +36,7 @@ module.exports = {
     assert.equal(manifest.scope, './');
     assert.equal(manifest.display, 'standalone');
     assert.equal(manifest.lang, 'de-CH');
-    assert.equal(manifest.theme_color, '#101011');
+    assert.equal(manifest.theme_color, '#E7E6E6');
     assert.equal(manifest.background_color, '#E7E6E6');
     const icon = (sizes, purpose) => manifest.icons.find((i) => i.sizes === sizes && (i.purpose || 'any') === purpose);
     for (const [s, p] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]) {
@@ -51,6 +51,9 @@ module.exports = {
     assert.match(html, /<meta[^>]+name="robots"[^>]+content="noindex"/);
     assert.match(html, /<meta[^>]+name="viewport"[^>]+viewport-fit=cover/);
     assert.match(html, /<link[^>]+rel="apple-touch-icon"/);
+    assert.match(html, /<meta[^>]+name="color-scheme"[^>]+content="only light"/);
+    assert.match(html, /<meta[^>]+name="theme-color"[^>]+content="#E7E6E6"/);
+    assert.match(html, /interactive-widget=resizes-content/);
 
     // Nur relative Pfade
     const pruefen = [path.join(root, 'index.html'), ...dateien(path.join(root, 'css'), '.css'), ...dateien(path.join(root, 'js'), '.js')];

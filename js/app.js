@@ -1,6 +1,7 @@
 // Einstieg der App: Navigation über location.hash, Menü, Installationshinweis auf iOS,
 // Service Worker mit Update-Hinweis und Versionsanzeige.
 import { shouldShowInstallHint } from './install-hint.js';
+import { APP_TEXTE } from './schema.js';
 import { createUpdater } from './update.js';
 import { VERSION } from './version.js';
 
@@ -65,15 +66,19 @@ function renderStart(host) {
   blatt.append(element('h1', 'Standübergabeprotokoll'));
   blatt.append(element('p', 'Abnahme des Messestandes durch den Kunden vor Messebeginn', 'sub'));
   const box = element('div', '', 'hinweisbox');
-  box.append(element('p', 'Diese Version prüft nur die Technik auf Ihrem Gerät.'));
-  box.append(element('p', 'Das Formular folgt in der nächsten Phase.'));
+  box.append(element('p', APP_TEXTE.automatischGespeichert));
   blatt.append(box);
-  const knopf = element('button', 'Technik-Probe öffnen', 'primary');
-  knopf.type = 'button';
-  knopf.addEventListener('click', () => {
+  const protokoll = element('button', APP_TEXTE.protokollOeffnen, 'primary');
+  protokoll.type = 'button';
+  protokoll.addEventListener('click', () => {
+    location.hash = 'protokoll';
+  });
+  const probe = element('button', 'Technik-Probe öffnen', 'ghost');
+  probe.type = 'button';
+  probe.addEventListener('click', () => {
     location.hash = 'probe';
   });
-  blatt.append(knopf);
+  blatt.append(protokoll, ' ', probe);
   host.append(blatt);
 }
 
@@ -90,7 +95,20 @@ async function renderProbe(host) {
   }
 }
 
-const ROUTEN = { start: renderStart, probe: renderProbe };
+async function renderProtokoll(host) {
+  try {
+    const { mountFormular } = await import('./form/index.js');
+    await mountFormular(host);
+  } catch (fehler) {
+    console.error(fehler);
+    const blatt = element('div', '', 'blatt');
+    blatt.append(element('h2', 'Protokoll'));
+    blatt.append(element('p', 'Das Protokoll konnte nicht geöffnet werden. Bitte die App ganz beenden und neu öffnen.'));
+    host.append(blatt);
+  }
+}
+
+const ROUTEN = { start: renderStart, protokoll: renderProtokoll, probe: renderProbe };
 
 function route() {
   const name = location.hash.slice(1);
