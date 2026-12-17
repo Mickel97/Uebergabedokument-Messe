@@ -285,6 +285,22 @@ Nach dem Gerätetest der Phase 1b fehlten die Knöpfe «Speichern» und «Teilen
 | 4 | Liste «Meine Protokolle», Duplizieren, Abschliessen und Sperren (das PDF wird beim Abschliessen einmal erzeugt und abgelegt) |
 | 5 | Feinschliff, leere Druckvorlage, README für Kollegen, Nachtrag (falls gewünscht) |
 
+## 8e. Stand Phase 2 (17.12.2026)
+
+Gebaut: PDF aus dem Formular (pdfmake, Briefbogen, alle Abschnitte 01 bis 09, beide Unterschriften, Entwurfsvermerk mit Stand), Block «PDF und Versand» unter den Abschnitten und die Knöpfe «Jetzt speichern» und «Zum PDF» oben. Teilen läuft in zwei Schritten (erst «PDF erstellen», dann «Teilen» als eigener Tipp), dazu «PDF herunterladen» und «Mail mit Text öffnen» (Anhang von Hand).
+
+Entscheide und Verhalten:
+
+- Das PDF liegt nur im Arbeitsspeicher. Ändert sich das Protokoll danach, sind Teilen, Herunterladen und Mail gesperrt, bis ein neues PDF erstellt ist. Massgebend ist der Inhalt (Fingerabdruck), nicht jedes Änderungsereignis.
+- Leere Mängel, leere Nachbestellungen, leere Anwesende und Schlüssel ohne Eingabe fallen im PDF weg. Eine unbrauchbare Unterschrift wird weggelassen und in den Prüfhinweisen als fehlend gemeldet.
+- Prüfhinweise blockieren nichts: kein Abnahmeentscheid, fehlende Unterschriften, fehlende E-Mail des Kunden, Widerspruch «ohne Mängel», Mängel ohne Priorität, mehr Mängel in der Checkliste als in der Mängelliste.
+- Hängt das Speichern, wartet «PDF erstellen» und «Jetzt speichern» höchstens 3 Sekunden. Das PDF entsteht dann aus dem Stand auf dem Bildschirm.
+- Dateiname, Betreff und Mailtext wie im Altformular. Beim Teilen steht der Betreff zusätzlich als erste Textzeile (Outlook iOS).
+
+Prüfung: 198 Unit-Tests, 57 pytest, 18 E2E-Szenarien (Chromium), `check_texte` ohne Abweichung. Unabhängige Prüfung durch Fable 5.2: keine kritischen Funde, vier wichtige behoben, elf geringe zurückgestellt (Ledger). Beim Gesamtlauf kam ein Fehler aus Phase 1b ans Licht: Der verzögerte Scroll zum fokussierten Feld sprang zu einem Feld ohne Fokus und riss die Seite mitten im Unterschreiben weg. Behoben.
+
+Nicht geprüft: iOS und Android (Teilen in Outlook, Gmail, Apple Mail, Download in der installierten iOS-App, Dateiname mit «Ü»), Aussehen des PDF auf echten Geräten.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.
