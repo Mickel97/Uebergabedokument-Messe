@@ -58,15 +58,37 @@ async function ladeBild(datei) {
   }
 }
 
-export async function shrinkImage(datei, { maxEdge, quality }) {
+// Qualitätsstufen von der Startqualität in Zehnerschritten abwärts bis mindestens 0.45.
+export function qualitaetsStufen(start, minimum = 0.45, schritt = 0.1) {
+  const stufen = [];
+  for (let q = start; q >= minimum - 1e-9; q = Math.round((q - schritt) * 100) / 100) stufen.push(Math.round(q * 100) / 100);
+  return stufen.length ? stufen : [start];
+}
+
+// Kodiert mit der ersten Stufe, die höchstens maxBytes ergibt. Passt keine, bleibt die kleinste Datei (letzte Stufe).
+// Ohne maxBytes gibt es genau einen Versuch. Safari erzeugt bei gleicher Qualität deutlich grössere Dateien als Chrome.
+export async function encodeToTarget(encode, { qualities, maxBytes }) {
+  let letzter = null;
+  let versuche = 0;
+  for (const qualitaet of qualities) {
+    const blob = await encode(qualitaet);
+    versuche += 1;
+    letzter = { blob, qualitaet };
+    if (maxBytes === undefined || blob.size <= maxBytes) return { ...letzter, versuche, zielErreicht: true };
+  }
+  return { ...letzter, versuche, zielErreicht: false };
+}
+
+export async function shrinkImage(datei, { maxEdge, quality, maxBytes }) {
   const bild = await ladeBild(datei);
   try {
     const { w, h } = fitLongEdge(bild.breite, bild.hoehe, maxEdge);
     const flaeche = neueFlaeche(w, h);
     flaeche.ctx.imageSmoothingQuality = 'high';
     flaeche.ctx.drawImage(bild.quelle, 0, 0, w, h);
-    const blob = await flaeche.toBlob(quality);
-    return { blob, width: w, height: h, methode: bild.methode, quelle: { width: bild.breite, height: bild.hoehe } };
+    const stufen = maxBytes === undefined ? [quality] : qualitaetsStufen(quality);
+    const kodiert = await encodeToTarget((q) => flaeche.toBlob(q), { qualities: stufen, maxBytes });
+    return { ...kodiert, width: w, height: h, methode: bild.methode, quelle: { width: bild.breite, height: bild.hoehe } };
   } finally {
     bild.frei();
   }

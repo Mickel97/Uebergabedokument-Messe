@@ -1,3 +1,5 @@
+import { parseUserAgent } from './ua.js';
+
 // Abschnitt «Gerät und Speicher»: Installationsstatus, Version, dauerhafter Speicher, Teilen mit Dateien.
 
 function zeile(tabelle, name, wert) {
@@ -21,8 +23,7 @@ export const deviceSection = {
   mount(el, ctx) {
     const ua = navigator.userAgent;
     const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-    const istIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    const iosVersion = /OS (\d+)[_.](\d+)/.exec(ua);
+    const { istIOS, safariVersion, iosLautKennung } = parseUserAgent(ua, navigator.maxTouchPoints || 0);
     const pdfDatei = new File([new Uint8Array([37, 80, 68, 70, 45])], 'probe.pdf', { type: 'application/pdf' });
     const kannTeilen = typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfDatei] }) : null;
     const geraet = {
@@ -30,7 +31,8 @@ export const deviceSection = {
       userAgent: ua,
       maxTouchPoints: navigator.maxTouchPoints || 0,
       bildschirm: `${screen.width}x${screen.height}@${devicePixelRatio}`,
-      ios: iosVersion ? `${iosVersion[1]}.${iosVersion[2]}` : null,
+      safariVersion,
+      iosLautKennung,
       online: navigator.onLine,
       serviceWorkerAktiv: Boolean(navigator.serviceWorker?.controller),
       canShareFiles: kannTeilen,
@@ -50,7 +52,7 @@ export const deviceSection = {
     el.append(tabelle);
     const version = zeile(tabelle, 'Version', '…');
     zeile(tabelle, 'Als App installiert', jaNein(standalone));
-    zeile(tabelle, 'iOS-Version', geraet.ios ?? 'nicht erkannt');
+    zeile(tabelle, 'Safari-Version', safariVersion ?? 'nicht erkannt');
     zeile(tabelle, 'Bildschirm', geraet.bildschirm);
     zeile(tabelle, 'Mit Netz verbunden', jaNein(geraet.online));
     zeile(tabelle, 'Service Worker aktiv', jaNein(geraet.serviceWorkerAktiv));

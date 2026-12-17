@@ -129,3 +129,15 @@ test('buildProbeDoc: Name mit Zeichen ausserhalb der Schrift erscheint als Frage
   assert.match(alle, /\?\?\?\?\?\?/);
   assert.doesNotMatch(alle, /Привет/);
 });
+
+test('Logo und Titel liegen wie im Altformular: Logo 33.1 mm von der Seitenoberkante, Titel 14 mm darunter', () => {
+  // Altformular: Abstandshalter 24 mm (.kopfplatz) plus 9.1 mm Innenabstand, Logo 47.6 mm breit (1200 x 314 Pixel),
+  // Titel 14 mm unter dem Logo. Bei 9.1 mm von der Seitenkante läuft der obere Bogen des Briefpapiers durch das Logo.
+  const nah = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} gegen ${b}`);
+  const d = doc();
+  nah(d.header(1).absolutePosition.x, mm(29.2));
+  nah(d.header(1).absolutePosition.y, mm(33.1));
+  nah(d.header(1).width, mm(47.6));
+  const logoHoehe = (47.6 * 314) / 1200;
+  nah(d.content[0].margin[1], mm(33.1 + logoHoehe + 14 - 24));
+});

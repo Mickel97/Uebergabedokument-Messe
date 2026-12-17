@@ -26,6 +26,12 @@ export async function shareOrDownload({ file, title, text, nav, download }) {
   }
 }
 
+// Outlook auf iOS nimmt beim Teilen die erste Zeile des Textes als Betreff und ignoriert den Titel.
+// Deshalb steht der Betreff als erste Zeile im geteilten Text, danach eine Leerzeile und der eigentliche Text.
+export function teilenText(subject, body) {
+  return `${subject}\n\n${body}`;
+}
+
 // Betreff und Text nach dem Muster des Altformulars, mit erfundenen Probedaten.
 export function probeMail({ messe = 'Probemesse 2027', halle = '5', stand = 'C 117', firma = 'Muster AG', datum = '16.12.2026', notfall = '+41 00 000 00 00' } = {}) {
   const subject = [`Standübergabeprotokoll ${messe}`, `Stand ${stand}`, firma].join(', ');

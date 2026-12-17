@@ -11,8 +11,9 @@ module.exports = {
       window.__shareAufrufe = 0;
       let offen = false;
       navigator.canShare = () => true;
-      navigator.share = () => {
+      navigator.share = (daten) => {
         window.__shareAufrufe += 1;
+        window.__shareDaten = { title: daten.title, text: daten.text };
         if (offen) {
           const e = new Error('Ein Teilen-Vorgang läuft bereits.');
           e.name = 'InvalidStateError';
@@ -34,6 +35,12 @@ module.exports = {
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.__shareAufrufe), 1, 'share wurde mehrfach aufgerufen');
     assert.equal(downloads, 0, 'Doppeltipp löste einen Download aus');
+    // Outlook auf iOS nimmt als Betreff die erste Zeile des Textes, nicht den Titel
+    const BETREFF = 'Standübergabeprotokoll Probemesse 2027, Stand C 117, Muster AG';
+    const daten = await page.evaluate(() => window.__shareDaten);
+    assert.equal(daten.title, BETREFF);
+    assert.equal(daten.text.split('\n')[0], BETREFF, 'Betreff fehlt als erste Zeile des Textes');
+    assert.match(daten.text, /\n\nGuten Tag\n/, 'Text beginnt nach der Leerzeile mit der Anrede');
     await page.getByRole('button', { name: 'Testbericht kopieren' }).click();
     const bericht = JSON.parse(await page.locator('#bericht-text').inputValue());
     assert.equal(bericht.share.ergebnis, 'shared');

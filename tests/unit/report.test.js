@@ -60,3 +60,31 @@ test('fehlender oder gesperrter Speicher führt nicht zum Absturz', () => {
   assert.deepEqual(ladeBericht(gesperrt), {});
   assert.deepEqual(ladeBericht(undefined), {});
 });
+
+import { teilenText } from '../../js/probe/share.js';
+
+test('reset leert den Bericht', () => {
+  const r = createReport({ a: { b: 1 } });
+  r.reset();
+  assert.deepEqual(r.get(), {});
+});
+
+test('onChange wird nach jedem set aufgerufen, mit dem aktuellen Bericht', () => {
+  const stand = [];
+  const r = createReport({}, { onChange: (bericht) => stand.push(JSON.stringify(bericht.get())) });
+  r.set('x.y', 1);
+  r.set('x.z', 2);
+  assert.deepEqual(stand, ['{"x":{"y":1}}', '{"x":{"y":1,"z":2}}']);
+});
+
+test('Betreff als erste Zeile des geteilten Textes, danach Leerzeile und Text', () => {
+  const text = teilenText('Standübergabeprotokoll Probemesse 2027', 'Guten Tag\n\nIm Anhang');
+  assert.equal(text.split('\n')[0], 'Standübergabeprotokoll Probemesse 2027');
+  assert.equal(text, 'Standübergabeprotokoll Probemesse 2027\n\nGuten Tag\n\nIm Anhang');
+});
+
+test('reset behält die genannten obersten Schlüssel', () => {
+  const r = createReport({ geraet: { online: false }, fotos: { anzahl: 20 } });
+  r.reset(['geraet']);
+  assert.deepEqual(r.get(), { geraet: { online: false } });
+});

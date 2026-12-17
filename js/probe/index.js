@@ -23,7 +23,7 @@ function berichtBlock(report) {
   const titel = document.createElement('h2');
   titel.textContent = 'Testbericht';
   const hinweis = document.createElement('p');
-  hinweis.textContent = 'Kopieren Sie den Bericht und fügen Sie ihn in die Nachricht an den Entwickler ein.';
+  hinweis.textContent = 'Der Bericht bleibt auch nach einem Neustart der App erhalten. Kopieren Sie ihn am Ende und fügen Sie ihn in die Nachricht an den Entwickler ein.';
   const knopf = document.createElement('button');
   knopf.type = 'button';
   knopf.className = 'primary';
@@ -48,13 +48,26 @@ function berichtBlock(report) {
       status.textContent = 'Das Kopieren ging nicht. Bitte den Text unten markieren und kopieren.';
     }
   });
-  block.append(titel, hinweis, knopf, status, text);
+  const zuruecksetzen = document.createElement('button');
+  zuruecksetzen.type = 'button';
+  zuruecksetzen.className = 'ghost';
+  zuruecksetzen.textContent = 'Bericht zurücksetzen';
+  zuruecksetzen.addEventListener('click', () => {
+    report.reset(['geraet']);
+    text.value = '';
+    text.hidden = true;
+    status.textContent = 'Bericht zurückgesetzt. Die Gerätedaten bleiben.';
+  });
+  const zeile = document.createElement('div');
+  zeile.className = 'knopfzeile';
+  zeile.append(knopf, zuruecksetzen);
+  block.append(titel, hinweis, zeile, status, text);
   return block;
 }
 
 export function mountProbe(el) {
   stile();
-  const report = createReport(ladeBericht());
+  const report = createReport(ladeBericht(), { onChange: (r) => speichereBericht(r) });
   const ctx = { report, db: createProbeDb(), assetUrl: (pfad) => new URL(pfad, document.baseURI).href };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') speichereBericht(report);

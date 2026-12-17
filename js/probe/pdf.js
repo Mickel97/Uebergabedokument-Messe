@@ -43,6 +43,9 @@ const FARBE = { schwarz: '#101011', violett: '#503689', beige: '#B39E89', grau: 
 const PT = { titel: 20.6, abschnitt: 10.3, text: 8.25, klein: 7.5, label: 7.1, fuss: 8 };
 const SEITE = { breite: mm(210), hoehe: mm(297) };
 const RAND = { links: mm(29.2), oben: mm(24), rechts: mm(18), unten: mm(34) };
+// Logo wie im Altformular: Abstandshalter 24 mm plus 9.1 mm Innenabstand, also 33.1 mm von der Seitenoberkante
+// (darüber verläuft der obere Bogen des Briefpapiers). Titel 14 mm unter dem Logo (1200 x 314 Pixel, 47.6 mm breit).
+const LOGO = { breiteMm: 47.6, hoeheMm: (47.6 * 314) / 1200, obenMm: 24 + 9.1, abstandTitelMm: 14 };
 const INHALT = SEITE.breite - RAND.links - RAND.rechts;
 const FOTO = { proZeile: 3, abstand: 6 };
 
@@ -221,7 +224,7 @@ export function buildProbeDoc({ fotos, assets, zeit, name = PROBE_NAME }) {
   const zeilen = fotoZeilen(fotos);
 
   const content = [
-    { text: gross('Standübergabeprotokoll Probe'), font: 'ReemKufi', fontSize: PT.titel, lineHeight: 1, margin: [0, mm(6), 0, 0] },
+    { text: gross('Standübergabeprotokoll Probe'), font: 'ReemKufi', fontSize: PT.titel, lineHeight: 1, margin: [0, mm(LOGO.obenMm + LOGO.hoeheMm + LOGO.abstandTitelMm - 24), 0, 0] },
     { text: 'Technik-Probe der App. Alle Angaben sind erfunden.', fontSize: PT.klein, color: FARBE.grau, margin: [0, 3, 0, 4] },
 
     mitUeberschrift('01', 'Schrift und Zeichen',
@@ -248,7 +251,7 @@ export function buildProbeDoc({ fotos, assets, zeit, name = PROBE_NAME }) {
     defaultStyle: { font: 'Inter', fontSize: PT.text, lineHeight: 1.2, color: FARBE.schwarz },
     images,
     background: () => ({ image: 'briefbogen', width: SEITE.breite, height: SEITE.hoehe }),
-    header: (seite) => (seite === 1 ? { image: 'logo', width: mm(47.6), absolutePosition: { x: RAND.links, y: mm(9.1) } } : null),
+    header: (seite) => (seite === 1 ? { image: 'logo', width: mm(LOGO.breiteMm), absolutePosition: { x: RAND.links, y: mm(LOGO.obenMm) } } : null),
     footer: fusszeile(assets.qr),
     content,
   };

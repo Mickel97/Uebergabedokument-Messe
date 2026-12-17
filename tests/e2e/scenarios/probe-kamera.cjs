@@ -18,6 +18,9 @@ async function ergebnis(page) {
     methode: await a('data-methode'),
     quelleBreite: Number(await a('data-quelle-breite')),
     quelleHoehe: Number(await a('data-quelle-hoehe')),
+    qualitaet: Number(await a('data-qualitaet')),
+    versuche: Number(await a('data-versuche')),
+    zielErreicht: await a('data-ziel-erreicht'),
   };
 }
 
@@ -44,6 +47,19 @@ module.exports = {
     assert.deepEqual([r.quelleBreite, r.quelleHoehe], [3000, 4000]);
     assert.deepEqual([r.breite, r.hoehe], [1200, 1600]);
     assert.ok(r.bytes < 500 * 1024, `Foto ${r.bytes} Bytes, Ziel unter 500 KB`);
+    assert.deepEqual([r.qualitaet, r.versuche, r.zielErreicht], [0.75, 1, 'true']);
+
+    // Zielgrösse: ist die erste Stufe zu schwer, sinkt die Qualität stufenweise (Safari erzeugt bei 0.75 rund 767 KB je Foto)
+    const stufen = await page.evaluate(async () => {
+      const { makeTestPhoto, shrinkImage } = await import('./js/probe/photos.js');
+      const foto = await makeTestPhoto(0);
+      const ohne = await shrinkImage(foto, { maxEdge: 1600, quality: 0.75 });
+      const mit = await shrinkImage(foto, { maxEdge: 1600, quality: 0.75, maxBytes: Math.round(ohne.blob.size * 0.6) });
+      return { ohne: ohne.blob.size, mit: mit.blob.size, qualitaet: mit.qualitaet, versuche: mit.versuche, ziel: mit.zielErreicht };
+    });
+    assert.ok(stufen.versuche > 1, `Qualität wurde nicht gesenkt (${stufen.versuche} Versuch)`);
+    assert.ok(stufen.qualitaet < 0.75);
+    assert.ok(stufen.mit < stufen.ohne, `Datei nicht kleiner: ${stufen.mit} gegen ${stufen.ohne}`);
     await context.close();
 
     // Rückfall über das Image-Element, wenn createImageBitmap fehlt

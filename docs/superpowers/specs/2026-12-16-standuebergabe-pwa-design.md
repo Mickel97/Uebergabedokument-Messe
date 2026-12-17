@@ -165,7 +165,7 @@ Datenschutz (DSG):
 ### 6.2 Was das PDF aus dem Legacy-Druckstil übernehmen muss
 
 - A4, Briefbogen als Vollseiten-JPEG (1653 × 2338 px, entspricht A4 bei 200 dpi, 66 KB) auf jeder Seite.
-- Logo (1200 × 314 px PNG) nur auf Seite 1, 47.6 mm breit, 9.1 mm vom oberen Rand.
+- Logo (1200 × 314 px PNG) nur auf Seite 1, 47.6 mm breit, **33.1 mm von der Seitenoberkante** (im Altformular 24 mm Abstandshalter plus 9.1 mm Innenabstand). Bei 9.1 mm von der Kante läuft der obere Bogen des Briefpapiers durch das Logo. Der Titel steht 14 mm unter dem Logo.
 - Fusszeile auf jeder Seite: Adresszeile 8 pt, QR-Code als Vektor (25 × 25 Module, 14.7 mm) bei 166 mm von links.
 - Ränder: links 29.2 mm, rechts 18 mm, oben 24 mm, unten 34 mm.
 - Titel in Reem Kufi Bold, Versalien. pdfmake kennt kein `text-transform`, die Versalien setze ich im Code (das «Ü» ist in der Schrift enthalten). Schriftgrössen aus dem `@media print`-Block des Legacy-CSS (siehe 6.3).
@@ -239,6 +239,7 @@ Entscheide, die sich beim Bauen ergeben haben:
 
 - Der Standardbranch des Repos ist `claude/clever-bell-0p5pgt` (erster gepushter Branch). GitHub Pages deployt direkt davon, ein `main` braucht es für die Tests nicht. `.nojekyll` sorgt dafür, dass Pages die Dateien unverändert ausliefert.
 - `python3 tools/build_sw.py --label 1a` muss nach jeder Änderung an App-Dateien laufen. `--check` meldet veraltete Dateilisten und Dateien im Precache, die nicht committet sind.
+- Gerätetest auf dem iPhone 11 (Safari 27.2, installierte App, 17.12.2026): Installation, Offline-Start, dauerhafter Speicher und «Teilen» mit PDF-Anhang in Outlook funktionieren, die Foto-Vorschau steht aufrecht. Befunde: Outlook nimmt als Betreff die erste Textzeile (der Titel wird ignoriert), der JPEG-Encoder von Safari erzeugt bei Qualität 0.75 rund 767 KB je Testbild (Chrome 300 KB), das Logo stand zu hoch im Bogen des Briefpapiers. Dazu ein Update mit Betreff als erster Zeile, Fotoverkleinerung auf Zielgrösse 350 KB mit stufenweiser Qualität, Bericht im lokalen Speicher, Safari-Version statt der eingefrorenen iOS-Version und Logo bei 33.1 mm. Nicht getestet: Apple Mail (kein Gerät), Android, 48-Megapixel-Fotos.
 - Offen für Phase 4: Zeichen-Ersatz im PDF braucht `normalize('NFC')`, der Dateiname des PDFs folgt dem Altformular mit «Ü».
 - Offen für Phase 1b und später: Update-Hinweis fest am Bildschirmrand, mehrere Fenster auf Android, IndexedDB-Verbindung bei Fehlern neu öffnen.
 

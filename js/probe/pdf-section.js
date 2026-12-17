@@ -3,7 +3,7 @@ import { describeError } from '../errors.js';
 import { createProbePdf, datumText } from './pdf.js';
 import { formatBytes } from './photos.js';
 import { speichereBericht } from './report.js';
-import { mailtoUrl, probeMail, shareOrDownload } from './share.js';
+import { mailtoUrl, probeMail, shareOrDownload, teilenText } from './share.js';
 
 let pdfmakeLaden = null;
 
@@ -154,7 +154,7 @@ export const pdfSection = {
       fehler.hidden = true;
       speichereBericht(ctx.report);
       try {
-        const res = await shareOrDownload({ file: datei, title: subject, text: body, nav: navigator, download: herunterladen });
+        const res = await shareOrDownload({ file: datei, title: subject, text: teilenText(subject, body), nav: navigator, download: herunterladen });
         ctx.report.set('share.ergebnis', res);
         status.textContent = { shared: 'PDF an das Teilen-Menü übergeben.', cancelled: 'Teilen abgebrochen.', downloaded: 'Teilen ist hier nicht möglich. Das PDF wurde heruntergeladen.' }[res];
       } catch (e) {

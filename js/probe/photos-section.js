@@ -4,6 +4,7 @@ import { formatBytes, makeTestPhoto, sha256Hex, shrinkImage } from './photos.js'
 import { speichereBericht } from './report.js';
 
 const ANZAHL = 20;
+const ZIEL_BYTES = 350 * 1024; // Zielgrösse je Foto, ab 1600 px und Qualität 0.75 sinkt die Qualität stufenweise
 
 function knopf(text, klasse = '') {
   const b = document.createElement('button');
@@ -138,12 +139,13 @@ export const kameraSection = {
         const quelle = input.dataset.quelle;
         try {
           const start = performance.now();
-          const r = await shrinkImage(datei, { maxEdge: 1600, quality: 0.75 });
+          const r = await shrinkImage(datei, { maxEdge: 1600, quality: 0.75, maxBytes: ZIEL_BYTES });
           const ms = Math.round(performance.now() - start);
           const box = document.createElement('div');
           box.id = 'kamera-ergebnis';
           Object.entries({
             breite: r.width, hoehe: r.height, bytes: r.blob.size, methode: r.methode, 'quelle-breite': r.quelle.width, 'quelle-hoehe': r.quelle.height,
+            qualitaet: r.qualitaet, versuche: r.versuche, 'ziel-erreicht': r.zielErreicht,
           }).forEach(([k, v]) => box.setAttribute(`data-${k}`, String(v)));
           const bild = document.createElement('img');
           bild.className = 'vorschau';
@@ -153,11 +155,12 @@ export const kameraSection = {
           text.className = 'status';
           text.textContent =
             `Original ${r.quelle.width} x ${r.quelle.height} Pixel, ${formatBytes(datei.size)}. ` +
-            `Ergebnis ${r.width} x ${r.height} Pixel, ${formatBytes(r.blob.size)}, ${ms} ms, Methode ${r.methode}.` +
-            (r.blob.size > 500 * 1024 ? ' Über dem Ziel von 500 KB.' : '');
+            `Ergebnis ${r.width} x ${r.height} Pixel, ${formatBytes(r.blob.size)}, ${ms} ms, Methode ${r.methode}. ` +
+            `Qualität ${r.qualitaet} nach ${r.versuche} ${r.versuche === 1 ? 'Versuch' : 'Versuchen'}.` +
+            (r.zielErreicht ? '' : ` Ziel von ${formatBytes(ZIEL_BYTES)} nicht erreicht.`);
           box.append(bild, text);
           platz.append(box);
-          ctx.report.set(`kamera.${quelle}`, { original: { ...r.quelle, bytes: datei.size }, ergebnis: { width: r.width, height: r.height, bytes: r.blob.size }, ms, methode: r.methode, typ: datei.type });
+          ctx.report.set(`kamera.${quelle}`, { original: { ...r.quelle, bytes: datei.size }, ergebnis: { width: r.width, height: r.height, bytes: r.blob.size, qualitaet: r.qualitaet, versuche: r.versuche, zielErreicht: r.zielErreicht }, ms, methode: r.methode, typ: datei.type });
         } catch (e) {
           fehler.textContent = describeError(e);
           fehler.hidden = false;
