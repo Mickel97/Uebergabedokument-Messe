@@ -193,32 +193,72 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .liste-oben #neues-protokoll{width:100%; min-height:52px; display:flex; align-items:center; justify-content:center; gap:12px}
 .liste-oben #neues-protokoll::before{content:''; flex:none; width:20px; height:20px; background:currentColor; -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat; mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat}
 .zweispaltig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb)}
-.zweispaltig button,.protokoll-karte .knopfzeile button{width:100%; min-width:0; overflow-wrap:anywhere}
+.zweispaltig button{width:100%; min-width:0; overflow-wrap:anywhere}
 #liste-status{margin:var(--y-halb) 0 0; font-size:14px; min-height:0}
 #liste-status:empty{display:none}
 .liste-gruppe{margin-top:var(--y)}
 .liste-gruppentitel{margin:0 0 var(--y-halb); font-size:12.8px; letter-spacing:.06em; color:var(--text-2)}
 .gruppe-karten{display:grid; gap:var(--y-halb)}
-.protokoll-karte{display:grid; gap:5px; padding:15px; background:var(--papier); min-width:0}
+/* Karte am Handy: Messe und Status oben, dann Stand, Zeit, Zahlen, Knöpfe. Die Zellen stehen im Markup in der Reihenfolge der Tabelle. */
+.protokoll-karte{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"messe status" "stand stand" "zeit zeit" "zahlen aktionen"; gap:5px 12px; padding:15px; background:var(--papier); min-width:0}
 .protokoll-karte > p{margin:0}
-.karten-kopf{display:flex; gap:12px; align-items:flex-start; justify-content:space-between}
+.k-messe{grid-area:messe; min-width:0; display:flex; flex-direction:column; gap:2px}
+.k-status{grid-area:status; align-self:start; justify-self:end}
+.karten-stand{grid-area:stand}
+.karten-stand.leer{display:none}
+.karten-zeit{grid-area:zeit}
+.karten-zahlen{grid-area:zahlen}
+.karten-ort{display:none; font-size:12.8px; line-height:1.2; color:var(--text-2); overflow-wrap:anywhere}
 .karten-titel{min-width:0; font-size:16px; font-weight:700; overflow-wrap:anywhere}
 .karten-stand{font-size:16px; overflow-wrap:anywhere}
 .karten-zeit,.karten-zahlen{font-size:12.8px; line-height:1.2; color:var(--text-2)}
-.protokoll-karte .knopfzeile{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb); margin:var(--y-halb) 0 0}
-.protokoll-karte .knopfzeile .primary{grid-column:1 / -1}
+.protokoll-karte .knopfzeile{grid-area:aktionen; display:flex; align-items:center; justify-content:flex-end; gap:var(--y-halb); margin:var(--y-halb) 0 0}
+.karten-zahlen{align-self:center}
 .status-marke{flex:none; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; line-height:1.2; border:1px solid var(--schwarz)}
 .status-marke.entwurf{border-color:var(--lila); color:var(--lila)}
 .status-marke.zu{background:var(--schwarz); color:var(--weiss)}
 .liste-leer{padding:var(--y-halb) 12px; background:var(--beige-hell); color:var(--schwarz)}
 .liste-vorlage{display:none}
+.liste-hinweis,.liste-kopfzeile{display:none}
 @media (min-width:900px){
   .liste-vorlage{display:block; margin-top:var(--y-2)}
   #vorlage-oeffnen{display:none}
   .liste-oben #neues-protokoll{width:auto; min-height:44px; padding:8px 20px}
-  .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center}
+  .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center; gap:var(--y-halb) var(--y)}
   .zweispaltig{grid-template-columns:auto}
+  .liste-hinweis{display:flex; align-items:center; gap:8px; justify-self:end; font-size:12.8px; line-height:1.2; color:var(--text-2)}
+  .liste-hinweis .symbol-haken{flex:none; color:var(--lila)}
+
+  /* Tabelle: das Raster liegt auf der Liste, Gruppen und Karten lösen sich auf (display: contents), jede Zelle ist ein Rasterfeld.
+     Spalten wie in der Spec (21, 7, 14, 16, 10, 9, 7, 16), die Knöpfe brauchen Platz. Reicht die Breite nicht, scrollt der Kasten. */
+  .protokollliste{display:grid; grid-template-columns:minmax(140px,21fr) minmax(56px,7fr) minmax(96px,14fr) minmax(150px,16fr) minmax(112px,10fr) minmax(70px,9fr) minmax(56px,7fr) minmax(200px,16fr); background:var(--papier); overflow-x:auto}
+  .protokollliste > .liste-leer{grid-column:1 / -1}
+  .liste-gruppe,.gruppe-karten,.protokoll-karte,.karten-stand,.karten-stand.leer,.karten-zahlen,.liste-kopfzeile{display:contents}
+  .liste-gruppe{margin-top:0}
+  .liste-gruppentitel{display:none}
+  .liste-kopfzeile > span{padding:14px 12px; border-bottom:2px solid var(--schwarz); font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; line-height:1.2; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2)}
+  .liste-kopfzeile > span:nth-child(n+6){text-align:right}
+  .protokoll-karte{--zellenlinie:var(--linie)}
+  .liste-gruppe:last-child .protokoll-karte:last-child{--zellenlinie:transparent}
+  .k-messe,.k-status,.karten-zeit,.protokoll-karte .knopfzeile{grid-area:auto} /* die Bereiche der Karte am Handy gelten hier nicht (sonst entstehen zusätzliche Spalten) */
+  .k-messe,.s-nr,.s-kunde,.k-status,.karten-zeit,.n-maengel,.n-fotos,.protokoll-karte .knopfzeile{display:flex; flex-direction:column; justify-content:center; padding:12px; border-bottom:1px solid var(--zellenlinie); min-width:0; overflow-wrap:anywhere}
+  .k-status{align-items:flex-start; align-self:stretch; justify-self:stretch}
+  .karten-zeit{gap:2px; font-size:16px; line-height:1.4; color:var(--schwarz)}
+  .z-datum,.z-zeit{display:block; white-space:nowrap}
+  .z-zeit{font-size:12.8px; line-height:1.2; color:var(--text-2)}
+  .z-text,.s-vor,.s-komma{display:none}
+  .n-maengel,.n-fotos{align-items:flex-end; text-align:right; font-size:16px; line-height:1.4; color:var(--schwarz)}
+  .karten-ort{display:block}
+  .protokoll-karte .knopfzeile{flex-direction:row; align-items:center; justify-content:flex-end; margin:0}
 }
+
+/* Aktionsmenü (js/aktionsmenue.js) */
+.aktionsmenue-hintergrund{position:fixed; inset:0; z-index:90}
+.aktionsmenue{position:fixed; z-index:91; min-width:220px; max-width:calc(100vw - 16px); display:flex; flex-direction:column; background:var(--papier); border:2px solid var(--schwarz); box-shadow:0 4px 12px rgba(16,16,17,.25)}
+.aktionsmenue-eintrag{width:100%; min-height:48px; padding:10px var(--y); border:0; border-top:1px solid var(--linie); background:transparent; color:var(--schwarz); text-align:left; font-weight:400}
+.aktionsmenue-eintrag:first-child{border-top:0}
+.aktionsmenue-eintrag:focus-visible{outline:2px solid var(--lila); outline-offset:-2px; background:var(--lila-hell)}
+@media (hover:hover){.aktionsmenue-eintrag:hover{background:var(--lila-hell)}}
 
 /* Schreibschutz und Sperrvermerk */
 fieldset.sektionen{border:0; padding:0; margin:0; min-width:0}

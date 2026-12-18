@@ -1,5 +1,11 @@
 // Liste «Meine Protokolle»: neu anlegen, öffnen, duplizieren, löschen, als Datei sichern und laden, Routen.
 const assert = require('node:assert/strict');
+
+// Die Aktionen einer Karte stehen im Menü «Weitere Aktionen»: öffnen, Eintrag wählen
+const aktion = async (karte, name) => {
+  await karte.getByRole('button', { name: /^Weitere Aktionen/ }).click();
+  await karte.page().getByRole('menuitem', { name }).click();
+};
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -98,7 +104,7 @@ module.exports = {
 
     // ---- (c) Duplizieren: nur Stammdaten, Kopie wird geöffnet, Original bleibt
     await page.goto(`${baseUrl}#protokolle`);
-    await page.locator(`.protokoll-karte[data-id="${id.a}"]`).getByRole('button', { name: 'Duplizieren' }).click();
+    await aktion(page.locator(`.protokoll-karte[data-id="${id.a}"]`), 'Duplizieren');
     await page.locator('#standdaten').waitFor();
     assert.ok(!page.url().endsWith(`#protokoll/${id.a}`), 'Kopie hat die ID des Originals');
     assert.equal(await page.getByLabel('Messe / Veranstaltung').inputValue(), 'Alpha');
@@ -115,7 +121,7 @@ module.exports = {
     const idk = await seed(pageK);
     await pageK.goto(`${baseUrl}#protokolle`);
     const vorherA = await pageK.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const p = await db.lade(pid); db.schliesse(); return JSON.stringify(p); }, idk.a);
-    await pageK.locator(`.protokoll-karte[data-id="${idk.a}"]`).getByRole('button', { name: /^Für anderen Kunden/ }).click();
+    await aktion(pageK.locator(`.protokoll-karte[data-id="${idk.a}"]`), /^Für anderen Kunden/);
     await pageK.locator('#standdaten').waitFor();
     assert.ok(!pageK.url().endsWith(`#protokoll/${idk.a}`), 'Kopie hat die ID des Originals');
     assert.equal(await pageK.locator('#f-messe').inputValue(), 'Alpha');
@@ -145,18 +151,18 @@ module.exports = {
     await page.locator('.protokoll-karte').nth(3).waitFor();
     let frage = null;
     page.once('dialog', (d) => { frage = d.message(); d.dismiss(); });
-    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await aktion(page.locator(`.protokoll-karte[data-id="${id.b}"]`), 'Löschen');
     assert.equal(frage, 'Entwurf endgültig löschen? Das lässt sich nicht rückgängig machen.');
     assert.equal((await dbStand(page)).liste.length, 4, 'Abbrechen hat etwas gelöscht');
     page.once('dialog', (d) => d.accept());
-    await page.locator(`.protokoll-karte[data-id="${id.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await aktion(page.locator(`.protokoll-karte[data-id="${id.b}"]`), 'Löschen');
     await page.locator(`.protokoll-karte[data-id="${id.b}"]`).waitFor({ state: 'detached' });
     stand = await dbStand(page);
     assert.equal(stand.liste.length, 3);
     assert.equal(stand.fotos[id.b], undefined);
     assert.equal((await page.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const r = await db.fotoIds(pid); db.schliesse(); return r.length; }, id.b)), 0, 'Fotos blieben liegen');
     page.once('dialog', (d) => { frage = d.message(); d.accept(); });
-    await page.locator(`.protokoll-karte[data-id="${id.c}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await aktion(page.locator(`.protokoll-karte[data-id="${id.c}"]`), 'Löschen');
     await page.locator(`.protokoll-karte[data-id="${id.c}"]`).waitFor({ state: 'detached' });
     assert.equal(frage, 'Abgeschlossenes Protokoll endgültig löschen? Bitte vorher das PDF verschicken und ablegen. Das lässt sich nicht rückgängig machen.');
     assert.equal(await page.evaluate(async (pid) => { const { createDb } = await import('./js/db.js'); const db = createDb(); const r = await db.ladePdf(pid); db.schliesse(); return r; }, id.c), null, 'PDF blieb liegen');
@@ -166,7 +172,7 @@ module.exports = {
     await page.locator('.protokoll-karte').first().waitFor();
     const vorher = (await dbStand(page)).liste.length;
     const ziel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'liste-')), 'sicherung.json');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator(`.protokoll-karte[data-id="${id.a}"]`).getByRole('button', { name: 'Als Datei sichern' }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), aktion(page.locator(`.protokoll-karte[data-id="${id.a}"]`), 'Als Datei sichern')]);
     assert.equal(download.suggestedFilename(), '261217_Alpha_Muster-AG_Protokoll.json');
     await download.saveAs(ziel);
     await page.locator('input[type=file][accept*=json]').setInputFiles(ziel);
@@ -202,18 +208,21 @@ module.exports = {
     await page.locator('.protokoll-karte').first().waitFor();
     page.on('dialog', (d) => d.accept());
     const kartea = page.locator(`.protokoll-karte[data-id="${ids2.a}"]`);
-    await kartea.getByRole('button', { name: 'Löschen' }).click();
+    await aktion(kartea, 'Löschen');
     await page.locator('#liste-status', { hasText: 'in einem anderen Fenster geöffnet' }).waitFor();
     assert.equal(await kartea.count(), 1, 'Entwurf in anderem Fenster wurde gelöscht');
     assert.ok((await dbStand(page)).liste.some((e) => e.id === ids2.a));
     // Ein Protokoll, das nirgends offen ist, lässt sich löschen, danach steht der Fokus am Anfang der Liste
-    await page.locator(`.protokoll-karte[data-id="${ids2.b}"]`).getByRole('button', { name: 'Löschen' }).click();
+    await aktion(page.locator(`.protokoll-karte[data-id="${ids2.b}"]`), 'Löschen');
     await page.waitForFunction((id) => !document.querySelector(`.protokoll-karte[data-id="${id}"]`), ids2.b);
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'neues-protokoll', 'Fokus nach dem Löschen verloren');
     // Knöpfe mit dem Namen ihres Protokolls
     const namen = await kartea.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
     const kartenName = 'Alpha, Stand C 117, Muster AG';
-    assert.deepEqual(namen, [`Öffnen: ${kartenName}`, `Duplizieren: ${kartenName}`, `Für anderen Kunden: ${kartenName}`, `Als Datei sichern: ${kartenName}`, `Löschen: ${kartenName}`]);
+    assert.deepEqual(namen, [`Weitere Aktionen: ${kartenName}`, `Öffnen: ${kartenName}`]);
+    await kartea.getByRole('button', { name: /^Weitere Aktionen/ }).click();
+    assert.deepEqual(await page.getByRole('menuitem').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), [`Duplizieren: ${kartenName}`, `Für anderen Kunden: ${kartenName}`, `Als Datei sichern: ${kartenName}`, `Löschen: ${kartenName}`]);
+    await page.keyboard.press('Escape');
     assert.equal(await kartea.getAttribute('aria-label'), kartenName);
     // Das Dateifeld zum Laden ist nicht zu sehen
     const feld = await page.locator('input[type=file]').boundingBox();

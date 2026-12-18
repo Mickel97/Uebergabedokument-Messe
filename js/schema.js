@@ -919,5 +919,14 @@ export const APP_TEXTE = {
   "abschnittVon": "Abschnitt {n} von {m}",
   "knopfAbschnitte": "Alle Abschnitte anzeigen",
   "abschnitteLabel": "Abschnitte",
-  "menuLabel": "Menü"
+  "menuLabel": "Menü",
+  "sigHinweis": "Hier unterschreiben",
+  "aktionenLabel": "Weitere Aktionen",
+  "tabStand": "Stand",
+  "tabKunde": "Kunde",
+  "tabStatus": "Status",
+  "tabZuletzt": "Zuletzt",
+  "tabMaengel": "Mängel",
+  "tabFotos": "Fotos",
+  "tabAktionen": "Aktionen"
 };

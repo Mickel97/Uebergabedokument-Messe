@@ -24,13 +24,14 @@ const SYMBOLE = {
   liste: { box: 20, pfad: 'M7 5h10M7 10h10M7 15h10M3 5h1M3 10h1M3 15h1' },
   haken: { box: 16, pfad: 'M2 8.5l4 4 8-9' },
   plus: { box: 18, pfad: 'M9 2v14M2 9h14' },
+  mehr: { box: 20, pfad: 'M4 10h.01M10 10h.01M16 10h.01', strich: 3.6, kappe: 'round' }, // drei Punkte
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
 export function symbol(name) {
-  const { box, pfad } = SYMBOLE[name];
+  const { box, pfad, strich = 2, kappe } = SYMBOLE[name];
   const svg = document.createElementNS(SVG, 'svg');
-  for (const [k, v] of Object.entries({ 'aria-hidden': 'true', focusable: 'false', width: box, height: box, viewBox: `0 0 ${box} ${box}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, class: `symbol-${name}` })) svg.setAttribute(k, String(v));
+  for (const [k, v] of Object.entries({ 'aria-hidden': 'true', focusable: 'false', width: box, height: box, viewBox: `0 0 ${box} ${box}`, fill: 'none', stroke: 'currentColor', 'stroke-width': strich, ...(kappe ? { 'stroke-linecap': kappe } : {}), class: `symbol-${name}` })) svg.setAttribute(k, String(v));
   const linie = document.createElementNS(SVG, 'path');
   linie.setAttribute('d', pfad);
   svg.append(linie);

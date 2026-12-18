@@ -246,5 +246,132 @@ module.exports = {
       assert.equal(await zweit.locator('#jetzt-speichern').count(), 0);
       await context.close();
     }
+
+    // ==== (c) Liste als Tabelle ab 900 px
+    {
+      const { context, page } = await neueSeite(browser, { breite: 1440, hoehe: 900 });
+      const a = await legeAn(page, baseUrl, { id: 'liste-a', tag: 17, stunde: 9 }); // Beispiel: 3 Mängel, BERNEXPO Bern, Halle 5
+      const b = await legeAn(page, baseUrl, { id: 'liste-b', leer: true, tag: 16, stunde: 16, felder: { messe: 'Probemesse 2027', standnr: 'B 204', k_firma: 'Beispiel GmbH' } });
+      await legeAn(page, baseUrl, { id: 'liste-c', abgeschlossen: true, felder: { messe: 'Testmesse 2026', standnr: 'A 12', gelaende: 'Messe Luzern', halle: '2' } });
+      const d = await legeAn(page, baseUrl, { id: 'liste-d', leer: true, tag: 15, stunde: 8, felder: { messe: 'Ohne Stand' } });
+      void a; void b; void d;
+      const uebersicht = await page.evaluate(async () => { const { createDb } = await import('./js/db.js'); const db = createDb(); try { return await db.uebersicht(); } finally { db.schliesse(); } });
+      const ua = uebersicht.find((e) => e.id === 'liste-a');
+      assert.deepEqual([ua.gelaende, ua.halle], ['BERNEXPO Bern', '5'], 'uebersicht() ohne gelaende und halle');
+      await page.goto(`${baseUrl}#protokolle`);
+      await page.locator('.protokoll-karte').nth(3).waitFor();
+      // Kopfzeile
+      const kopf = page.locator('.liste-kopfzeile > span');
+      assert.deepEqual(await kopf.allTextContents(), ['Messe / Veranstaltung', 'Stand', 'Kunde', 'Status', 'Zuletzt', 'Mängel', 'Fotos', 'Aktionen']);
+      assert.equal(await page.locator('.liste-kopfzeile').getAttribute('aria-hidden'), 'true');
+      const k0 = await kopf.first().evaluate((e) => { const s = getComputedStyle(e); return { ff: s.fontFamily, fs: s.fontSize, tt: s.textTransform, ls: s.letterSpacing, farbe: s.color, rand: s.borderBottomWidth, randFarbe: s.borderBottomColor, pad: s.paddingTop + ' ' + s.paddingLeft }; });
+      assert.match(k0.ff, /Reem Kufi/);
+      assert.deepEqual([k0.fs, k0.tt, k0.ls, k0.farbe, k0.rand, k0.randFarbe, k0.pad], ['12.8px', 'uppercase', '0.768px', 'rgb(85, 84, 84)', '2px', SCHWARZ, '14px 12px']);
+      assert.equal(await page.locator('.liste-gruppentitel').first().isVisible(), false, 'Gruppentitel ab 900 px');
+      assert.equal(await stil(page, '.protokollliste', 'backgroundColor'), 'rgb(255, 255, 255)');
+      // Spalten: Anteile der Spec (21, 7, 14, 16, 10, 9, 7, 16), die Aktionen dürfen breiter sein
+      const spalten = await page.evaluate(() => { const l = document.querySelector('.protokollliste').getBoundingClientRect(); return { breite: l.width, zellen: [...document.querySelectorAll('.liste-kopfzeile > span')].map((e) => { const r = e.getBoundingClientRect(); return { links: r.left - l.left, breite: r.width }; }) }; });
+      const soll = [21, 7, 14, 16, 10, 9, 7];
+      soll.forEach((p, i) => assert.ok(Math.abs((spalten.zellen[i].breite / spalten.breite) * 100 - p) < 4, `Spalte ${i + 1}: ${((spalten.zellen[i].breite / spalten.breite) * 100).toFixed(1)} % statt ${p} %`));
+      assert.ok(spalten.zellen[7].breite / spalten.breite * 100 >= 15, 'Spalte Aktionen zu schmal');
+      assert.ok(Math.abs(spalten.zellen.reduce((s, z) => s + z.breite, 0) - spalten.breite) < 2, 'Spalten füllen die Tabelle nicht');
+      // Zeilen: gleiche Spaltenlage in jeder Zeile, Zahlen rechts, Linien
+      const zeilen = await page.evaluate(() => [...document.querySelectorAll('.protokoll-karte')].map((k) => {
+        const r = (sel) => { const e = k.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) }; };
+        const s = (sel, p) => { const e = k.querySelector(sel); return e ? getComputedStyle(e)[p] : null; };
+        return { id: k.dataset.id, messe: r('.k-messe'), nr: r('.s-nr'), kunde: r('.s-kunde'), status: r('.k-status'), zeit: r('.karten-zeit'), maengel: r('.n-maengel'), fotos: r('.n-fotos'), aktionen: r('.knopfzeile'),
+          ort: k.querySelector('.karten-ort')?.textContent ?? null, datum: k.querySelector('.z-datum')?.textContent, uhr: k.querySelector('.z-zeit')?.textContent, uhrOben: k.querySelector('.z-zeit')?.getBoundingClientRect().top, datumOben: k.querySelector('.z-datum')?.getBoundingClientRect().top,
+          ausrichtung: s('.n-maengel', 'textAlign'), linie: s('.k-messe', 'borderBottomWidth'), linieFarbe: s('.k-messe', 'borderBottomColor'), etikett: k.querySelector('.z-text') ? getComputedStyle(k.querySelector('.z-text')).display : null,
+          nrText: k.querySelector('.s-nr')?.innerText, kundeText: k.querySelector('.s-kunde')?.textContent, maengelText: k.querySelector('.n-maengel')?.textContent, fotosText: k.querySelector('.n-fotos')?.textContent, statusText: k.querySelector('.status-marke')?.textContent, statusBg: s('.status-marke', 'backgroundColor') };
+      }));
+      assert.equal(zeilen.length, 4);
+      const spalte = (n) => new Set(zeilen.map((z) => z[n].l));
+      for (const n of ['messe', 'nr', 'kunde', 'status', 'zeit', 'maengel', 'fotos', 'aktionen']) assert.equal(spalte(n).size, 1, `Spalte ${n} nicht in jeder Zeile gleich: ${[...spalte(n)]}`);
+      const reihenfolge = ['messe', 'nr', 'kunde', 'status', 'zeit', 'maengel', 'fotos', 'aktionen'].map((n) => zeilen[0][n].l);
+      assert.deepEqual([...reihenfolge].sort((x, y) => x - y), reihenfolge, 'Spalten in falscher Reihenfolge');
+      assert.deepEqual(zeilen.map((z) => z.id), ['liste-a', 'liste-b', 'liste-d', 'liste-c'], 'Reihenfolge: Entwürfe, dann Abgeschlossene');
+      const za = zeilen[0];
+      assert.deepEqual([za.nrText, za.kundeText, za.maengelText, za.fotosText, za.statusText, za.datum, za.uhr], ['C 117', 'Muster AG', '3', '0', 'Entwurf', '17.12.2026', '09:30'], JSON.stringify(za));
+      assert.ok(za.uhrOben > za.datumOben, 'Uhrzeit steht nicht unter dem Datum');
+      assert.equal(za.etikett, 'none', 'Text «Geändert am» ab 900 px sichtbar');
+      assert.equal(za.ort, 'BERNEXPO Bern, Halle 5');
+      assert.equal(zeilen[1].ort, null, 'zweite Zeile ohne Ort und Halle');
+      assert.equal(zeilen[3].ort, 'Messe Luzern, Halle 2');
+      assert.equal(zeilen[3].statusText, 'Abgeschlossen');
+      assert.equal(zeilen[3].statusBg, SCHWARZ);
+      assert.equal(zeilen[2].nrText, '', 'Zeile ohne Stand: leere Zelle bleibt');
+      assert.equal(za.ausrichtung, 'right');
+      assert.ok(za.maengel.r <= za.fotos.l + 1 && Math.abs(za.fotos.r - za.aktionen.l) < 40, 'Zahlen rechtsbündig in ihrer Spalte');
+      assert.deepEqual([za.linie, za.linieFarbe], ['1px', 'rgb(188, 187, 187)'], 'Linie unter der Zeile');
+      assert.equal(zeilen[3].linieFarbe, 'rgba(0, 0, 0, 0)', 'letzte Zeile mit Linie');
+      assert.equal(await page.locator('.protokoll-karte').first().getByRole('button', { name: /^Öffnen/ }).isVisible(), true);
+      assert.ok(za.aktionen.b - za.aktionen.t <= 100, `Zeile ${za.aktionen.b - za.aktionen.t} px hoch (Öffnen und Aktionsmenü nebeneinander erwartet)`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      // Aktionsmenü: öffnet unter dem Knopf, Pfeile, Esc, Tipp daneben tut nichts, Eintrag führt aus
+      const ka = page.locator('.protokoll-karte[data-id="liste-a"]');
+      const mehr = ka.locator('.aktionen-knopf');
+      const kn = await mehr.boundingBox();
+      assert.deepEqual([Math.round(kn.width), Math.round(kn.height)], [44, 44]);
+      assert.equal(await mehr.getAttribute('aria-label'), 'Weitere Aktionen: Probemesse 2027, Stand C 117, Muster AG');
+      assert.equal(await mehr.getAttribute('aria-haspopup'), 'menu');
+      assert.equal(await mehr.getAttribute('aria-expanded'), 'false');
+      await mehr.click();
+      const menue = page.getByRole('menu');
+      await menue.waitFor();
+      assert.equal(await mehr.getAttribute('aria-expanded'), 'true');
+      assert.deepEqual(await menue.getByRole('menuitem').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label'))), ['Duplizieren: Probemesse 2027, Stand C 117, Muster AG', 'Für anderen Kunden: Probemesse 2027, Stand C 117, Muster AG', 'Als Datei sichern: Probemesse 2027, Stand C 117, Muster AG', 'Löschen: Probemesse 2027, Stand C 117, Muster AG']);
+      const mb = await menue.boundingBox();
+      assert.ok(Math.abs(mb.x + mb.width - (kn.x + kn.width)) <= 1 && mb.y >= kn.y + kn.height, `Menü nicht unter dem Knopf: ${JSON.stringify(mb)} gegen ${JSON.stringify(kn)}`);
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Duplizieren', 'Fokus nicht im Menü');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Für anderen Kunden');
+      await page.keyboard.press('End');
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Löschen');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Duplizieren', 'Pfeil nach unten springt nicht um');
+      await page.keyboard.press('Escape');
+      assert.equal(await menue.count(), 0);
+      assert.equal(await page.evaluate(() => document.activeElement.classList.contains('aktionen-knopf')), true, 'Fokus kehrt nicht zum Knopf zurück');
+      await mehr.click();
+      await menue.waitFor();
+      await page.mouse.click(700, 800); // daneben: schliesst, löst unter der Fläche nichts aus
+      assert.equal(await menue.count(), 0);
+      assert.ok(page.url().endsWith('#protokolle'), 'der Tipp daneben hat etwas geöffnet');
+      await mehr.click();
+      const [download] = await Promise.all([page.waitForEvent('download'), menue.getByRole('menuitem', { name: /^Als Datei sichern/ }).click()]);
+      assert.match(download.suggestedFilename(), /\.json$/);
+      assert.equal(await menue.count(), 0, 'Menü nach dem Eintrag noch offen');
+      // Zwischengrösse 900 px: die Tabelle scrollt in ihrem Kasten, die Seite nicht
+      await page.setViewportSize({ width: 900, height: 800 });
+      const eng = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { innen: l.scrollWidth, aussen: l.clientWidth, ueberlauf: getComputedStyle(l).overflowX, seite: document.documentElement.scrollWidth <= innerWidth }; });
+      assert.ok(eng.innen > eng.aussen && eng.ueberlauf === 'auto' && eng.seite, `Tabelle bei 900 px: ${JSON.stringify(eng)}`);
+      await page.setViewportSize({ width: 1180, height: 820 });
+      const mittel = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { innen: l.scrollWidth, aussen: l.clientWidth }; });
+      assert.ok(mittel.innen <= mittel.aussen + 1, `Tabelle bei 1180 px scrollt: ${JSON.stringify(mittel)}`);
+      // Unter 900 px wieder Karten: Texte und Zeilen wie in Phase A
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await page.locator('.liste-kopfzeile').isVisible(), false);
+      assert.deepEqual(await page.locator('.liste-gruppentitel').allTextContents(), ['Entwürfe', 'Abgeschlossen']);
+      const karte = page.locator('.protokoll-karte[data-id="liste-a"]');
+      assert.equal(await karte.locator('.karten-stand').textContent(), 'Stand C 117, Muster AG');
+      assert.equal(await karte.locator('.karten-zeit').textContent(), 'Geändert am 17.12.2026 um 09:30');
+      assert.equal(await karte.locator('.karten-zahlen').textContent(), 'Mängel: 3, Fotos: 0');
+      assert.equal(await karte.locator('.karten-ort').isVisible(), false, 'Ort und Halle auf der Karte am Handy');
+      // Zeile 4: links die Zahlen, rechts Aktionsmenü und «Öffnen» (Spec 5.6)
+      const z4 = await page.evaluate(() => { const k = document.querySelector('.protokoll-karte[data-id="liste-a"]'); const r = (s) => k.querySelector(s).getBoundingClientRect(); return { zahlen: r('.karten-zahlen'), aktionen: r('.knopfzeile'), mehr: r('.aktionen-knopf'), oeffnen: r('.knopfzeile .primary'), karte: k.getBoundingClientRect() }; });
+      assert.ok(Math.abs((z4.zahlen.top + z4.zahlen.height / 2) - (z4.aktionen.top + z4.aktionen.height / 2)) < 6, 'Zahlen und Aktionen nicht in einer Zeile');
+      assert.ok(z4.zahlen.right <= z4.aktionen.left + 1 && z4.aktionen.right <= z4.karte.right - 14, 'Aktionen nicht rechts');
+      assert.deepEqual([Math.round(z4.mehr.width), Math.round(z4.mehr.height)], [44, 44]);
+      assert.ok(z4.oeffnen.height >= 44);
+      await karte.locator('.aktionen-knopf').click();
+      const mb2 = await page.getByRole('menu').boundingBox();
+      assert.ok(mb2.x >= 8 && mb2.x + mb2.width <= 390 - 8 && mb2.y >= 0 && mb2.y + mb2.height <= 844, `Menü am Handy nicht im Fenster: ${JSON.stringify(mb2)}`);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.protokoll-karte[data-id="liste-d"] .karten-stand').isVisible(), false, 'leere Standzeile nimmt Platz');
+      const kb = await karte.boundingBox();
+      assert.ok(kb.width <= 390 - 40 + 1, `Karte ${kb.width} px breit`);
+      assert.equal(await stil(page, '.protokoll-karte', 'backgroundColor'), 'rgb(255, 255, 255)');
+      await context.close();
+    }
   },
 };

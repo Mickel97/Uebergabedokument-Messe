@@ -306,6 +306,8 @@ export function createDb() {
           messe: p.fields?.messe ?? '',
           standnr: p.fields?.standnr ?? '',
           standname: p.fields?.standname ?? '',
+          gelaende: p.fields?.gelaende ?? '',
+          halle: p.fields?.halle ?? '',
           k_firma: p.fields?.k_firma ?? '',
           datum: p.fields?.datum ?? '',
           anzahlMaengel: (p.maengel ?? []).filter(mangelHatInhalt).length,
