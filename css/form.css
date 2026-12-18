@@ -4,8 +4,6 @@
 .formular h1{margin-bottom:6px; font-size:clamp(16px,5.2vw,28px)}
 .formular .sub{margin:0 0 12px; color:var(--text-2)}
 .formular .hint{font-size:14px; color:var(--text-2); margin:4px 0 12px}
-.formular .kopfleiste{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:12px 0 4px}
-.formular .kopfleiste .status{flex:1 1 220px; margin:0; font-size:14px; min-height:0}
 .speicherfehler{margin:8px 0; padding:10px 14px; border:2px solid var(--schwarz); background:var(--feld); font-size:14px}
 .speicherfehler[hidden]{display:none}
 

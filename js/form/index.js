@@ -12,6 +12,7 @@ import { el } from './dom.js';
 import { baueEinweisung } from './einweisung.js';
 import { gibFotoUrlsFrei } from './fotos.js';
 import { baueMaengel } from './maengel.js';
+import { baueRahmen } from './rahmen.js';
 import { baueKontakte, baueStanddaten } from './standdaten.js';
 import { baueUnterschriften } from './unterschriften.js';
 import { baueVersand } from './versand.js';
@@ -210,6 +211,7 @@ export async function mountFormular(host, opts = {}) {
         } else {
           // Abgebrochen: alter Stand zurück, nichts wird gespeichert
           ctx.protokoll = structuredClone(ctx.letzterStand);
+          rahmen.aktualisiere();
           // Das Autosave hält noch das alte, schon geänderte Objekt: den wiederhergestellten Stand übergeben
           autosave.geaendert(ctx.protokoll);
           // Das Neuzeichnen darf Bildlauf, aufgeklappte Abschnitte und Fokus nicht verändern
@@ -223,8 +225,9 @@ export async function mountFormular(host, opts = {}) {
             sektion.classList.add('collapsed');
             sektion.querySelector('h2')?.setAttribute('aria-expanded', 'false');
           }
-          if (fokusId) document.getElementById(fokusId)?.focus({ preventScroll: true });
           window.scrollTo(0, y);
+          rahmen.beobachte(sektionen); // erst jetzt stimmen Zuklappen und Bildlauf: Leiste und Aktion zeigen wieder den alten Abschnitt
+          if (fokusId) document.getElementById(fokusId)?.focus({ preventScroll: true });
           return false;
         }
       } else {
@@ -235,6 +238,7 @@ export async function mountFormular(host, opts = {}) {
       status.textContent = APP_TEXTE.speichert;
       autosave.geaendert(ctx.protokoll);
       versand.geaendert();
+      rahmen.aktualisiere();
       return true;
     },
     letzterInhalt: hatUnterschrift(protokoll) ? inhaltsAbdruck(protokoll) : null,
@@ -245,6 +249,7 @@ export async function mountFormular(host, opts = {}) {
       ctx.pads.forEach((pad) => pad.setzeSchreibschutz(!an));
       speichern.disabled = !an;
       leeren.disabled = !an;
+      rahmen.setzeBearbeitbar(an);
     },
     // Das Formular neu aufbauen (nach dem Abschliessen schreibgeschützt). Hat der Nutzer das Formular inzwischen
     // verlassen (andere Ansicht), gibt es nichts neu aufzubauen.
@@ -270,11 +275,6 @@ export async function mountFormular(host, opts = {}) {
       speichern.disabled = sektionsHost.disabled; // während des Abschliessens bleibt der Knopf gesperrt
     }
   });
-  const zumPdf = el('button', { type: 'button', id: 'zum-pdf', class: 'ghost', text: APP_TEXTE.knopfZumPdf });
-  zumPdf.addEventListener('click', () => {
-    versand.element.scrollIntoView({ block: 'start' });
-    versand.element.querySelector('#pdf-erstellen')?.focus({ preventScroll: true });
-  });
 
   const sektionen = [];
   const sektionsHost = el('fieldset', { class: 'sektionen' });
@@ -285,6 +285,7 @@ export async function mountFormular(host, opts = {}) {
     } finally {
       ctx.neuzeichnen = false;
     }
+    if (wurzel.isConnected) rahmen.beobachte(sektionen); // beim ersten Aufbau steht das Formular noch nicht im Dokument
   }
   function zeichneAllesInnen() {
     ctx.pads.forEach((p) => p.zerstoere());
@@ -346,6 +347,7 @@ export async function mountFormular(host, opts = {}) {
     const neu = neuesProtokoll();
     neu.id = ctx.protokoll.id;
     ctx.protokoll = neu;
+    rahmen.aktualisiere();
     ctx.letzterInhalt = null;
     ctx.letzterStand = null;
     unterschriftenHinweis.hidden = true;
@@ -362,25 +364,65 @@ export async function mountFormular(host, opts = {}) {
     status.textContent = APP_TEXTE.automatischGespeichert;
   }
 
+  // Rahmen: Protokoll-Kopf mit Menü und Abschnitts-Leiste (oben), Speicherstatus mit Aktion (unten)
+  const klappeAuf = (sektion) => {
+    if (!sektion?.classList.contains('collapsed')) return;
+    sektion.classList.remove('collapsed');
+    sektion.querySelector('h2')?.setAttribute('aria-expanded', 'true');
+  };
+  const rahmen = baueRahmen({
+    abschnitte: ABSCHNITTE,
+    protokoll: () => ctx.protokoll,
+    status,
+    fehler: fehlerBox,
+    gesperrt,
+    nurLesen,
+    menue: nurLesen ? [alleZu] : [speichern, alleZu],
+    klappeAuf,
+    aktionen: {
+      pdf: () => {
+        versand.element.scrollIntoView({ block: 'start' });
+        versand.element.querySelector('#pdf-erstellen')?.focus({ preventScroll: true });
+      },
+      mangel: () => {
+        klappeAuf(document.getElementById('maengel')); // ein zugeklappter Abschnitt zeigt den neuen Mangel sonst nicht
+        ctx.neuerMangel();
+      },
+      abschliessen: async () => {
+        await versand.abschliessen();
+        // Die Meldungen (Fotos laufen noch, Speichern fehlgeschlagen) stehen im Block «PDF und Versand»: in den Blick holen
+        if (ctx.beendet || !wurzel.isConnected) return;
+        const meldung = document.getElementById('pdf-fehler');
+        if (meldung && !meldung.hidden) meldung.scrollIntoView({ block: 'nearest' });
+        document.getElementById('fuss-abschliessen')?.focus({ preventScroll: true });
+      },
+    },
+  });
+
   const wurzel = el(
     'div',
     { id: 'protokoll-formular', class: 'formular' },
-    el('h1', { text: TEXTE.titel }),
-    el('p', { class: 'sub', text: TEXTE.untertitel }),
-    ...(gesperrt
-      ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('b', { text: APP_TEXTE.sperrLabel }), ' ', el('span', { text: sperrText(protokoll.lockedAt) }))]
-      : andereFenster
-        ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('span', { text: APP_TEXTE.anderesFenster }))]
-        : []),
-    el('div', { class: 'kopfleiste' }, status, ...(nurLesen ? [] : [speichern]), zumPdf, alleZu),
-    fehlerBox,
-    unterschriftenHinweis,
-    sektionsHost,
-    versand.element,
-    ...(nurLesen ? [] : [el('div', { class: 'danger' }, leeren)]),
+    rahmen.oben,
+    el(
+      'div',
+      { class: 'p-inhalt' },
+      el('h1', { text: TEXTE.titel }),
+      el('p', { class: 'sub', text: TEXTE.untertitel }),
+      ...(gesperrt
+        ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('b', { text: APP_TEXTE.sperrLabel }), ' ', el('span', { text: sperrText(protokoll.lockedAt) }))]
+        : andereFenster
+          ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('span', { text: APP_TEXTE.anderesFenster }))]
+          : []),
+      unterschriftenHinweis,
+      sektionsHost,
+      versand.element,
+      ...(nurLesen ? [] : [el('div', { class: 'danger' }, leeren)]),
+    ),
+    rahmen.fuss,
   );
   zeichneAlles();
   host.append(wurzel);
+  rahmen.beobachte(sektionen);
   ctx.nachDemEinfuegen.forEach((f) => f());
   if (nurLesen) ctx.setzeBearbeitbar(false);
 
@@ -400,8 +442,8 @@ export async function mountFormular(host, opts = {}) {
       // zu einem früheren Feld zurückspringen.
       if (document.activeElement !== ziel || !ziel.isConnected) return;
       const r = ziel.getBoundingClientRect();
-      const hoehe = window.visualViewport?.height ?? window.innerHeight;
-      if (r.top < 0 || r.bottom > hoehe) ziel.scrollIntoView({ block: 'center', behavior: 'auto' });
+      const frei = rahmen.freierBereich(); // ohne den Platz der klebenden Leisten
+      if (r.top < frei.oben || r.bottom > frei.unten) ziel.scrollIntoView({ block: 'center', behavior: 'auto' });
     }, 350);
   };
   const beiFokus = (e) => fokusSichtbar(e.target);
@@ -414,6 +456,7 @@ export async function mountFormular(host, opts = {}) {
   wurzel.addEventListener('focusin', beiFokus);
   window.visualViewport?.addEventListener('resize', beiViewport);
   aufraeumen = async () => {
+    rahmen.zerstoere(); // zuerst und ohne Warten: die Werte auf <html> dürfen nicht in die nächste Ansicht hineinreichen
     ctx.beendet = true;
     document.removeEventListener('visibilitychange', beiSichtbarkeit);
     window.removeEventListener('pagehide', beiVerlassen);

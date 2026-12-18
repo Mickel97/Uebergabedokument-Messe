@@ -1,4 +1,9 @@
 const assert = require('node:assert/strict');
+// Aktionen des Protokolls (Jetzt speichern, Alles zuklappen) stehen im Menü des Protokoll-Kopfes
+const imMenue = async (page, name) => {
+  if (await page.locator('.p-menue-liste').isHidden()) await page.locator('.p-menue').click();
+  await page.locator('.p-menue-liste').getByRole('button', { name, exact: true }).click();
+};
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -262,8 +267,8 @@ module.exports = {
     page = await context.newPage();
     page.setDefaultTimeout(15000);
     await oeffne(page, baseUrl);
-    await page.getByRole('button', { name: 'Alles zuklappen' }).click();
-    await page.getByRole('button', { name: 'Alles aufklappen' }).click();
+    await imMenue(page, 'Alles zuklappen');
+    await imMenue(page, 'Alles aufklappen');
     const sichtbar = (await page.locator('#protokoll-formular').innerText()).replace(/\s+/g, ' ');
     const normal = (s) => s.replace(/\s+/g, ' ');
     assert.ok(sichtbar.includes(normal(schema.RECHTSTEXT[1].text)), 'Rechtstext «Haftung ab Übergabe» fehlt');

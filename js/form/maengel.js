@@ -117,11 +117,13 @@ export function baueMaengel(ctx) {
     ctx.fotoSummeAktualisieren();
   };
   const hinzufuegen = el('button', { type: 'button', class: 'small zeilenknopf', text: TEXTE.knopfMangel });
-  hinzufuegen.addEventListener('click', () => {
+  const neuerMangel = () => {
     const m = fuegeZeileHinzu(ctx.protokoll, 'maengel');
     if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: das Formular ist neu gezeichnet
     zeichne(m.id);
-  });
+  };
+  hinzufuegen.addEventListener('click', neuerMangel);
+  ctx.neuerMangel = neuerMangel; // auch die Fussleiste legt so einen Mangel an
   zeichne();
   return [legende(), liste, hinzufuegen, gesamt, warnung];
 }

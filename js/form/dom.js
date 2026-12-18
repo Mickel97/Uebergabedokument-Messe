@@ -17,6 +17,26 @@ export function el(tag, eigenschaften = {}, ...kinder) {
   return e;
 }
 
+// Symbole für Knöpfe und Leisten: Linien in 2 px, Farbe der Schrift. Rein dekorativ, der Knopf trägt das aria-label.
+const SYMBOLE = {
+  zurueck: { box: 22, pfad: 'M14 4l-7 7 7 7' },
+  menue: { box: 22, pfad: 'M3 6h16M3 11h16M3 16h16' },
+  liste: { box: 20, pfad: 'M7 5h10M7 10h10M7 15h10M3 5h1M3 10h1M3 15h1' },
+  haken: { box: 16, pfad: 'M2 8.5l4 4 8-9' },
+  plus: { box: 18, pfad: 'M9 2v14M2 9h14' },
+};
+const SVG = 'http://www.w3.org/2000/svg';
+
+export function symbol(name) {
+  const { box, pfad } = SYMBOLE[name];
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ 'aria-hidden': 'true', focusable: 'false', width: box, height: box, viewBox: `0 0 ${box} ${box}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, class: `symbol-${name}` })) svg.setAttribute(k, String(v));
+  const linie = document.createElementNS(SVG, 'path');
+  linie.setAttribute('d', pfad);
+  svg.append(linie);
+  return svg;
+}
+
 // Tastatur und Korrekturen je Feld. Kein Autofill von Kontaktdaten: der Besitzer des Geräts ist nicht der Kunde.
 const STANDARD = { autocomplete: 'off' };
 const ATTRIBUTE = {

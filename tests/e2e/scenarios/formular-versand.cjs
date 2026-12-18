@@ -2,6 +2,11 @@
 // Die PDF-Erzeugung ist hier durch einen Prüfhaken ersetzt (globalThis.__uebergabeTest.erzeugePdf), der Inhalt des echten PDF
 // wird in pdf-protokoll geprüft. Das Szenario «formular-versand-echt» führt dieselbe Strecke mit dem echten PDF aus.
 const assert = require('node:assert/strict');
+// Aktionen des Protokolls (Jetzt speichern, Alles zuklappen) stehen im Menü des Protokoll-Kopfes
+const imMenue = async (page, name) => {
+  if (await page.locator('.p-menue-liste').isHidden()) await page.locator('.p-menue').click();
+  await page.locator('.p-menue-liste').getByRole('button', { name, exact: true }).click();
+};
 
 const BETREFF = 'Standübergabeprotokoll Probemesse 2027, Stand C 117, Muster AG';
 const DATEI = '261217_Probemesse-2027_Muster-AG_Übergabeprotokoll.pdf';
@@ -91,7 +96,7 @@ module.exports = {
     await s.seed(baseUrl);
     assert.equal(await page.locator('#pdf-karte').isVisible(), false, 'Karte vor dem Erstellen sichtbar');
     assert.equal(await page.locator('#pdf-erstellen').isEnabled(), true);
-    await page.locator('#jetzt-speichern').click();
+    await imMenue(page, 'Jetzt speichern');
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
 
     await page.locator('#pdf-erstellen').click();
@@ -227,7 +232,7 @@ module.exports = {
     assert.equal(await page.evaluate(() => window.__test.letztesProtokoll.fields.halle), '3', 'PDF aus dem Stand auf dem Bildschirm');
     assert.match(await page.locator('#pdf-status').textContent(), /Das Speichern des Entwurfs dauert ungewöhnlich lange/);
     assert.equal(await page.locator('#pdf-erstellen').isEnabled(), true);
-    await page.locator('#jetzt-speichern').click();
+    await imMenue(page, 'Jetzt speichern');
     await page.locator('#speicherstatus', { hasText: 'Das Speichern dauert ungewöhnlich lange' }).waitFor({ timeout: 5000 });
     assert.equal(await page.locator('#jetzt-speichern').isEnabled(), true, 'Jetzt speichern bleibt gesperrt');
     await s.context.close();
@@ -376,7 +381,7 @@ module.exports = {
     assert.equal(await page.locator('#pdf-karte').isVisible(), false);
     assert.equal(await page.locator('#pdf-erstellen').isEnabled(), true, 'Erstellen wieder möglich');
     await page.locator('#f-halle').fill('8');
-    await page.locator('#jetzt-speichern').click();
+    await imMenue(page, 'Jetzt speichern');
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     await s.context.close();
   },

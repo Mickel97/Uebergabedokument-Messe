@@ -1,6 +1,11 @@
 // Typische Fehler von Formular-PWAs auf Handy und Tablet (Recherche 17.12.2026): Dunkelmodus, Tastatur, Zoom, Tippziele,
 // schmale Bildschirme, Cursor, Datumsfelder, Drehen. Alles, was sich in Chromium emulieren lässt.
 const assert = require('node:assert/strict');
+// Aktionen des Protokolls (Jetzt speichern, Alles zuklappen) stehen im Menü des Protokoll-Kopfes
+const imMenue = async (page, name) => {
+  if (await page.locator('.p-menue-liste').isHidden()) await page.locator('.p-menue').click();
+  await page.locator('.p-menue-liste').getByRole('button', { name, exact: true }).click();
+};
 
 async function oeffne(page, baseUrl) {
   await page.goto(`${baseUrl}#protokoll`);
@@ -8,8 +13,8 @@ async function oeffne(page, baseUrl) {
 }
 
 async function alleAufklappen(page) {
-  await page.getByRole('button', { name: 'Alles zuklappen' }).click();
-  await page.getByRole('button', { name: 'Alles aufklappen' }).click();
+  await imMenue(page, 'Alles zuklappen');
+  await imMenue(page, 'Alles aufklappen');
 }
 
 module.exports = {
@@ -77,14 +82,16 @@ module.exports = {
     assert.deepEqual(ohneOff, [], 'Felder ohne autocomplete=off (Kontaktdaten des Geräts würden vorgeschlagen)');
 
     // ---- Tippziele mindestens 44 px auf Touch-Geräten, Doppeltipp-Zoom und Overscroll gesperrt
+    await page.locator('.p-menue').click(); // das Menü des Protokolls gehört zu den Tippzielen
     const klein = await page.evaluate(() => {
-      const sel = '#protokoll-formular button, #protokoll-formular .seg label, #protokoll-formular .chk label, #protokoll-formular .choice label, #menuKnopf';
+      const sel = '#protokoll-formular button, #protokoll-formular a.zurueck, #protokoll-formular .seg label, #protokoll-formular .chk label, #protokoll-formular .choice label, #menuKnopf';
       return [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null).map((e) => {
         const r = e.getBoundingClientRect();
         return { t: (e.textContent || '').trim().slice(0, 20), h: Math.round(r.height), b: Math.round(r.width) };
       }).filter((e) => e.h < 44 || e.b < 44);
     });
     assert.deepEqual(klein, [], 'Tippziele unter 44 px');
+    await page.keyboard.press('Escape');
     const verhalten = await page.evaluate(() => ({
       knopf: getComputedStyle(document.querySelector('#protokoll-formular button')).touchAction,
       body: getComputedStyle(document.body).overscrollBehaviorY,

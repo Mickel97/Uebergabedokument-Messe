@@ -1,0 +1,75 @@
+/* Rahmen des Protokolls (CI-Redesign Phase B): Protokoll-Kopf, Abschnitts-Leiste, Menü, Blatt «Alle Abschnitte», Fussleiste.
+   Der Kopf der Hülle entfällt im Protokoll, die Seite scrollt als Ganzes, Kopf und Leiste kleben oben, die Fussleiste unten. */
+
+/* Der Kopf der Hülle und ihr Menü entfallen im Protokoll, schon während es lädt und nach dem Abschliessen. Fehlerseiten (ein .blatt
+   direkt in #app, ohne Protokoll-Kopf) behalten ihn, sonst gäbe es in der installierten App keinen Weg zurück. */
+body:is([data-ansicht="protokoll"],[data-ansicht="neu"]):not(:has(#app > .blatt)) :is(.kopf,#menu){display:none}
+body:has(.protokoll-kopf) main{padding:0}
+body:has(.protokoll-kopf){padding-bottom:0}
+
+/* Arbeitsfläche: kein weisses Blatt mehr, die Abschnitte stehen als Karten auf dem grauen Grund */
+.formular{max-width:none; margin:0; padding:0; background:none; box-shadow:none; display:flex; flex-direction:column; min-height:100vh; min-height:100dvh}
+.p-inhalt{flex:1 0 auto; width:100%; max-width:720px; margin:0 auto; padding:15px max(10px, env(safe-area-inset-right)) var(--y-2) max(10px, env(safe-area-inset-left)); min-width:0}
+/* Platz der klebenden Leisten (die Höhen schreibt js/form/rahmen.js) nur an den Zielen im Inhalt: Sprung, Tabulator und Fokus lassen
+   nichts darunter verschwinden. Ein scroll-padding auf html würde auch Knöpfe in den Leisten selbst zum Scrollen bringen. */
+.p-inhalt :is(section,h2,h3,p,label,input,select,textarea,button,a,canvas,[tabindex],.versand,.speicherfehler,.hinweisbox){scroll-margin-top:calc(var(--p-oben-h,0px) + 10px); scroll-margin-bottom:calc(var(--p-fuss-h,0px) + 10px)}
+
+/* Oben: Kopf und Abschnitts-Leiste kleben zusammen. Seitenränder: Inhalt höchstens 700 breit (50% - 350px), sonst 10 px und sicherer Rand */
+.p-chrome{--p-kopf-h:calc(64px + env(safe-area-inset-top)); position:sticky; top:0; z-index:30; background:var(--schwarz)}
+.protokoll-kopf{position:relative; z-index:6; height:var(--p-kopf-h); display:flex; align-items:center; gap:10px; padding:env(safe-area-inset-top) max(10px, env(safe-area-inset-right), calc(50% - 350px)) 0 max(10px, env(safe-area-inset-left), calc(50% - 350px)); background:var(--schwarz); color:var(--weiss)}
+.protokoll-kopf a.zurueck{flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:var(--weiss)}
+.protokoll-kopf a.zurueck:focus-visible{outline:2px solid var(--weiss); outline-offset:-2px}
+.p-kopf-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px}
+.p-titel,.p-stand{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.p-titel{font-weight:700; line-height:1.3}
+.p-stand{font-size:12.8px; line-height:1.2}
+.p-stand[hidden]{display:none}
+.protokoll-kopf .status-marke{flex:none; background:transparent; color:var(--weiss); border:1px solid var(--weiss)}
+@media (max-width:359px){.protokoll-kopf .status-marke{display:none}} /* der Titel bräuchte sonst mindestens 80 px, der Status steht dann in der Fussleiste */
+button.p-menue{flex:none; width:44px; height:44px; padding:0; border:0; display:flex; align-items:center; justify-content:center}
+
+/* Abschnitts-Leiste: feste Höhe, der Titelblock reserviert zwei Zeilen (sonst springt der Inhalt an den Grenzen der Abschnitte) */
+.abschnitts-leiste{background:var(--papier); border-bottom:1px solid var(--linie); padding:10px max(10px, env(safe-area-inset-right), calc(50% - 350px)) 12px max(20px, env(safe-area-inset-left), calc(50% - 340px)); display:flex; flex-direction:column; gap:10px}
+.p-zeile{display:flex; align-items:center; gap:10px; min-height:56px}
+.p-nr{flex:none; min-width:2ch; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:24px; line-height:1.2; color:var(--lila)}
+.p-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; justify-content:center}
+.p-abschnitt-titel{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:16px; line-height:1.2; text-transform:uppercase; letter-spacing:.02em; overflow-wrap:anywhere}
+.p-position{font-size:12.8px; line-height:1.2; color:var(--text-2)}
+button.p-liste{flex:none; height:44px}
+.p-balken{display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:4px; padding-right:10px}
+.p-balken span{height:4px; background:var(--linie)}
+.p-balken span.aktiv{background:var(--lila)}
+
+/* Menü: Fläche unter dem Kopf, dahinter eine durchsichtige Fläche, die den Tipp daneben abfängt */
+.p-menue-hintergrund{position:fixed; inset:0; z-index:4}
+.p-menue-liste{position:absolute; top:100%; left:0; right:0; max-height:calc(100vh - var(--p-kopf-h) - 20px); max-height:calc(100dvh - var(--p-kopf-h) - 20px); overflow-y:auto; padding-top:var(--y-halb)}
+.p-menue-liste[hidden],.p-menue-hintergrund[hidden]{display:none}
+.p-huelle{flex-basis:100%; display:flex; flex-wrap:wrap; gap:var(--y-halb)}
+
+/* Blatt «Alle Abschnitte»: am Handy unten verankert, ab 600 px mittig */
+.abschnitts-blatt{width:100%; max-width:none; max-height:88vh; max-height:88dvh; margin:auto 0 0; padding:0 0 env(safe-area-inset-bottom); border:0; border-top:2px solid var(--schwarz); background:var(--papier); color:var(--schwarz); overflow-y:auto}
+.abschnitts-blatt::backdrop{background:rgba(16,16,17,.55)}
+.p-blatt-eintrag{display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:10px 20px; border:0; border-top:1px solid var(--linie); background:transparent; text-align:left; font-weight:400; font-size:16px; line-height:1.3}
+.p-blatt-eintrag:first-child{border-top:0}
+.p-blatt-eintrag .num{flex:none; min-width:2ch; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; color:var(--lila)}
+.p-blatt-eintrag[aria-current="true"]{background:var(--lila); color:var(--weiss); font-weight:700}
+.p-blatt-eintrag[aria-current="true"] .num{color:var(--weiss)}
+.p-blatt-fuss{padding:12px 20px 20px; border-top:1px solid var(--linie)}
+@media (min-width:600px){.abschnitts-blatt{width:min(94vw,560px); margin:auto; border:2px solid var(--schwarz)}}
+
+/* Unten: Speicherstatus und die Aktion zum Abschnitt */
+.fussleiste{position:sticky; bottom:0; z-index:20; display:flex; flex-direction:column; gap:8px; background:var(--papier); border-top:1px solid var(--linie); padding:10px max(15px, env(safe-area-inset-right), calc(50% - 345px)) calc(10px + env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left), calc(50% - 345px))}
+.fussleiste .speicherfehler{margin:0}
+.p-fuss-zeile{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
+.p-speicher{display:flex; align-items:center; gap:8px; flex:1 1 150px; min-width:0; font-size:12.8px; line-height:1.2; color:var(--text-2)}
+.p-speicher .status{margin:0; min-height:0; font-size:12.8px; color:inherit}
+.p-haken{flex:none; display:flex; color:var(--lila)}
+.p-speicher:has(.status:empty) .p-haken{display:none}
+.fussleiste button{flex:none}
+.fussleiste button[hidden]{display:none}
+.fussleiste.p-tippt{transform:translateY(100%); visibility:hidden} /* Android: die Tastatur gibt den Platz frei, der Platz der Leiste bleibt im Fluss */
+
+/* Handy quer: wenig Höhe, die Leisten kleben nicht (Hochformat mit offener Tastatur ist nicht betroffen) */
+@media (orientation:landscape) and (max-height:520px){
+  .p-chrome,.fussleiste{position:relative}
+}

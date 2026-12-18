@@ -323,6 +323,8 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
 
   return {
     element,
+    // Wie ein Klick auf «Protokoll abschliessen» (die Fussleiste löst es bei den Unterschriften aus)
+    abschliessen: () => schliesseProtokollAb(),
     // Nach jeder Änderung des Protokolls: veraltet, sobald sich der Inhalt vom PDF unterscheidet.
     geaendert() {
       if (!pdf || abgeschlossen) return;
