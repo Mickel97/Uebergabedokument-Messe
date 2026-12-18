@@ -28,17 +28,18 @@ p{margin:0 0 12px}
 /* Kopf dunkel: Logo weiss, Knopf «Menü», Titel der Ansicht, lila Bogen (nur Dekoration) */
 .kopf{position:relative; overflow:hidden; background:var(--schwarz); color:var(--weiss)}
 .kopf-innen{
-  position:relative; max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:var(--y-15);
+  position:relative; display:flex; flex-direction:column; gap:var(--y-15);
   padding:calc(var(--y) + env(safe-area-inset-top)) calc(var(--y) + env(safe-area-inset-right)) var(--y) calc(var(--y) + env(safe-area-inset-left));
 }
-.bogen{position:absolute; right:-190px; top:-130px; width:300px; height:300px; border-radius:50%; background:var(--lila); pointer-events:none}
+/* Bogen: Mittelpunkt 40 px rechts der Kante, 20 px unter der Oberkante des Inhalts (der sichere Rand oben verschiebt ihn mit) */
+.bogen{position:absolute; right:-190px; top:calc(-130px + env(safe-area-inset-top)); width:300px; height:300px; border-radius:50%; background:var(--lila); pointer-events:none}
+@media (min-width:900px){.bogen{display:none}} /* ab 900 px folgt die Seitenleiste (Phase C) */
 .kopf-zeile{position:relative; display:flex; align-items:center; justify-content:space-between; gap:var(--y)}
 .logo{width:140px; height:auto; display:block}
-.kopf-titel{position:relative; color:var(--weiss); letter-spacing:.02em; word-spacing:0}
-.kopf-titel.lang{font-size:clamp(18px,5.6vw,22px)} /* lange Titel (Standübergabeprotokoll) passen so auf eine Zeile, ohne mitten im Wort zu brechen */
+.kopf-titel{position:relative; max-width:calc(100% - 80px); color:var(--weiss); letter-spacing:.02em; word-spacing:0; overflow-wrap:normal} /* bleibt vor dem Bogen frei: längere Titel brechen um */
 .kopf-titel[hidden]{display:none}
 .kopf-innen:has(.kopf-titel[hidden]){gap:0}
-main{max-width:720px; margin:0 auto; padding:var(--y) calc(var(--y) + env(safe-area-inset-right)) var(--y-2) calc(var(--y) + env(safe-area-inset-left))}
+main{padding:var(--y) max(calc(var(--y) + env(safe-area-inset-right)), calc(50% - 340px)) var(--y-2) max(calc(var(--y) + env(safe-area-inset-left)), calc(50% - 340px))}
 .blatt{background:transparent; padding:0; box-shadow:none}
 
 /* Knöpfe: Rahmen-Knopf ist der Standard, Hauptaktion in Lila, kleiner Knopf, Symbol-Knopf, Text-Knopf, Knopf auf Dunkel */
@@ -67,7 +68,8 @@ input::placeholder,textarea::placeholder{color:#868585; -webkit-text-fill-color:
 button:disabled{opacity:.45; cursor:not-allowed}
 @media (hover:hover){button:disabled:hover{background:transparent} button.primary:disabled:hover{background:var(--lila); border-color:var(--lila)}}
 /* Fokus in Feldern: Rahmen 2 px Lila auf Papier, ohne dass sich das Layout verschiebt */
-input:focus,select:focus,textarea:focus{outline:none; border-color:var(--lila); box-shadow:0 0 0 1px var(--lila); background:var(--papier)}
+input:focus,select:focus,textarea:focus,.f.intern input:focus{outline:none; border-color:var(--lila); box-shadow:0 0 0 1px var(--lila); background:var(--papier)}
+@media (forced-colors:active){input:focus,select:focus,textarea:focus{outline:2px solid Highlight; outline-offset:1px}} /* bei erzwungenen Farben bleibt der Fokus sichtbar */
 
 /* Menü unter dem Kopf: schwarz mit weisser Schrift */
 .menue{background:var(--schwarz); color:var(--weiss); padding:0 max(calc(var(--y) + env(safe-area-inset-right)), calc(50% - 340px)) var(--y) max(calc(var(--y) + env(safe-area-inset-left)), calc(50% - 340px)); display:flex; flex-wrap:wrap; gap:var(--y-halb)}

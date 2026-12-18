@@ -51,6 +51,18 @@
 - [ ] Gesamtlauf, Sichtvergleich mit Screen 01 (Liste) und Screen 02 (nur Kopf und Knöpfe), unabhängige Gegenprüfung (Fable, mit Gegenbeweis), berechtigte Funde beheben, pushen, Pages abwarten, Dateien byte-gleich vergleichen, Live-Test.
 - [ ] Testanleitung für iPhone, iPad und S23 (Statusleiste oben schwarz ohne hellen Streifen, Liste lesbar, alle Knöpfe bedienbar).
 
+### Stand Phase A (18.12.2026)
+
+Umgesetzt wie oben. Abweichungen und Entscheide:
+
+- **Statusleiste:** `apple-mobile-web-app-status-bar-style` ist `black` (nicht `black-translucent`). Mit `black-translucent` läuft heller Inhalt beim Scrollen unter die Statusleiste mit weisser Schrift, bevor der Protokoll-Kopf in Phase B klebt. Mit `black` bleibt die Leiste schwarz und der Kopf schliesst nahtlos an. Auf dem Gerät zu prüfen, Rückfall auf `black-translucent` möglich.
+- **Titel im Kopf:** bleibt vor dem Bogen frei (Spec 5.1). «Standübergabeprotokoll» steht auf zwei Zeilen (Umbruch vor «protokoll», Text unverändert), «Leere Druckvorlage» bricht bei Bedarf an der Wortgrenze. Schrift 20 bis 24 px je Breite.
+- **Bogen:** hängt an der Bildschirmkante und folgt dem oberen sicheren Rand. Ab 900 px entfällt er bis zur Seitenleiste (Phase C).
+- **Banner** («Neue Version verfügbar», Installationshinweis) stehen unter dem Kopf, damit die Statusleiste sie nie verdeckt.
+- **Liste:** «Öffnen» ist die Hauptaktion in 16 px, die vier weiteren Knöpfe bleiben bis Phase E sichtbar (zweispaltig). Ab 900 px steht der Block «Leere Druckvorlage» unten, darunter am Handy der Knopf zur Ansicht.
+- **Neue Texte:** «Entwürfe» (Spec 8.1, noch freizugeben) und `aria-label` «Hauptmenü» für `nav` (Spec 6.3).
+- **Gegenprüfung** (Fable, drei Blickwinkel mit Gegenbeweis, 19 Funde): behoben wurden Titel und Bogen, Bogen an der Kante und mit sicherem Rand, Zeilenhöhe der Marken und Zeitzeilen, Knopf «Öffnen», Höhe der Aktionszeile ab 900 px, Mindesthöhe «Mangel erfassen», Fokus im internen Feld und bei erzwungenen Farben, Umbruch bei 320 px, Querformat mit Notch, `aria-label` am Menü, doppelte Überschrift auf der Fehlerseite der Liste, Testlücken (Lage des Bogens, sichere Ränder, Fokus, Abstände). Nicht umgesetzt: Datum mit führender Null (Bestand, Referenz nur für Masse), Fehlerseiten für Protokoll und Neu ohne `h1` (Bestand), Knöpfe im Protokoll unter 44 px ohne Touch (mit Touch 44, Phase B).
+
 ## Phase B: Protokoll am Handy
 
 Protokoll-Kopf (5.2), Abschnitts-Leiste mit Liste der Abschnitte (5.3), Fussleiste (5.11), Gewerk und Status-Wahl (5.7), Felder (5.8). «Jetzt speichern» und «Alles zuklappen» wandern ins Menü, IDs bleiben. Detailplan vor Beginn der Phase.

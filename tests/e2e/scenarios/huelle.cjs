@@ -88,7 +88,9 @@ module.exports = {
       const s = getComputedStyle(h);
       return h.offsetHeight / parseFloat(s.lineHeight);
     });
-    assert.ok(titelZeilen < 1.5, `Titel bricht um (${titelZeilen.toFixed(2)} Zeilen)`);
+    // «Standübergabeprotokoll» steht im dunklen Kopf auf zwei Zeilen (Umbruch vor «protokoll», nie mitten im Wort), damit der Titel vor dem Bogen frei bleibt
+    assert.ok(titelZeilen > 1.5 && titelZeilen < 2.5, `Titel hat ${titelZeilen.toFixed(2)} Zeilen statt zwei`);
+    assert.equal(await page.evaluate(() => document.querySelector('h1').textContent), 'Standübergabeprotokoll', 'Umbruch verändert den Text');
     assert.equal(await page.locator('#menu [data-route="vorlage"]').count(), 1, 'Menüeintrag Leere Druckvorlage fehlt');
     assert.equal(await page.getByRole('button', { name: /Technik-Probe/ }).count(), 0, 'Technik-Probe ist noch da');
     assert.deepEqual(fremde, [], `Fremde Netzanfragen: ${fremde.join(', ')}`);

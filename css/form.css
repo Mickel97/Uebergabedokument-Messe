@@ -193,7 +193,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .liste-oben #neues-protokoll{width:100%; min-height:52px; display:flex; align-items:center; justify-content:center; gap:12px}
 .liste-oben #neues-protokoll::before{content:''; flex:none; width:20px; height:20px; background:currentColor; -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat; mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat}
 .zweispaltig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb)}
-.zweispaltig button{width:100%}
+.zweispaltig button,.protokoll-karte .knopfzeile button{width:100%; min-width:0; overflow-wrap:anywhere}
 #liste-status{margin:var(--y-halb) 0 0; font-size:14px; min-height:0}
 #liste-status:empty{display:none}
 .liste-gruppe{margin-top:var(--y)}
@@ -204,10 +204,10 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .karten-kopf{display:flex; gap:12px; align-items:flex-start; justify-content:space-between}
 .karten-titel{min-width:0; font-size:16px; font-weight:700; overflow-wrap:anywhere}
 .karten-stand{font-size:16px; overflow-wrap:anywhere}
-.karten-zeit,.karten-zahlen{font-size:12.8px; color:var(--text-2)}
+.karten-zeit,.karten-zahlen{font-size:12.8px; line-height:1.2; color:var(--text-2)}
 .protokoll-karte .knopfzeile{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb); margin:var(--y-halb) 0 0}
 .protokoll-karte .knopfzeile .primary{grid-column:1 / -1}
-.status-marke{flex:none; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border:1px solid var(--schwarz)}
+.status-marke{flex:none; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; line-height:1.2; border:1px solid var(--schwarz)}
 .status-marke.entwurf{border-color:var(--lila); color:var(--lila)}
 .status-marke.zu{background:var(--schwarz); color:var(--weiss)}
 .liste-leer{padding:var(--y-halb) 12px; background:var(--beige-hell); color:var(--schwarz)}
@@ -215,7 +215,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 @media (min-width:900px){
   .liste-vorlage{display:block; margin-top:var(--y-2)}
   #vorlage-oeffnen{display:none}
-  .liste-oben #neues-protokoll{width:auto; padding:8px 20px}
+  .liste-oben #neues-protokoll{width:auto; min-height:44px; padding:8px 20px}
   .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center}
   .zweispaltig{grid-template-columns:auto}
 }
@@ -245,4 +245,3 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 .mangel-dialog .hint{margin:10px 0 0}
 .item .mangelmarke{margin-top:4px; font-size:14px}
 .item .mangelmarke:empty{display:none}
-.item .mangelmarke .small{min-height:36px}

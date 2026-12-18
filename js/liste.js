@@ -128,7 +128,7 @@ export async function mountListe(host) {
         { class: 'knopfzeile' },
         knopf(APP_TEXTE.knopfOeffnen, () => {
           location.hash = `protokoll/${e.id}`;
-        }, 'small primary'),
+        }, 'primary'),
         knopf(APP_TEXTE.knopfDuplizieren, () => kopiere(e.id, false)),
         knopf(APP_TEXTE.knopfDuplizierenKunde, () => kopiere(e.id, true)),
         knopf(APP_TEXTE.knopfSichern, async () => {

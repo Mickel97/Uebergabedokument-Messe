@@ -118,7 +118,6 @@ async function renderListe(host, _rest, gilt = () => true) {
     console.error(fehler);
     if (!gilt()) return;
     const blatt = element('div', '', 'blatt');
-    blatt.append(element('h2', APP_TEXTE.listeTitel));
     blatt.append(element('p', APP_TEXTE.fehlerListeOeffnen));
     host.append(blatt);
   }
@@ -151,9 +150,11 @@ function route() {
   const host = $('#app');
   const mein = ++routenNr;
   const titel = $('#kopfTitel');
-  titel.textContent = ROUTENTITEL[aktiv] ?? '';
-  titel.hidden = !titel.textContent;
-  titel.classList.toggle('lang', titel.textContent.length > 18);
+  const text = ROUTENTITEL[aktiv] ?? '';
+  // «Standübergabeprotokoll» ist ein Wort: Es bricht nur an der Stelle um, die ich bestimme, nie mitten im Wort. <br> hat keinen Text.
+  const bruch = text === TEXTE.titel ? text.indexOf('protokoll') : -1;
+  titel.replaceChildren(...(bruch > 0 ? [text.slice(0, bruch), document.createElement('br'), text.slice(bruch)] : [text]));
+  titel.hidden = !text;
   // Das Menü klappt beim Wechsel der Ansicht zu (auch bei Adresse, Zurück und Verlauf)
   $('#menu').hidden = true;
   $('#menuKnopf').setAttribute('aria-expanded', 'false');
