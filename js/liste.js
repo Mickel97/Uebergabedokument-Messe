@@ -1,5 +1,6 @@
 // Liste «Meine Protokolle»: neu anlegen, öffnen, duplizieren, löschen, als Datei sichern und laden.
 import { sperrzeit } from './abschluss.js';
+import { standZeile, titelZeile } from './anzeige.js';
 import { exportiere, importiere } from './austausch.js';
 import { createDb } from './db.js';
 import { herunterladen } from './download.js';
@@ -26,17 +27,6 @@ export async function legeNeuesProtokollAn() {
   const p = neuesProtokoll();
   await mitDb((db) => db.speichere(p));
   return p.id;
-}
-
-// Zeile 2 der Karte: «Stand C 117, Muster AG»
-function standZeile(e) {
-  const teile = [e.standnr ? APP_TEXTE.listeStand.replace('{nr}', e.standnr) : '', e.k_firma || e.standname].map((t) => String(t ?? '').trim()).filter(Boolean);
-  return teile.join(', ');
-}
-
-function titel(e) {
-  const teile = [e.messe, e.standnr ? APP_TEXTE.listeStand.replace('{nr}', e.standnr) : '', e.k_firma || e.standname].map((t) => String(t ?? '').trim()).filter(Boolean);
-  return teile.join(', ') || APP_TEXTE.listeOhneTitel;
 }
 
 function zeitzeile(vorlage, iso) {
@@ -100,7 +90,7 @@ export async function mountListe(host) {
 
   function karte(e) {
     const zu = e.status === 'abgeschlossen';
-    const kartenTitel = titel(e);
+    const kartenTitel = titelZeile(e);
     // Der Knopf nennt sein Protokoll (Screenreader hören sonst vier Mal «Öffnen»)
     const knopf = (text, aktion, klasse = 'small') => {
       const b = el('button', { type: 'button', class: klasse, text, 'aria-label': `${text}: ${kartenTitel}` });

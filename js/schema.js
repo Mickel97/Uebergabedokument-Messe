@@ -915,5 +915,9 @@ export const APP_TEXTE = {
   "knopfMangelZurPosition": "Mangel erfassen",
   "mangelZurPositionErfasst": "Mangel erfasst",
   "mangelDialogHinweis": "Der Mangel kommt in die Mängelliste (Abschnitt 06). Dort lassen sich Angaben später ergänzen.",
-  "handEingabeFuer": "{feld}, von Hand eintragen"
+  "handEingabeFuer": "{feld}, von Hand eintragen",
+  "abschnittVon": "Abschnitt {n} von {m}",
+  "knopfAbschnitte": "Alle Abschnitte anzeigen",
+  "abschnitteLabel": "Abschnitte",
+  "menuLabel": "Menü"
 };
