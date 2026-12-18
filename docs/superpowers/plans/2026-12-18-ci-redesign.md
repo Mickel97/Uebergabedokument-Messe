@@ -177,7 +177,74 @@ Umgesetzt wie im Detailplan, mit diesen Abweichungen und Entscheiden (Entscheide
 
 ## Phase C: Breite Bildschirme
 
-Seitenleiste ab 900 px (5.4), Liste als Tabelle mit `gelaende` und `halle` in `uebersicht()` (5.6), Abnahme dreispaltig und Unterschriften nebeneinander (5.10), `konturen.png` auf rund 1200 px Breite verkleinert. Detailplan vor Beginn der Phase.
+Stand 18.12.2026, Detailplan. Spec: 5.4, 5.6 (ab 900 px), 5.10, 6.1, 9. Referenz: Screens 05 und 06 (`docs/design/ci-redesign/screens/`).
+
+**Ziel:** Ab 900 px steht links eine feste Seitenleiste (240 px, ab 1200 px 280 px) und ersetzt Kopf, Protokoll-Kopf, Abschnitts-Leiste und Fussleiste. «Meine Protokolle» wird eine Tabelle, die Abnahme hat drei Karten nebeneinander, die Unterschriftenfelder sind nach 5.10 gebaut. Unter 900 px bleibt alles wie in Phase B.
+
+**Dateien:** neu `css/seitenleiste.css`, `assets/img/konturen.png` (1200 px breit), `tests/e2e/scenarios/redesign-c.cjs`. Geändert `index.html`, `js/app.js`, `js/liste.js`, `js/db.js` (nur `uebersicht()`), `js/schema.js` (nur `APP_TEXTE`), `js/form/rahmen.js`, `js/form/index.js`, `js/form/abnahme.js`, `js/form/unterschriften.js`, `css/app.css`, `css/rahmen.css`, `css/form.css`, `tests/py/test_assets.py`, bestehende Tests mit h1-Zählung (`redesign-a.cjs`).
+
+### Entscheide und Annahmen (in der Phasenabgabe an Michi nennen)
+
+1. **Seitenleiste fest** (`position: fixed`), Inhalt rechts daneben (`margin-left`). Breiten 240 und 280 px. Inhalt höchstens 880 px (900 bis 1199) und 1100 px (ab 1200), linksbündig mit Innenabstand 30 bzw. 40 px (wie in den Screens). Zwischen 900 und 1199 px ist die Leiste 240 px breit, die Einträge haben 20 px Innenabstand (Spec 5.4), ab 1200 px 30 px.
+2. **Hülle:** `index.html` bekommt `div.seitenleiste` um Kopf und `#menu` und `div.spalte` um Hinweise und `main`. Unter 900 px sind beide `display: contents`, die Hülle verhält sich wie in Phase A und B. Alle IDs und Klassen bleiben. Die Einträge von `#menu` stehen ab 900 px dauernd sichtbar (Knopf «Menü» entfällt), der Eintrag der aktuellen Ansicht trägt `aria-current="page"`.
+3. **Titel ab 900 px:** Die Überschrift steht gross (40 px) in der Inhaltsspalte, nicht im Kopf. `app.js` setzt dafür ein zweites `h1` (`h1.seitentitel`, nur ab 900 px sichtbar), `#kopfTitel` im Kopf ist ab 900 px weg. Je Breite ist genau ein `h1` sichtbar. In der Liste steht darunter `TEXTE.untertitel` (Screen 06).
+4. **Protokoll ab 900 px:** Die Seitenleiste des Protokolls baut `rahmen.js` (Logo, Link «Zu «Meine Protokolle»», Titel, Stand, Marke, die neun Abschnitte, dazu der Eintrag «PDF und Versand» für «Zum PDF», «Jetzt speichern», «Alles zuklappen», unten der Speicherstatus). Der Link, der Eintrag «PDF und Versand» und die zwei Knöpfe stehen nicht im Screen, ohne sie gäbe es ab 900 px keinen Weg zurück, zum PDF und zum Speichern. Speicherstatus, Speicherfehler, «Jetzt speichern» und «Alles zuklappen» sind je ein Element und wandern beim Wechsel der Breite zwischen Seitenleiste und Fussleiste bzw. Menü.
+5. **Abschliessen ab 900 px** in der Titelzeile von Abschnitt 09 (`#abschliessen-titel`), davor die Prüfhinweise in 12.8 px (Screen 05). Der Knopf im Block «PDF und Versand» bleibt.
+6. **Liste ab 900 px als Tabelle** (Raster, die Karten bleiben dieselben Elemente, die Gruppentitel «Entwürfe» und «Abgeschlossen» entfallen ab 900 px, die Reihenfolge bleibt). Die fünf Knöpfe je Zeile stehen bis Phase E weiter im Aktionsfeld (zwei Spalten, «Öffnen» oben), die Spalte ist dafür breiter als die 16 % der Spec.
+7. **Zweite Zeile «BERNEXPO Bern, Halle 5»** aus `gelaende` und `halle` (`uebersicht()` liefert beide Felder). «Halle» ist die Feldbeschriftung `FELDER.halle.label`.
+8. **Neue Texte** (Spec 8.1, Freigabe durch Michi): «Hier unterschreiben» und die Tabellenköpfe «Stand», «Kunde», «Status», «Zuletzt», «Mängel», «Fotos», «Aktionen». Der erste Kopf ist die Feldbeschriftung «Messe / Veranstaltung».
+9. **Namen, Ort, Datum in einer Zeile** (1.75 / 0.7 / 1.05) nur, wenn das Unterschriftenfeld mindestens 380 px breit ist (Container Query), sonst Name über Ort und Datum. Ohne Container Query steht es immer untereinander.
+10. **Abschnitte bleiben aufklappbar** (Pfeil im Titel), auch ab 900 px.
+
+### Task C1: Hülle mit Seitenleiste, Titel, Bild
+
+**Files:** `index.html`, `js/app.js`, `css/seitenleiste.css`, `assets/img/konturen.png`, `tests/py/test_assets.py`, `tests/e2e/scenarios/redesign-a.cjs` (h1 zählt nur sichtbare).
+
+- [ ] **Step 1: Test `redesign-c.cjs` Teil (a)** (Fenster ohne Touch): bei 900, 1024, 1180 und 1440 px: `.seitenleiste` hat Breite 240 (900 bis 1199) bzw. 280, Höhe gleich Fensterhöhe, bleibt nach Bildlauf oben, Hintergrund Schwarz, Logo 150 bzw. 170 px breit; vier Einträge in `#menu` sichtbar, je mindestens 48 hoch, der aktuelle (`aria-current="page"`, Fläche Lila) wechselt mit der Ansicht (`#start`, `#protokolle`, `#vorlage`); `#menuKnopf` und `#kopfTitel` unsichtbar, `h1.seitentitel` sichtbar mit 40 px; Kreis (Durchmesser 460) und Kontur (900 px breit) vorhanden, Kontur-Bild geladen; Inhalt beginnt rechts der Leiste, kein waagrechtes Scrollen. Bei 899 und 390 px: wie Phase A (`#kopfTitel` sichtbar, `h1.seitentitel` unsichtbar, `#menuKnopf` sichtbar, Menü klappt auf), Bogen sichtbar. Genau ein `h1` sichtbar je Breite.
+- [ ] **Step 2: Test läuft und scheitert.**
+- [ ] **Step 3: Umsetzen.** `konturen.png` mit Pillow auf 1200 px Breite (Seitenverhältnis bleibt, PNG optimiert, unter 100 KB), `test_assets.py` prüft Format und Grösse. `index.html`: Wrapper, Deko (`span.deko-kreis`, `img.kontur` mit `alt=""`, `aria-hidden`, `loading="lazy"`). `app.js` `route()`: `h1.seitentitel` (und Untertitel für `protokolle`) als erstes Kind von `#app`, `aria-current` im Menü. `seitenleiste.css`: Breiten, Einträge, Deko, Inhaltsspalte, `h1` 40 px, Haupt-Innenabstand.
+- [ ] **Step 4: Gesamtlauf, Commit.**
+
+### Task C2: Seitenleiste im Protokoll, Abschliessen in der Titelzeile
+
+**Files:** `js/form/rahmen.js`, `js/form/index.js`, `css/rahmen.css`, `css/seitenleiste.css`.
+
+**Interfaces:** `baueRahmen` liefert zusätzlich `seitenleiste` (Element `aside.p-seitenleiste`, wird in die Wurzel gesetzt, vor `oben`). `index.js` setzt `h2`-Geschwister `div.titel-aktion` in Abschnitt 09 (`#abschliessen-titel`, `#titel-hinweise`).
+
+- [ ] **Step 1: Test `redesign-c.cjs` Teil (b)** bei 1180 × 820 (ohne Touch) und beim Wechsel auf 820: `.protokoll-kopf`, `.abschnitts-leiste`, `.fussleiste` nicht sichtbar; `.p-seitenleiste` links 240 breit, enthält Logo, Link (`href="#protokolle"`), Titel und Stand, Marke, neun Abschnitts-Knöpfe, «PDF und Versand», `#jetzt-speichern`, «Alles zuklappen», `#speicherstatus`. Der aktuelle Abschnitt folgt dem Bildlauf (`aria-current`, Fläche Lila, Schrift fett), ein Tipp springt hin und klappt auf, die Überschrift liegt im Blick. `#speicherstatus` und `#speicherfehler` stehen ab 900 px in der Seitenleiste, bei 820 px in `.fussleiste` (je genau einmal im Dokument), `#jetzt-speichern` ab 900 px in der Seitenleiste, darunter im Menü. Abschnitt 09: `#abschliessen-titel` ab 900 px sichtbar, nach Unterschrift der Hinweis «Die Unterschrift des Kunden fehlt.» davor, Tipp öffnet die Rückfrage; unter 900 px unsichtbar; abgeschlossen und nur lesbar: nicht vorhanden. Inhalt links 240 + 30, Breite höchstens 880 (und 1100 ab 1200). Die Zeichen der Marke und des Titels folgen der Eingabe.
+- [ ] **Step 2: Test scheitert, dann umsetzen.**
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task C3: Liste als Tabelle
+
+**Files:** `js/db.js`, `js/liste.js`, `js/schema.js`, `css/form.css`, `tests/e2e/scenarios/liste.cjs` (nur wenn nötig), `tests/unit/` (Test für `uebersicht()` in `db.cjs`).
+
+- [ ] **Step 1: Tests:** `db.cjs`: `uebersicht()` enthält `gelaende` und `halle`. `redesign-c.cjs` Teil (c) bei 1280 × 900: Tabellenkopf mit den acht Beschriftungen in der Beschriftungs-Schrift und 2 px Schwarz darunter, Zeilen mit 1 px `--linie`, Spaltenanteile Messe, Stand, Kunde, Status, Zuletzt, Mängel, Fotos, Aktionen im Verhältnis der Spec (Abweichung höchstens 4 Punkte, Aktionen darf breiter sein), Zahlen rechtsbündig, Marke in der Statusspalte, Datum und Uhrzeit untereinander, zweite Zeile «BERNEXPO Bern, Halle 5»; Gruppentitel unsichtbar; Karten unter 900 px unverändert (Zeilen und Texte wie Phase A, auch `Mängel: 3, Fotos: 4` als Text der Karte).
+- [ ] **Step 2: Umsetzen:** Karten-Markup zerlegt in Zellen (Stand-Vorsatz, Komma, Datum und Zeit, Zahlen und Etiketten als eigene `span`), `display: contents` für Gruppe und Kartenkopf, Raster auf `.protokollliste`, Kopfzeile `div.liste-kopfzeile` (`aria-hidden`), Text der Karte unter 900 px unverändert.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task C4: Abnahme und Unterschriften (5.10)
+
+**Files:** `js/form/abnahme.js`, `js/form/unterschriften.js`, `js/schema.js`, `css/form.css`.
+
+- [ ] **Step 1: Tests `redesign-c.cjs` Teile (d) und (e):** Abnahme: ab 900 px drei Spalten mit Abstand 20 und Text 14 / 1.5, darunter untereinander mit Abstand 10 und Text 16 / 1.4; Karte weiss mit 2 px weissem Rand, gewählte Karte 2 px Lila, Titel Reem Kufi 15 / 1.25 in Grossbuchstaben (gewählt Lila), Auswahlpunkt 24 px oben rechts, «Neuer Übergabetermin:» fett über dem Feld in der dritten Karte, alle drei Texte vollständig sichtbar (kein Abschneiden). Unterschriften: ab 720 px nebeneinander, darunter untereinander; Titel Lila 16 px, «Unterschrift löschen» als Text-Knopf rechts in der Titelzeile (44 hoch), Zeichenfläche 150 hoch mit Rahmen 1 px gestrichelt Lila (leer 2 px) und dem Hinweis «Hier unterschreiben» in `--text-2`, der beim ersten Strich verschwindet und nach «Unterschrift löschen» zurückkommt, mit vorhandener Unterschrift nicht erscheint; Name, Ort, Datum in einer Zeile 1.75 / 0.7 / 1.05, wenn das Feld mindestens 380 px breit ist, sonst Name über Ort und Datum. Die Zeichenfläche scrollt beim Zeichnen die Seite nicht (bestehende Tests in `signatur.cjs` laufen weiter).
+- [ ] **Step 2: Umsetzen.** `unterschriften.js`: Aufbau Titelzeile, Zeichenfläche mit Hinweis (`pad.istLeer()` nach `load`, bei `pointerdown` und `onChange`), Felderzeile. `abnahme.js`: Karten-Markup für Spalten und Auswahlpunkt (Etikett «Neuer Übergabetermin:» in eigenem `span`, Text unverändert). Neuer Text `APP_TEXTE.sigHinweis`.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task C5: Zusammenführen, Gegenprüfung, Ausrollen
+
+- [ ] `python3 tools/build_sw.py --label 5`, `check_texte.py`, Unit, E2E, pytest; README (Abschnitt Bedienung: ab 900 px Seitenleiste), Plan «Stand Phase C», Spec 2026-12-16 Nachtrag.
+- [ ] Sichtvergleich bei 1180 × 820 (Screen 05) und 1440 × 900 (Screen 06), bei 900, 1024, 1366 und mit 390/820 (kein Rückschritt). Abweichungen benennen.
+- [ ] Mutationsprüfung der neuen Tests, unabhängige Gegenprüfung (Fable, Blickwinkel Geräteverhalten und Tests, Barrierefreiheit, Spezifikation), berechtigte Funde beheben, pushen, Live-Test (offline, byte-gleich, keine fremden Anfragen).
+- [ ] Testanleitung für Michi: iPad quer und hoch, Laptop in Chrome oder Edge (Fenster verkleinern und vergrössern: Wechsel bei 900 px), Sprung über die Seitenleiste, Liste als Tabelle, Abnahme dreispaltig, Unterschrift mit Finger und Stift, Abschliessen aus der Titelzeile.
+
+### Review Focus Phase C
+
+1. **Wechsel der Breite bei offenem Protokoll** (Drehen des iPad, Fenster ziehen): Speicherstatus, Speicherfehler und die zwei Knöpfe wandern ohne Verlust; Menü und Blatt offen beim Wechsel; Fokus bleibt sinnvoll.
+2. **Zwischengrössen** 900 bis 1199 px: Leiste 240 px, Tabelle und Abnahme ohne Überlauf, Unterschriftenfelder nicht zu schmal.
+3. **Feste Seitenleiste bei kleiner Höhe** (Fenster 900 × 500): Einträge scrollen in der Leiste, nichts liegt unter dem Rand.
+4. **Tabelle mit langen Namen und leeren Feldern:** kein Überlauf, leere Zellen bleiben ausgerichtet, ohne Ort und Halle entfällt die zweite Zeile.
+5. **Unterschrift:** Hinweis und Zeichnen (Finger, Stift, Maus), kein Verlust der Unterschrift beim Wechsel der Breite, Schreibschutz im abgeschlossenen Protokoll.
 
 ## Phase D: Mangel erfassen
 
