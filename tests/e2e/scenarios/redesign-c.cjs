@@ -215,6 +215,10 @@ module.exports = {
       assert.match(hinweise, /Die Unterschrift des Kunden fehlt\./);
       assert.match(hinweise, /Die Unterschrift von EVENOMENT fehlt\./);
       assert.equal(await stil(page, '#titel-hinweise', 'fontSize'), '12.8px');
+      // Die Hinweise folgen den Eingaben: mit einer E-Mail-Adresse entfällt der Hinweis dazu
+      assert.match(hinweise, /E-Mail-Adresse des Kunden fehlt/);
+      await page.locator('[data-k="k_mail"]').fill('kunde@example.com');
+      await warte(page, () => !/E-Mail-Adresse des Kunden fehlt/.test(document.querySelector('#titel-hinweise').textContent));
       let frage = '';
       page.once('dialog', (d) => { frage = d.message(); d.dismiss(); });
       await knopf.click();

@@ -256,7 +256,7 @@ module.exports = {
     await page.locator('.mangel .fotoliste li').nth(1).waitFor();
     assert.ok((await speicher(page)).fotos.length < 6, 'Testaufbau: die Serie muss beim Wechsel noch laufen');
     await page.evaluate(() => { location.hash = ''; });
-    await page.locator('h1', { hasText: 'Standübergabeprotokoll' }).waitFor();
+    await page.locator('h1:visible', { hasText: 'Standübergabeprotokoll' }).waitFor();
     await page.evaluate(() => { location.hash = 'protokoll'; });
     await page.locator('#standdaten').waitFor();
     await page.waitForTimeout(1500);

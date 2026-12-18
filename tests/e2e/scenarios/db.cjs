@@ -446,7 +446,7 @@ module.exports = {
       assert.deepEqual(r.stored, { name: 'x.pdf', bytes: 5000, erstellt: '2026-12-17T10:00:00.000Z' }, 'PDF-Angaben stehen im Protokoll');
       assert.deepEqual(r.liste.map((x) => x.id), ['e1', 'z1'], 'neueste zuerst');
       assert.deepEqual(r.liste[1], { id: 'z1', status: 'abgeschlossen', createdAt: '2026-12-17T08:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z', lockedAt: '2026-12-17T10:00:00.000Z',
-        messe: 'Probemesse', standnr: 'C 1', standname: '', k_firma: 'Muster AG', datum: '2026-12-17', anzahlMaengel: 1, anzahlFotos: 1, pdfBytes: 5000 });
+        messe: 'Probemesse', standnr: 'C 1', standname: '', gelaende: '', halle: '', k_firma: 'Muster AG', datum: '2026-12-17', anzahlMaengel: 1, anzahlFotos: 1, pdfBytes: 5000 });
       assert.equal(r.liste[0].pdfBytes, 0);
       await context.close();
     }
