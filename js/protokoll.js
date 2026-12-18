@@ -155,6 +155,20 @@ export function fuegeZeileHinzu(p, liste) {
   return zeile;
 }
 
+// Mangel aus der Checkliste: ein Eintrag der Mängelliste mit vorgewähltem Gewerk und der Position, aus der er stammt.
+// Mit der Position lässt sich später erkennen, ob zu einer Position mit Status «Mangel» schon ein Eintrag besteht.
+export function fuegeMangelZurPositionHinzu(p, { gewerk, position, ort = '', text = '', prio = '', frist = '', verantw }) {
+  pruefeGewerk(gewerk);
+  if (typeof position !== 'string' || !position) throw new Error('Mangel ohne Position');
+  const m = fuegeZeileHinzu(p, 'maengel');
+  Object.assign(m, { gewerk, position, ort, text, prio, frist });
+  if (typeof verantw === 'string') m.verantw = verantw;
+  return m;
+}
+
+// Gibt es zu dieser Position (Kennung einer Position oder einer eigenen Position) schon einen Mangel?
+export const hatMangelZurPosition = (p, positionsId) => (p.maengel ?? []).some((m) => m.position === positionsId);
+
 export function setzeZeile(p, liste, id, feld, wert) {
   pruefeListe(liste);
   const zeile = p[liste].find((z) => z.id === id);

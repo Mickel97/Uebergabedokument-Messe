@@ -906,5 +906,13 @@ export const APP_TEXTE = {
   "vorlageBereit": "Die Druckvorlage wurde erstellt.",
   "verantwortlichImPdf": "Im PDF steht: {wert}",
   "optionAndere": "Andere, von Hand eintragen",
+  "mangelDialogTitel": "Mangel erfassen",
+  "mangelDialogPosition": "Position",
+  "knopfMangelUebernehmen": "Mangel übernehmen",
+  "knopfMangelUebernehmenFoto": "Mit Foto übernehmen",
+  "knopfAbbrechen": "Abbrechen",
+  "knopfMangelZurPosition": "Mangel erfassen",
+  "mangelZurPositionErfasst": "Mangel erfasst",
+  "mangelDialogHinweis": "Der Mangel kommt in die Mängelliste (Abschnitt 06). Dort lassen sich Angaben später ergänzen.",
   "handEingabeFuer": "{feld}, von Hand eintragen"
 };

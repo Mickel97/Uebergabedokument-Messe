@@ -92,6 +92,8 @@ module.exports = {
     assert.match(await a.locator('.cnt').textContent(), /2\/9/);
     const b = await gewerkOeffnen(page, 'B');
     await b.locator('[data-id="B01"] label', { hasText: 'Mangel' }).click();
+    await page.locator('dialog.mangel-dialog').waitFor(); // Pop-up «Mangel erfassen»: hier nur wegklicken, getestet in mangel-dialog
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
     assert.match(await b.locator('.cnt').textContent(), /1\/5, 1 Mangel/);
 
     // «Alle i.O.» lässt den erfassten Mangel stehen (Review Focus 4)

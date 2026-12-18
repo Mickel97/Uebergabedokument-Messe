@@ -1,7 +1,8 @@
 // Abschnitt 03 Checkliste nach Gewerken: dreistufiger Status, Zähler, «Alle i.O.», eigene Positionen, Bemerkung.
 import { APP_TEXTE, GEWERKE, STATUS, TEXTE } from '../schema.js';
-import { entferneExtra, fuegeExtraHinzu, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, zaehler } from '../protokoll.js';
+import { entferneExtra, fuegeExtraHinzu, hatMangelZurPosition, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, zaehler } from '../protokoll.js';
 import { bindeEingabe, el } from './dom.js';
+import { dialogMoeglich, oeffneMangelDialog } from './mangel-dialog.js';
 
 function legende() {
   return el('div', { class: 'legende' }, ...STATUS.map((s) => el('span', {}, el('span', { class: `chip ${s.wert}`, text: s.label }), s.beschreibung)));
@@ -30,6 +31,36 @@ function zaehlerAnzeigen(ctx, host, code) {
   const anzeige = host.querySelector('.cnt');
   anzeige.textContent = z.text;
   anzeige.className = `cnt${z.hatMangel ? ' m' : ''}`;
+}
+
+// Pop-up «Mangel erfassen» für eine Position, zu der noch kein Mangel erfasst ist
+function frageMangel(ctx, code, positionsId, positionsText) {
+  if (hatMangelZurPosition(ctx.protokoll, positionsId)) return;
+  oeffneMangelDialog(ctx, { code, positionsId, positionsText });
+}
+
+// Hinweis unter einer Position mit Status «Mangel»: «Mangel erfassen» (noch kein Eintrag) oder «Mangel erfasst»
+function aktualisiereMarken(ctx) {
+  for (const { host, g } of ctx.gewerkHosts) {
+    for (const zeile of host.querySelectorAll('.item')) {
+      const marke = zeile.querySelector('.mangelmarke');
+      if (!marke) continue;
+      const id = zeile.dataset.id;
+      const extra = (ctx.protokoll.extra[g.code] ?? []).find((e) => e.id === id);
+      const status = extra ? extra.v : ctx.protokoll.check[id];
+      if (status !== 'warn' || !dialogMoeglich()) {
+        marke.replaceChildren();
+        continue;
+      }
+      if (hatMangelZurPosition(ctx.protokoll, id)) {
+        marke.replaceChildren(APP_TEXTE.mangelZurPositionErfasst);
+        continue;
+      }
+      const knopf = el('button', { type: 'button', class: 'small', text: APP_TEXTE.knopfMangelZurPosition });
+      knopf.addEventListener('click', () => frageMangel(ctx, g.code, id, extra ? extra.name : g.positionen.find((p) => p.id === id)?.text));
+      marke.replaceChildren(knopf);
+    }
+  }
 }
 
 function zeichneGewerk(ctx, host, g, fokusId) {
@@ -65,9 +96,11 @@ function zeichneGewerk(ctx, host, g, fokusId) {
   for (const pos of g.positionen) {
     const zeile = el('div', { class: 'item', dataset: { id: pos.id } }, el('div', { class: 'name', text: pos.text }), auswahl(`c_${pos.id}`, ctx.protokoll.check[pos.id] ?? '', (w) => {
       setzeStatus(ctx.protokoll, pos.id, w);
-      ctx.aenderung();
+      const gilt = ctx.aenderung();
       zaehlerAnzeigen(ctx, host, g.code);
-    }));
+      ctx.markenAktualisieren();
+      if (w === 'warn' && gilt !== false) frageMangel(ctx, g.code, pos.id, pos.text);
+    }), el('div', { class: 'mangelmarke', role: 'status' }));
     body.append(zeile);
   }
   for (const extra of ctx.protokoll.extra[g.code] ?? []) {
@@ -85,9 +118,11 @@ function zeichneGewerk(ctx, host, g, fokusId) {
     });
     body.append(el('div', { class: 'item extra', dataset: { id: extra.id } }, el('div', { class: 'name' }, name, entfernen), auswahl(`x_${extra.id}`, extra.v, (w) => {
       setzeExtra(ctx.protokoll, g.code, extra.id, { v: w });
-      ctx.aenderung();
+      const gilt = ctx.aenderung();
       zaehlerAnzeigen(ctx, host, g.code);
-    })));
+      ctx.markenAktualisieren();
+      if (w === 'warn' && gilt !== false) frageMangel(ctx, g.code, extra.id, (ctx.protokoll.extra[g.code] ?? []).find((e) => e.id === extra.id)?.name ?? '');
+    }), el('div', { class: 'mangelmarke', role: 'status' })));
   }
   const hinzufuegen = el('button', { type: 'button', class: 'small', text: TEXTE.knopfPosition });
   hinzufuegen.addEventListener('click', () => {
@@ -103,17 +138,20 @@ function zeichneGewerk(ctx, host, g, fokusId) {
   body.append(el('div', { class: 'note' }, bemerkung));
 
   host.replaceChildren(kopf, body);
+  aktualisiereMarken(ctx);
   if (fokusId) host.querySelector(`.item.extra[data-id="${fokusId}"] input`)?.focus();
 }
 
 export function baueCheckliste(ctx) {
   const liste = el('div', { id: 'checkliste' });
+  ctx.markenAktualisieren = () => aktualisiereMarken(ctx);
   ctx.gewerkHosts = GEWERKE.map((g) => {
     const host = el('div', { class: 'gewerk', dataset: { code: g.code } });
     zeichneGewerk(ctx, host, g);
     liste.append(host);
     return { host, g };
   });
+  aktualisiereMarken(ctx);
   return [legende(), el('p', { class: 'hint', text: TEXTE.hinweisCheckliste }), el('p', { class: 'hint', text: APP_TEXTE.hinweisAlleStatus }), liste];
 }
 

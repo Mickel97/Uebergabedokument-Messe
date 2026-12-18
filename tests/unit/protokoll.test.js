@@ -327,3 +327,26 @@ test('hatUnterschrift und loescheUnterschriften', async () => {
   assert.equal(p.sigE, null);
   assert.equal(hatUnterschrift(p), false);
 });
+
+test('fuegeMangelZurPositionHinzu: Mangel mit vorgewähltem Gewerk und Position, hatMangelZurPosition findet ihn', async () => {
+  const { fuegeMangelZurPositionHinzu, hatMangelZurPosition, mangelHatInhalt, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll();
+  assert.equal(hatMangelZurPosition(p, 'B01'), false);
+  const m = fuegeMangelZurPositionHinzu(p, { gewerk: 'B', position: 'B01', ort: 'Rückwand', text: 'Blasen', prio: '2', frist: '9.1.2027', verantw: 'Kunde' });
+  assert.deepEqual({ gewerk: m.gewerk, position: m.position, ort: m.ort, text: m.text, prio: m.prio, frist: m.frist, verantw: m.verantw }, { gewerk: 'B', position: 'B01', ort: 'Rückwand', text: 'Blasen', prio: '2', frist: '9.1.2027', verantw: 'Kunde' });
+  assert.equal(p.maengel.at(-1), m, 'Mangel steht in der Mängelliste');
+  assert.deepEqual(m.fotos, []);
+  assert.equal(hatMangelZurPosition(p, 'B01'), true);
+  assert.equal(hatMangelZurPosition(p, 'B02'), false, 'andere Position');
+  assert.equal(mangelHatInhalt(m), true);
+  // ohne Angaben: Vorgabe «EVENOMENT AG» beim Verantwortlichen, das Gewerk allein zählt als Inhalt
+  const leer = fuegeMangelZurPositionHinzu(p, { gewerk: 'C', position: 'C01' });
+  assert.equal(leer.verantw, 'EVENOMENT AG');
+  assert.equal(mangelHatInhalt(leer), true);
+  assert.throws(() => fuegeMangelZurPositionHinzu(p, { gewerk: 'Z', position: 'Z01' }), /Unbekanntes Gewerk/);
+  assert.throws(() => fuegeMangelZurPositionHinzu(p, { gewerk: 'B', position: '' }), /ohne Position/);
+  assert.equal(p.maengel.length, 2, 'bei einem Fehler entsteht kein Mangel');
+  // ein von Hand angelegter Mangel hat keine Position und gehört zu keiner
+  p.maengel.push({ id: 'hand', gewerk: 'D', fotos: [] });
+  assert.equal(hatMangelZurPosition(p, 'D01'), false);
+});

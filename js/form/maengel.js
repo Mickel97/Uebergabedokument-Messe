@@ -64,6 +64,7 @@ function karte(ctx, m, nummer, neuZeichnen) {
     entferneZeile(ctx.protokoll, 'maengel', m.id);
     if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: Mangel und Fotos bleiben
     neuZeichnen();
+    ctx.markenAktualisieren(); // die Position in der Checkliste zeigt wieder «Mangel erfassen»
     // Die Bilder erst löschen, wenn das Protokoll ohne den Mangel gesichert ist
     if (fotoIds.length && (await ctx.flush()) === 'fertig') for (const id of fotoIds) await ctx.db.loescheFoto(id).catch(() => {});
   });
@@ -108,6 +109,7 @@ export function baueMaengel(ctx) {
     gesamt.textContent = u.anzahl ? APP_TEXTE.fotosGesamt.replace('{n}', String(u.anzahl)).replace('{gr}', formatBytes(u.bytes)) : '';
     warnung.hidden = u.bytes <= PDF_WARNUNG_BYTES;
   };
+  ctx.zeichneMaengel = (fokusId) => zeichne(fokusId);
   const zeichne = (fokusId) => {
     gibFotoUrlsFrei(ctx);
     liste.replaceChildren(...ctx.protokoll.maengel.map((m, i) => karte(ctx, m, i + 1, zeichne)));
