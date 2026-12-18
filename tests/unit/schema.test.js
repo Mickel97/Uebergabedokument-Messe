@@ -74,3 +74,26 @@ test('Stichproben aus dem Altformular', () => {
   assert.equal(schema.TEXTE.grundlage, 'Grundlage: AGB EVENOMENT AG, Ausgabe ab 03.04.2026, und OR Art. 363 ff.');
   assert.deepEqual(schema.VERANTWORTLICH, ['', 'EVENOMENT AG', 'Subunternehmer EVENOMENT', 'Vom Kunden bestimmter Lieferant (AGB 6.5)', 'Kunde', 'Messeplatz']);
 });
+
+test('Personen von EVENOMENT: neun Personen in der vorgegebenen Reihenfolge, Mobilnummer nur bei den Geschäftsmobilen', () => {
+  assert.deepEqual(
+    schema.PERSONEN_EVENOMENT.map((p) => p.name),
+    ['Michael Leu', 'Dominic Zajmalowski', 'Joel Seidel', 'Patric Walther', 'Thomas Graber', 'Patrick Britt', 'Stefan Rutishauser', 'Yannic Walther', 'Benjamin Lauper'],
+  );
+  assert.deepEqual(
+    schema.PERSONEN_EVENOMENT.map((p) => p.mobil),
+    ['079 333 21 16', '079 887 00 61', '079 922 70 54', '079 881 08 91', '079 920 06 80', '079 859 56 75', '', '079 917 71 58', '079 608 54 53'],
+  );
+  for (const p of schema.PERSONEN_EVENOMENT) assert.ok(p.mobil === '' || /^079 \d{3} \d{2} \d{2}$/.test(p.mobil), p.name);
+  assert.equal(schema.personAnzeige(schema.PERSONEN_EVENOMENT[0]), 'Michael Leu, 079 333 21 16');
+  assert.equal(schema.personAnzeige({ name: 'Stefan Rutishauser', mobil: '' }), 'Stefan Rutishauser');
+});
+
+test('verantwortlichOptionen: die Liste aus dem Altformular bleibt, die Personen stehen direkt nach «EVENOMENT AG»', () => {
+  const o = schema.verantwortlichOptionen();
+  assert.deepEqual(o.slice(0, 2), ['', 'EVENOMENT AG']);
+  assert.deepEqual(o.slice(2, 11), schema.PERSONEN_EVENOMENT.map(schema.personAnzeige));
+  assert.deepEqual(o.slice(11), ['Subunternehmer EVENOMENT', 'Vom Kunden bestimmter Lieferant (AGB 6.5)', 'Kunde', 'Messeplatz']);
+  assert.deepEqual(o.filter((v) => schema.VERANTWORTLICH.includes(v)), schema.VERANTWORTLICH, 'Altformular unverändert und in derselben Reihenfolge');
+  assert.equal(new Set(o).size, o.length, 'doppelte Einträge');
+});

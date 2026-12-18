@@ -339,6 +339,8 @@ Gegenprüfung (Fable, vier Blickwinkel mit Gegenbeweis, 13 Funde): keine kritisc
 
 Auf dem Gerät zu prüfen: Ausdruck der Vorlage auf einem Schwarzweissdrucker (Linien sind hellgrau `#BCBBBB`, Kästchen dunkler), Teilen der Vorlage aus der installierten App (iPhone, iPad, Android), «Als Datei sichern» und die Rückfragen in der installierten iOS-App (siehe 8g).
 
+Nachtrag auf Wunsch (18.12.2026): Die Auswahl «Verantwortlich» bei einem Mangel enthält direkt nach «EVENOMENT AG» neun Personen von EVENOMENT (`PERSONEN_EVENOMENT` in `js/schema.js`, Reihenfolge wie vorgegeben). Gespeichert wird «Name, Mobilnummer», im PDF steht dasselbe, die Nummer bricht nie mitten durch. Bei Stefan Rutishauser steht nur der Name, weil seine Nummer in der Quellliste als privat markiert (P) ist. Die Liste aus dem Altformular bleibt unverändert (check_texte). Das Feld «Verantwortlich» hat in der Mängelkarte eine eigene Zeile, darunter steht «Im PDF steht: …», weil die Auswahl auf dem Telefon die ganze Nummer nicht immer zeigt. Die Namen und Geschäftsmobilnummern liegen damit im öffentlichen Code und Git-Verlauf (Entscheid vom 18.12.2026); wechselt das Hosting auf eine nicht öffentliche Adresse, gehört die Liste in eine nicht eingecheckte Datei.
+
 Schlusszustand: Alle fünf Phasen sind gebaut. Offen bleiben Entscheide und Prüfungen, die nicht im Code liegen: endgültige Adresse (Entscheid für immer), juristische Gegenlesung der Abnahmetexte, Nachtrag nach dem Abschliessen, allgemeine Fotodokumentation, Geräteprüfung auf iPhone, iPad, Android und Computer.
 
 ## 9. Quellen und Stand

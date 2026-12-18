@@ -21,6 +21,9 @@ export function istUnterstuetzt(zeichen) {
   return UNTERSTUETZTE_BEREICHE.some(([von, bis]) => p >= von && p <= bis);
 }
 
+// Schweizer Mobilnummern «079 333 21 16» mit festen Leerzeichen: Ein Zeilenumbruch trennt die Nummer nie mitten durch
+export const nummernZusammen = (s) => String(s).replace(/(\d{3}) (\d{3}) (\d{2}) (\d{2})/g, '$1\u00A0$2\u00A0$3\u00A0$4');
+
 // NFC, Zeilenenden vereinheitlicht (\r\n und \r werden \n), Tabulator wird Leerzeichen
 export function normalisiere(s) {
   if (s == null) return '';

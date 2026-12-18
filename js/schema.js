@@ -630,6 +630,28 @@ export const VERANTWORTLICH = [
   "Messeplatz"
 ];
 
+// Personen von EVENOMENT, die bei einem Mangel als Verantwortliche gewählt werden können (Reihenfolge wie vorgegeben).
+// Die Mobilnummer (Geschäftsmobile) steht mit dem Namen im Protokoll und im PDF. Ohne Nummer erscheint nur der Name.
+export const PERSONEN_EVENOMENT = [
+  { "name": "Michael Leu", "mobil": "079 333 21 16" },
+  { "name": "Dominic Zajmalowski", "mobil": "079 887 00 61" },
+  { "name": "Joel Seidel", "mobil": "079 922 70 54" },
+  { "name": "Patric Walther", "mobil": "079 881 08 91" },
+  { "name": "Thomas Graber", "mobil": "079 920 06 80" },
+  { "name": "Patrick Britt", "mobil": "079 859 56 75" },
+  { "name": "Stefan Rutishauser", "mobil": "" },
+  { "name": "Yannic Walther", "mobil": "079 917 71 58" },
+  { "name": "Benjamin Lauper", "mobil": "079 608 54 53" }
+];
+
+// Anzeige und gespeicherter Wert einer Person: «Name, Mobilnummer», ohne Nummer nur «Name»
+export const personAnzeige = (person) => (person.mobil ? `${person.name}, ${person.mobil}` : person.name);
+
+// Auswahl «Verantwortlich» im Formular: die Liste aus dem Altformular, die Personen von EVENOMENT direkt nach «EVENOMENT AG»
+export function verantwortlichOptionen() {
+  return VERANTWORTLICH.flatMap((v) => (v === 'EVENOMENT AG' ? [v, ...PERSONEN_EVENOMENT.map(personAnzeige)] : [v]));
+}
+
 // Status einer Position
 export const STATUS = [
   {
@@ -881,5 +903,6 @@ export const APP_TEXTE = {
   "knopfVorlage": "Leere Druckvorlage",
   "vorlageHinweis": "Leeres Protokoll zum Ausdrucken und Ausfüllen von Hand. Es entsteht auf diesem Gerät und braucht kein Netz.",
   "vorlageFehler": "Die Druckvorlage konnte nicht erstellt werden. {grund}",
-  "vorlageBereit": "Die Druckvorlage wurde erstellt."
+  "vorlageBereit": "Die Druckvorlage wurde erstellt.",
+  "verantwortlichImPdf": "Im PDF steht: {wert}"
 };

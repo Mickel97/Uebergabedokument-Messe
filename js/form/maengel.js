@@ -1,6 +1,6 @@
 // Abschnitt 06 Mängelliste: Karten mit Gewerk, Ort, Beschreibung, Priorität, Frist, Verantwortlich, erledigt, Visum.
 // Fotos je Mangel: js/form/fotos.js.
-import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PRIORITAETEN, TEXTE, VERANTWORTLICH } from '../schema.js';
+import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PERSONEN_EVENOMENT, PRIORITAETEN, TEXTE, personAnzeige, verantwortlichOptionen } from '../schema.js';
 import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { formatBytes } from '../format.js';
 import { entferneZeile, fotoUebersicht, fuegeZeileHinzu, setzeZeile } from '../protokoll.js';
@@ -21,7 +21,7 @@ function feld(ctx, m, schluessel, spanne, art) {
   const etikett = el('label', { for: id, text: MANGEL_FELDER[schluessel] });
   let eingabe;
   if (art === 'select') {
-    const optionen = schluessel === 'gewerk' ? [['', ''], ...GEWERKE.map((g) => [g.code, `${g.code} ${g.titel}`])] : VERANTWORTLICH.map((v) => [v, v]);
+    const optionen = schluessel === 'gewerk' ? [['', ''], ...GEWERKE.map((g) => [g.code, `${g.code} ${g.titel}`])] : verantwortlichOptionen().map((v) => [v, v]);
     eingabe = el('select', { id, 'data-feld': schluessel }, ...optionen.map(([w, t]) => el('option', { value: w, text: t })));
   } else if (art === 'textarea') {
     eingabe = el('textarea', { id, 'data-feld': schluessel, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'enter' });
@@ -30,7 +30,18 @@ function feld(ctx, m, schluessel, spanne, art) {
   }
   eingabe.value = m[schluessel] ?? '';
   bindeEingabe(ctx, eingabe, (wert) => setzeZeile(ctx.protokoll, 'maengel', m.id, schluessel, wert));
-  return el('div', { class: `f c${spanne}` }, etikett, eingabe);
+  if (schluessel !== 'verantw') return el('div', { class: `f c${spanne}` }, etikett, eingabe);
+  // Eine Person mit Mobilnummer: Das schmale Auswahlfeld zeigt die Nummer auf dem Telefon nicht immer ganz, darum steht
+  // der Wert, der ins PDF kommt, darunter.
+  const imPdf = el('p', { class: 'status verantw-pdf', role: 'status' });
+  const zeigeImPdf = () => {
+    const person = PERSONEN_EVENOMENT.map(personAnzeige).includes(eingabe.value);
+    imPdf.textContent = person ? APP_TEXTE.verantwortlichImPdf.replace('{wert}', eingabe.value) : '';
+    imPdf.hidden = !person;
+  };
+  eingabe.addEventListener('change', zeigeImPdf);
+  zeigeImPdf();
+  return el('div', { class: `f c${spanne}` }, etikett, eingabe, imPdf);
 }
 
 function karte(ctx, m, nummer, neuZeichnen) {
@@ -64,10 +75,11 @@ function karte(ctx, m, nummer, neuZeichnen) {
       feld(ctx, m, 'ort', 8),
       feld(ctx, m, 'text', 12, 'textarea'),
       el('div', { class: 'f c4' }, el('label', { text: MANGEL_FELDER.prio }), prio),
-      feld(ctx, m, 'frist', 4),
-      feld(ctx, m, 'verantw', 4, 'select'),
-      feld(ctx, m, 'erledigt', 4),
-      feld(ctx, m, 'visum', 4),
+      feld(ctx, m, 'frist', 8),
+      // eigene Zeile: «Name, Mobilnummer» passt sonst auf Tablet und Computer nicht in die Auswahl
+      feld(ctx, m, 'verantw', 12, 'select'),
+      feld(ctx, m, 'erledigt', 6),
+      feld(ctx, m, 'visum', 6),
     ),
     baueFotos(ctx, m),
   );

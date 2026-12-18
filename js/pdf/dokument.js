@@ -11,7 +11,7 @@ import {
 } from './bausteine.js';
 import { ABSTAND, DECKKRAFT, FARBE, FOTO, INHALT, LOGO, PT, RAND, SEITE, VORLAGE, px } from './masse.js';
 import { formatDatum, formatZeit } from '../format.js';
-import { gross, textSammler } from './text.js';
+import { gross, nummernZusammen, textSammler } from './text.js';
 
 const TITEL = TEXTE.titel;
 const ENTWURF = APP_TEXTE.entwurfHinweis;
@@ -207,7 +207,7 @@ function mangelKarte(m, nummer, t, bild) {
   const felder = raster([
     [z('gewerk', t(gewerkName(m.gewerk)), 4), z('ort', t(m.ort), 8)],
     [z('text', text, 12)],
-    [z('prio', prio, 4, prio ? { stack: [prioMarke(prio)], margin: [0, px(3), 0, 0] } : undefined), z('frist', t(m.frist), 4), z('verantw', t(m.verantw), 4)],
+    [z('prio', prio, 4, prio ? { stack: [prioMarke(prio)], margin: [0, px(3), 0, 0] } : undefined), z('frist', t(m.frist), 4), z('verantw', nummernZusammen(t(m.verantw)), 4)],
     [z('erledigt', t(m.erledigt), 4), z('visum', t(m.visum), 4)],
   ], innen);
   const kurz = text.length < ZUSAMMENHALTEN_BIS && text.split('\n').length < 25;

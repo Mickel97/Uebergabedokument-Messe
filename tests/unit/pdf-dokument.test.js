@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { FOTO_JPEGS, fotoBytes, fotoDatenUrl, fotoNummer } from '../fixtures/fotos.js';
-import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN } from '../../js/schema.js';
+import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PERSONEN_EVENOMENT, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN, personAnzeige } from '../../js/schema.js';
 import { fuegeZeileHinzu, mangelHatInhalt, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { FARBE, FOTO, mm } from '../../js/pdf/masse.js';
@@ -690,4 +690,33 @@ test('Fotos: Platzhalter hat die Grösse des eingepassten Fotos', () => {
   assert.ok(Math.abs(masse(quer).b - zelle) < 1e-6 && Math.abs(masse(quer).h - zelle * 0.75) < 1e-6, 'Querformat 4:3 volle Breite');
   assert.ok(Math.abs(masse(hoch).h - FOTO.maxHoehe) < 1e-6 && Math.abs(masse(hoch).b - FOTO.maxHoehe * 0.75) < 1e-6, 'Hochformat durch die Höhe begrenzt');
   assert.ok(Math.abs(masse(quadrat).b - zelle) < 1e-6 && Math.abs(masse(quadrat).h - zelle) < 1e-6, 'Quadrat');
+});
+
+test('Verantwortlich mit Mobilnummer: Name und Nummer stehen im PDF, die Nummer bricht nie mitten durch', () => {
+  const p = leeresProtokoll();
+  for (const person of PERSONEN_EVENOMENT) {
+    const m = fuegeZeileHinzu(p, 'maengel');
+    setzeZeile(p, 'maengel', m.id, 'text', 'Test');
+    setzeZeile(p, 'maengel', m.id, 'verantw', personAnzeige(person));
+  }
+  const { definition } = bau(p);
+  const alle = texte(definition.content).join('\n');
+  for (const person of PERSONEN_EVENOMENT) {
+    assert.ok(alle.includes(person.name), person.name);
+    if (!person.mobil) {
+      assert.ok(!/079/.test(alle.slice(alle.indexOf(person.name), alle.indexOf(person.name) + person.name.length + 20)), `${person.name}: Nummer erfunden`);
+      continue;
+    }
+    // feste Leerzeichen innerhalb der Nummer, gewöhnliches Leerzeichen nach dem Komma
+    assert.ok(alle.includes(`${person.name}, ${person.mobil.replace(/ /g, '\u00A0')}`), person.mobil);
+    assert.ok(!alle.includes(person.mobil), `${person.mobil} mit gewöhnlichen Leerzeichen (Umbruch möglich)`);
+  }
+});
+
+test('nummernZusammen: nur Mobilnummern im Muster 079 333 21 16, anderer Text bleibt', async () => {
+  const { nummernZusammen } = await import('../../js/pdf/text.js');
+  assert.equal(nummernZusammen('Michael Leu, 079 333 21 16'), 'Michael Leu, 079\u00A0333\u00A021\u00A016');
+  assert.equal(nummernZusammen('Kunde'), 'Kunde');
+  assert.equal(nummernZusammen('Halle 5 Stand 12'), 'Halle 5 Stand 12');
+  assert.equal(nummernZusammen(''), '');
 });
