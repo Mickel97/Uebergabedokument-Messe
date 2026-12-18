@@ -134,7 +134,7 @@ module.exports = {
       assert.deepEqual(eintraege.slice(0, 9).map((e) => e.t.slice(0, 2)), ABSCHNITTE.map(([n]) => n));
       assert.equal(eintraege[8].t, '09Unterschriften');
       assert.equal(eintraege[9].t, 'PDF und Versand');
-      assert.ok(eintraege.every((e) => e.h >= 40 && e.fs === '14px' && e.links === '20px'), `Einträge: ${JSON.stringify(eintraege)}`); // mit Maus 40 px, mit Touch mindestens 44 (unten geprüft)
+      assert.ok(eintraege.every((e) => e.h >= 40 && e.fs === '14px' && e.links === (breite >= 1200 ? '30px' : '20px')), `Einträge: ${JSON.stringify(eintraege)}`); // mit Maus 40 px, mit Touch mindestens 44 (unten geprüft)
       assert.equal(eintraege[0].aktuell, 'true');
       assert.equal(eintraege[0].bg, LILA);
       assert.equal(eintraege[0].fett, '700');
@@ -286,8 +286,8 @@ module.exports = {
         const s = (sel, p) => { const e = k.querySelector(sel); return e ? getComputedStyle(e)[p] : null; };
         return { id: k.dataset.id, messe: r('.k-messe'), nr: r('.s-nr'), kunde: r('.s-kunde'), status: r('.k-status'), zeit: r('.karten-zeit'), maengel: r('.n-maengel'), fotos: r('.n-fotos'), aktionen: r('.knopfzeile'),
           ort: k.querySelector('.karten-ort')?.textContent ?? null, datum: k.querySelector('.z-datum')?.textContent, uhr: k.querySelector('.z-zeit')?.textContent, uhrOben: k.querySelector('.z-zeit')?.getBoundingClientRect().top, datumOben: k.querySelector('.z-datum')?.getBoundingClientRect().top,
-          ausrichtung: s('.n-maengel', 'textAlign'), linie: s('.k-messe', 'borderBottomWidth'), linieFarbe: s('.k-messe', 'borderBottomColor'), etikett: k.querySelector('.z-text') ? getComputedStyle(k.querySelector('.z-text')).display : null,
-          nrText: k.querySelector('.s-nr')?.innerText, kundeText: k.querySelector('.s-kunde')?.textContent, maengelText: k.querySelector('.n-maengel')?.textContent, fotosText: k.querySelector('.n-fotos')?.textContent, statusText: k.querySelector('.status-marke')?.textContent, statusBg: s('.status-marke', 'backgroundColor') };
+          ausrichtung: s('.n-maengel', 'textAlign'), linie: s('.k-messe', 'borderBottomWidth'), linieFarbe: s('.k-messe', 'borderBottomColor'), etikett: k.querySelector('.z-text') ? (() => { const c = getComputedStyle(k.querySelector('.z-text')); return `${c.position} ${c.width} ${c.overflow}`; })() : null,
+          nrText: k.querySelector('.s-nr') ? [...k.querySelector('.s-nr').childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains('s-vor'))).map((n) => n.textContent).join('') : undefined, kundeText: k.querySelector('.s-kunde')?.textContent, maengelText: k.querySelector('.n-maengel')?.textContent, fotosText: k.querySelector('.n-fotos')?.textContent, statusText: k.querySelector('.status-marke')?.textContent, statusBg: s('.status-marke', 'backgroundColor') };
       }));
       assert.equal(zeilen.length, 4);
       const spalte = (n) => new Set(zeilen.map((z) => z[n].l));
@@ -298,7 +298,7 @@ module.exports = {
       const za = zeilen[0];
       assert.deepEqual([za.nrText, za.kundeText, za.maengelText, za.fotosText, za.statusText, za.datum, za.uhr], ['C 117', 'Muster AG', '3', '0', 'Entwurf', '17.12.2026', '09:30'], JSON.stringify(za));
       assert.ok(za.uhrOben > za.datumOben, 'Uhrzeit steht nicht unter dem Datum');
-      assert.equal(za.etikett, 'none', 'Text «Geändert am» ab 900 px sichtbar');
+      assert.equal(za.etikett, 'absolute 1px hidden', 'Text «Geändert am» ab 900 px sichtbar (nur für Screenreader da)');
       assert.equal(za.ort, 'BERNEXPO Bern, Halle 5');
       assert.equal(zeilen[1].ort, null, 'zweite Zeile ohne Ort und Halle');
       assert.equal(zeilen[3].ort, 'Messe Luzern, Halle 2');
@@ -346,13 +346,16 @@ module.exports = {
       const [download] = await Promise.all([page.waitForEvent('download'), menue.getByRole('menuitem', { name: /^Als Datei sichern/ }).click()]);
       assert.match(download.suggestedFilename(), /\.json$/);
       assert.equal(await menue.count(), 0, 'Menü nach dem Eintrag noch offen');
-      // Zwischengrösse 900 px: die Tabelle scrollt in ihrem Kasten, die Seite nicht
-      await page.setViewportSize({ width: 900, height: 800 });
-      const eng = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { innen: l.scrollWidth, aussen: l.clientWidth, ueberlauf: getComputedStyle(l).overflowX, seite: document.documentElement.scrollWidth <= innerWidth }; });
-      assert.ok(eng.innen > eng.aussen && eng.ueberlauf === 'auto' && eng.seite, `Tabelle bei 900 px: ${JSON.stringify(eng)}`);
-      await page.setViewportSize({ width: 1180, height: 820 });
-      const mittel = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { innen: l.scrollWidth, aussen: l.clientWidth }; });
-      assert.ok(mittel.innen <= mittel.aussen + 1, `Tabelle bei 1180 px scrollt: ${JSON.stringify(mittel)}`);
+      // Zwischengrössen: Reicht die Breite für die Tabelle nicht (Liste unter 910 px, das heisst Fenster unter 1270 px), bleiben es Karten
+      // ohne seitlichen Bildlauf (die ausführliche Messung steht in redesign-c-nachtrag)
+      for (const breite of [900, 1180]) {
+        await page.setViewportSize({ width: breite, height: 820 });
+        const eng = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { raster: getComputedStyle(l).display, innen: l.scrollWidth, aussen: l.clientWidth, seite: document.documentElement.scrollWidth <= innerWidth }; });
+        assert.ok(eng.raster !== 'grid' && eng.innen <= eng.aussen + 1 && eng.seite, `Karten bei ${breite} px: ${JSON.stringify(eng)}`);
+      }
+      await page.setViewportSize({ width: 1280, height: 820 });
+      const mittel = await page.evaluate(() => { const l = document.querySelector('.protokollliste'); return { raster: getComputedStyle(l).display, innen: l.scrollWidth, aussen: l.clientWidth }; });
+      assert.ok(mittel.raster === 'grid' && mittel.innen <= mittel.aussen + 1, `Tabelle bei 1280 px: ${JSON.stringify(mittel)}`);
       // Unter 900 px wieder Karten: Texte und Zeilen wie in Phase A
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(await page.locator('.liste-kopfzeile').isVisible(), false);
@@ -450,10 +453,11 @@ module.exports = {
         assert.equal(Math.round(b.padH), 150, 'Zeichenfläche nicht 150 hoch');
         assert.deepEqual([b.rahmen, b.rahmenBreite, b.rahmenFarbe], ['dashed', '2px', LILA], 'leere Zeichenfläche: Rahmen 2 px gestrichelt Lila');
         assert.equal(b.unterKopf && b.felderUnterPad, true, 'Reihenfolge: Titelzeile, Zeichenfläche, Felder');
-        // Name, Ort, Datum in einer Zeile im Verhältnis 1.75 / 0.7 / 1.05 (Feld ab 440 px breit, hier 1440 px Fenster)
-        assert.ok(b.felder.length === 3 && b.felder.every((x) => Math.abs(x.t - b.felder[0].t) < 1), 'Name, Ort und Datum nicht in einer Zeile');
-        const summe = b.felder.reduce((s, x) => s + x.w, 0);
-        [1.75, 0.7, 1.05].forEach((anteil, i) => assert.ok(Math.abs(b.felder[i].w / summe - anteil / 3.5) < 0.02, `Feld ${i + 1}: Anteil ${(b.felder[i].w / summe).toFixed(3)}`));
+        // Name über Ort und Datum (das Feld ist hier unter 560 px breit): Name in voller Breite, Ort und Datum im Verhältnis 1 : 1.3,
+        // damit das Datumsfeld mit Löschknopf Platz hat (bei einer Zeile für alle drei war es abgeschnitten)
+        assert.ok(b.felder.length === 3 && Math.abs(b.felder[1].t - b.felder[2].t) < 1 && b.felder[1].t > b.felder[0].t + 40, 'Name steht nicht über Ort und Datum');
+        assert.ok(Math.abs(b.felder[0].w - (b.felder[1].w + b.felder[2].w + 10)) < 2, 'Name nicht in voller Breite');
+        assert.ok(Math.abs(b.felder[2].w / b.felder[1].w - 1.3) < 0.05, `Ort zu Datum ${(b.felder[2].w / b.felder[1].w).toFixed(2)}`);
       }
       // Hinweis «Hier unterschreiben»: bei leerer Fläche sichtbar, beim ersten Strich weg, nach dem Löschen wieder da
       const hinweis = page.locator('.sigbox').first().locator('.pad-hinweis');

@@ -6,12 +6,14 @@ import { el, feldBlock } from './dom.js';
 
 function box(ctx, art) {
   const vorsatz = art === 'E' ? 'sig_e' : 'sig_k';
-  const canvas = el('canvas', { class: 'pad', 'data-sig': art, 'aria-label': `Unterschrift ${art === 'E' ? TEXTE.sigEvenoment : TEXTE.sigKunde}` });
+  // role img: ohne Rolle fehlt eine Zeichenfläche im Accessibility-Baum, der Name wäre für Screenreader nicht erreichbar
+  const canvas = el('canvas', { class: 'pad', role: 'img', 'data-sig': art, 'aria-label': `Unterschrift ${art === 'E' ? TEXTE.sigEvenoment : TEXTE.sigKunde}` });
   // «Hier unterschreiben» steht auf der leeren Fläche und verschwindet beim ersten Strich (Spec 5.10)
-  const hinweis = el('span', { class: 'pad-hinweis', 'aria-hidden': 'true', text: APP_TEXTE.sigHinweis, hidden: Boolean(ctx.protokoll[`sig${art}`]?.bild) });
+  // Ein schreibgeschütztes Feld (abgeschlossen, anderes Fenster) lädt nicht zum Unterschreiben ein
+  const hinweis = el('span', { class: 'pad-hinweis', 'aria-hidden': 'true', text: APP_TEXTE.sigHinweis, hidden: ctx.nurLesen || Boolean(ctx.protokoll[`sig${art}`]?.bild) });
   const feld = el('div', { class: `pad-feld${hinweis.hidden ? '' : ' leer'}` }, canvas, hinweis);
   const zeigeHinweis = () => {
-    const leer = pad.istLeer();
+    const leer = !ctx.nurLesen && pad.istLeer();
     hinweis.hidden = !leer;
     feld.classList.toggle('leer', leer);
   };
@@ -21,6 +23,7 @@ function box(ctx, art) {
       ctx.aenderung();
       zeigeHinweis();
     },
+    onLaden: zeigeHinweis, // nach «Unterschriften löschen» durch die Rückfrage, nach dem Laden eines gespeicherten Bildes
   });
   canvas.addEventListener('pointerdown', zeigeHinweis); // der Strich beginnt schon beim Aufsetzen
   ctx.pads.push(pad);

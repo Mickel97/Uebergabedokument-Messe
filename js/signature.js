@@ -42,6 +42,7 @@ function bildLaden(dataUrl) {
 
 export function createSignaturePad(canvas, opts = {}) {
   const onChange = typeof opts.onChange === 'function' ? opts.onChange : () => {};
+  const onLaden = typeof opts.onLaden === 'function' ? opts.onLaden : () => {}; // load() ist durch: der Zustand «leer» kann sich geändert haben, ohne dass onChange kam
   const ctx = canvas.getContext('2d');
 
   // Modell: Bezugsrahmen, geladenes Bild (füllt den Rahmen), Striche in Rahmenkoordinaten
@@ -216,6 +217,7 @@ export function createSignaturePad(canvas, opts = {}) {
         striche = [];
         aktiv = null;
         allesZeichnen();
+        onLaden();
         return;
       }
       const bild = await bildLaden(dataUrl);
@@ -226,6 +228,7 @@ export function createSignaturePad(canvas, opts = {}) {
       aktiv = null;
       messen();
       allesZeichnen();
+      onLaden();
     },
 
     clear() {

@@ -176,6 +176,7 @@ export async function mountFormular(host, opts = {}) {
 
   const ctx = {
     db,
+    nurLesen, // Unterschriftenfelder zeigen dann keinen Hinweis «Hier unterschreiben»
     // Entwurf sichern mit Zeitgrenze: «fertig» oder «zeitgrenze» (hängendes Speichern blockiert die Oberfläche nie)
     flush: () => flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000),
     fotoUrls: new Map(), // Foto-ID -> Vorschau-URL
@@ -312,7 +313,7 @@ export async function mountFormular(host, opts = {}) {
       let titelAktion = null;
       if (a.id === 'unterschriften' && !nurLesen) {
         titelHinweise = el('p', { id: 'titel-hinweise', class: 'titel-hinweise' });
-        titelAbschliessen = el('button', { type: 'button', id: 'abschliessen-titel', class: 'primary', text: APP_TEXTE.knopfAbschliessen });
+        titelAbschliessen = el('button', { type: 'button', id: 'abschliessen-titel', class: 'primary', text: APP_TEXTE.knopfAbschliessen, 'aria-describedby': 'titel-hinweise' });
         titelAbschliessen.disabled = sektionsHost.disabled;
         titelAbschliessen.addEventListener('click', () => abschliessenVomRand(true));
         titelAktion = el('div', { class: 'titel-aktion' }, titelHinweise, titelAbschliessen);

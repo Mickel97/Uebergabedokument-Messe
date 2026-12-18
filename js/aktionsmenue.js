@@ -13,7 +13,7 @@ export function schliesseAktionsmenue(fokus = false) {
   menue.remove();
   hintergrund.remove();
   knopf.setAttribute('aria-expanded', 'false');
-  if (fokus && knopf.isConnected) knopf.focus();
+  if (fokus && knopf.isConnected) knopf.focus({ preventScroll: true });
 }
 
 // label: Name des Menüs und des Knopfs (nennt die Karte). eintraege: [{ text, label, aktion }], aktion darf asynchron sein.
@@ -30,7 +30,7 @@ function oeffne(knopf, label, eintraege) {
   const punkte = eintraege.map((e) => {
     const punkt = el('button', { type: 'button', role: 'menuitem', class: 'aktionsmenue-eintrag', tabindex: '-1', 'aria-label': e.label ?? e.text, text: e.text });
     punkt.addEventListener('click', () => {
-      schliesseAktionsmenue(false);
+      schliesseAktionsmenue(true); // der Fokus bleibt am Knopf der Karte, auch wenn die Aktion nichts ändert (Datei sichern, Rückfrage abgebrochen)
       e.aktion();
     });
     return punkt;
@@ -55,11 +55,11 @@ function oeffne(knopf, label, eintraege) {
     else if (e.key === 'Home') punkte[0].focus();
     else if (e.key === 'End') punkte[punkte.length - 1].focus();
     else if (e.key === 'Escape') schliesseAktionsmenue(true);
-    else if (e.key === 'Tab') schliesseAktionsmenue(false);
+    else if (e.key === 'Tab') schliesseAktionsmenue(true); // der Fokus geht an den Knopf, der Tabulator springt von dort weiter (nicht an den Seitenanfang)
     else return;
     if (e.key !== 'Tab') e.preventDefault();
   };
-  const beiSchliessen = () => schliesseAktionsmenue(false);
+  const beiSchliessen = () => schliesseAktionsmenue(menue.contains(document.activeElement)); // der Fokus im Menü kehrt zum Knopf zurück, statt auf body zu fallen
   menue.addEventListener('keydown', beiTaste);
   hintergrund.addEventListener('click', () => schliesseAktionsmenue(true)); // der Tipp löst darunter nichts aus
   window.addEventListener('hashchange', beiSchliessen);

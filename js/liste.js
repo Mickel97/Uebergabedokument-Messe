@@ -95,7 +95,9 @@ export async function mountListe(host) {
   // Kopie anlegen und öffnen. fuerAnderenKunden: Kundendaten bleiben leer (mehrere Kunden an derselben Messe).
   async function kopiere(id, fuerAnderenKunden) {
     const kopie = await mitDb(async (db) => {
-      const k = dupliziere(await db.lade(id), { fuerAnderenKunden });
+      const original = await db.lade(id);
+      if (!original) throw new Error(APP_TEXTE.protokollNichtGefunden); // inzwischen gelöscht (anderes Fenster): sonst bricht dupliziere() mit einer Rohmeldung ab
+      const k = dupliziere(original, { fuerAnderenKunden });
       await db.speichere(k);
       return k;
     });

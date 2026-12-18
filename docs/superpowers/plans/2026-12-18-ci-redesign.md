@@ -181,7 +181,7 @@ Stand 18.12.2026, Detailplan. Spec: 5.4, 5.6 (ab 900 px), 5.10, 6.1, 9. Referenz
 
 **Ziel:** Ab 900 px steht links eine feste Seitenleiste (240 px, ab 1200 px 280 px) und ersetzt Kopf, Protokoll-Kopf, Abschnitts-Leiste und Fussleiste. «Meine Protokolle» wird eine Tabelle, die Abnahme hat drei Karten nebeneinander, die Unterschriftenfelder sind nach 5.10 gebaut. Unter 900 px bleibt alles wie in Phase B.
 
-**Dateien:** neu `css/seitenleiste.css`, `assets/img/konturen.png` (1200 px breit), `tests/e2e/scenarios/redesign-c.cjs`. Geändert `index.html`, `js/app.js`, `js/liste.js`, `js/db.js` (nur `uebersicht()`), `js/schema.js` (nur `APP_TEXTE`), `js/form/rahmen.js`, `js/form/index.js`, `js/form/abnahme.js`, `js/form/unterschriften.js`, `css/app.css`, `css/rahmen.css`, `css/form.css`, `tests/py/test_assets.py`, bestehende Tests mit h1-Zählung (`redesign-a.cjs`).
+**Dateien:** neu `css/seitenleiste.css`, `assets/img/konturen.png` (1200 px breit), `js/aktionsmenue.js`, `tests/e2e/scenarios/redesign-c.cjs`, `tests/e2e/scenarios/redesign-c-nachtrag.cjs`. Geändert `index.html`, `js/app.js`, `js/liste.js`, `js/db.js` (nur `uebersicht()`), `js/schema.js` (nur `APP_TEXTE`), `js/signature.js` (nur Rückruf `onLaden`), `js/form/rahmen.js`, `js/form/index.js`, `js/form/dom.js` (Symbol «mehr»), `js/form/abnahme.js`, `js/form/unterschriften.js`, `css/app.css`, `css/rahmen.css`, `css/form.css`, `tests/py/test_assets.py`, bestehende Tests mit h1-Zählung (`redesign-a.cjs`, `offline.cjs`, `formular-fotos.cjs`), `liste.cjs` und `db.cjs`.
 
 ### Entscheide und Annahmen (in der Phasenabgabe an Michi nennen)
 
@@ -190,10 +190,10 @@ Stand 18.12.2026, Detailplan. Spec: 5.4, 5.6 (ab 900 px), 5.10, 6.1, 9. Referenz
 3. **Titel ab 900 px:** Die Überschrift steht gross (40 px) in der Inhaltsspalte, nicht im Kopf. `app.js` setzt dafür ein zweites `h1` (`h1.seitentitel`, nur ab 900 px sichtbar), `#kopfTitel` im Kopf ist ab 900 px weg. Je Breite ist genau ein `h1` sichtbar. In der Liste steht darunter `TEXTE.untertitel` (Screen 06).
 4. **Protokoll ab 900 px:** Die Seitenleiste des Protokolls baut `rahmen.js` (Logo, Link «Zu «Meine Protokolle»», Titel, Stand, Marke, die neun Abschnitte, dazu der Eintrag «PDF und Versand» für «Zum PDF», «Jetzt speichern», «Alles zuklappen», unten der Speicherstatus). Der Link, der Eintrag «PDF und Versand» und die zwei Knöpfe stehen nicht im Screen, ohne sie gäbe es ab 900 px keinen Weg zurück, zum PDF und zum Speichern. Speicherstatus, Speicherfehler, «Jetzt speichern» und «Alles zuklappen» sind je ein Element und wandern beim Wechsel der Breite zwischen Seitenleiste und Fussleiste bzw. Menü.
 5. **Abschliessen ab 900 px** in der Titelzeile von Abschnitt 09 (`#abschliessen-titel`), davor die Prüfhinweise in 12.8 px (Screen 05). Der Knopf im Block «PDF und Versand» bleibt.
-6. **Liste ab 900 px als Tabelle** (Raster, die Karten bleiben dieselben Elemente, die Gruppentitel «Entwürfe» und «Abgeschlossen» entfallen ab 900 px, die Reihenfolge bleibt). Die fünf Knöpfe je Zeile stehen bis Phase E weiter im Aktionsfeld (zwei Spalten, «Öffnen» oben), die Spalte ist dafür breiter als die 16 % der Spec.
+6. **Liste als Tabelle, wenn sie ganz sichtbar ist** (Raster, die Karten bleiben dieselben Elemente, die Gruppentitel «Entwürfe» und «Abgeschlossen» entfallen in der Tabelle, die Reihenfolge bleibt). Die Tabelle braucht 910 px Breite der Liste selbst (Container Query), das sind neben der Seitenleiste 1270 px Fensterbreite. Darunter bleiben es Karten. Das Aktionsmenü (Entscheid 2 der Gesamtliste) ist aus Phase E hierher vorgezogen: «Öffnen» und ein Menü «Weitere Aktionen» (Duplizieren, Für anderen Kunden, Als Datei sichern, Löschen) je Zeile, auch auf den Karten am Handy.
 7. **Zweite Zeile «BERNEXPO Bern, Halle 5»** aus `gelaende` und `halle` (`uebersicht()` liefert beide Felder). «Halle» ist die Feldbeschriftung `FELDER.halle.label`.
 8. **Neue Texte** (Spec 8.1, Freigabe durch Michi): «Hier unterschreiben» und die Tabellenköpfe «Stand», «Kunde», «Status», «Zuletzt», «Mängel», «Fotos», «Aktionen». Der erste Kopf ist die Feldbeschriftung «Messe / Veranstaltung».
-9. **Namen, Ort, Datum in einer Zeile** (1.75 / 0.7 / 1.05) nur, wenn das Unterschriftenfeld mindestens 380 px breit ist (Container Query), sonst Name über Ort und Datum. Ohne Container Query steht es immer untereinander.
+9. **Namen, Ort, Datum in einer Zeile** (1.6 / 0.7 / 1.15) nur, wenn das Unterschriftenfeld mindestens 560 px breit ist (Container Query), sonst Name über Ort und Datum (1 : 1.3). Das Datumsfeld braucht mit dem Löschknopf rund 165 px, bei 380 oder 440 px war es abgeschnitten (Fund der Gegenprüfung). Zwischen 900 und 1019 px stehen die beiden Felder untereinander, damit sie breit genug sind.
 10. **Abschnitte bleiben aufklappbar** (Pfeil im Titel), auch ab 900 px.
 
 ### Task C1: Hülle mit Seitenleiste, Titel, Bild
@@ -246,13 +246,28 @@ Stand 18.12.2026, Detailplan. Spec: 5.4, 5.6 (ab 900 px), 5.10, 6.1, 9. Referenz
 4. **Tabelle mit langen Namen und leeren Feldern:** kein Überlauf, leere Zellen bleiben ausgerichtet, ohne Ort und Halle entfällt die zweite Zeile.
 5. **Unterschrift:** Hinweis und Zeichnen (Finger, Stift, Maus), kein Verlust der Unterschrift beim Wechsel der Breite, Schreibschutz im abgeschlossenen Protokoll.
 
+### Stand Phase C (18.12.2026)
+
+Gebaut wie im Detailplan, mit diesen Abweichungen und Entscheiden:
+
+- **Aktionsmenü** aus Phase E in Phase C vorgezogen (`js/aktionsmenue.js`): fünf Knöpfe je Zeile hätten die Tabelle auf 285 px hohe Zeilen gebracht. Das Menü hängt an `body`, ist fest positioniert (weder Kasten noch Karte schneiden es ab), Pfeile, Pos1, Ende, Esc und Tabulator, der Fokus bleibt am Knopf der Karte.
+- **Tabelle erst ab 910 px Breite der Liste** (Fenster 1270 px, Container Query statt Fensterbreite). Die Gegenprüfung hat gemessen, dass acht Spalten in 600 bis 880 px nicht passen: «Öffnen» lag ausserhalb des Kastens. Mindestbreiten richten sich nach den Kopfzellen und der Marke «Abgeschlossen». Darunter Karten, bei denen «Öffnen» immer sichtbar ist. Etiketten der Zellen («Geändert am», «Stand», «Mängel:») sind in der Tabelle nur optisch weg (Screenreader hören sie).
+- **Seitenleiste:** Einträge 44 px hoch (Touch) bzw. 40 px (feiner Zeiger), damit zehn Einträge, Aktionen und Status in 768 px passen. Dazu Link «Zu «Meine Protokolle»», Eintrag «PDF und Versand», «Jetzt speichern», «Alles zuklappen» (Entscheid 4). Speicherstatus und Speicherfehler stehen unten fest ausserhalb des Rollbereichs, mit dunkler Schrift auf hellem Grund. Knöpfe der Leiste sind deckend schwarz, damit die Kontur nie durch einen Knopf läuft. Sicherer Rand links und rechts (`env(safe-area-inset-*)`) ist beachtet.
+- **Zwei `h1` im Dokument** (`#kopfTitel` unter 900 px, `h1.seitentitel` ab 900 px), je Breite ist eines sichtbar, die Tests verwenden `h1:visible`.
+- **Unterschriften:** Name über Ort und Datum, einzeilig nur ab 560 px (Entscheid 9). Zwischen 900 und 1019 px stehen die Felder und die drei Wahlkarten der Abnahme untereinander. Hinweis «Hier unterschreiben» auch nach der Rückfrage zu den Unterschriften wieder da, nie in abgeschlossenen oder nur lesbaren Protokollen. Zeichenfläche hat `role="img"`.
+- **Abschnitt 09:** Unter 1180 px stehen Prüfhinweise und «Protokoll abschliessen» in einer eigenen Zeile unter dem Titel (neben dem Titel zerbrach er bei 900 bis 1060 px zu einer senkrechten Buchstabenreihe).
+- **Fokus beim Wechsel der Breite:** Ein Knopf, der mit der Leiste umzieht, behält den Fokus, sonst geht er an den aktuellen Eintrag der Seitenleiste bzw. den Titel des Abschnitts. Ein offenes Blatt «Alle Abschnitte» wird beim Verbreitern geschlossen (es blieb unsichtbar offen und blockierte die Seite).
+- **Gegenprüfung des gebauten Stands** (Fable, drei Blickwinkel mit Messung im Browser plus Gegenbeweis, 33 Funde, alle berechtigt, viele doppelt): behoben wurden der unlesbare Speicherfehler in der Seitenleiste (helle Schrift auf hellem Grund, bei kleiner Höhe ausserhalb des Fensters), das Blatt beim Drehen, die Titelzeile 09, Tabelle und «Öffnen», Datumsfeld, Marke «Abgeschlossen» (umbrach mitten im Wort), sichere Ränder, Fokus im Aktionsmenü (Tabulator sprang an den Seitenanfang), Fokusrahmen der Wahlkarten, Kopfzellen für Screenreader, «Duplizieren» eines gelöschten Protokolls (englische Rohmeldung), Abstand 30 px zwischen Aktionszeile und Tabelle, Einrückung der Seitenleiste ab 1200 px, Schatten des Aktionsmenüs weggelassen (der 2-px-Rahmen trägt es). Nicht eingebaut, Vorschlag an Michi: Sprunglink «Zum Inhalt» (neuer Text) und eine Ansage der Prüfhinweise (`aria-live`), siehe Testanleitung.
+- **Tests:** `redesign-c.cjs` (Teile a bis e, Mutationsprüfung 23 von 23 erkannt), `redesign-c-nachtrag.cjs` neu (Fenstergrössen von 900 × 500 bis 1920, Drehen mit offenem Blatt, Fokus, Tastatur im Aktionsmenü, sicherer Rand per Emulation, Kontrast des Speicherfehlers, Accessibility-Baum der Zeilen).
+- **Nicht prüfbar in der Sandbox** (Testanleitung für Michi): Drehen auf dem iPad (Seitenleiste erscheint und verschwindet), Apple Pencil und Finger auf dem Unterschriftenfeld, Datumsfeld in iOS Safari (eigene Darstellung), Notch bei grossen iPhones quer, Fensterbreite in Edge auf dem Laptop (Bildlaufleiste verbraucht rund 15 px, die Tabelle erscheint dann erst ab etwa 1285 px).
+
 ## Phase D: Mangel erfassen
 
 Blatt von unten, Prioritäts-Kacheln, Knöpfe untereinander (5.9). Detailplan vor Beginn der Phase.
 
 ## Phase E: nach Entscheid
 
-Aktionsmenü in der Liste (Entscheid 2), Mängelliste als Lesekarten nur bei Ja zu Entscheid 1.
+Mängelliste als Lesekarten nur bei Ja zu Entscheid 1. Das Aktionsmenü in der Liste (Entscheid 2) ist schon in Phase C gebaut.
 
 ## Review Focus (alle Phasen)
 

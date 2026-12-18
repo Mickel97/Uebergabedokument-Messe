@@ -155,12 +155,32 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
       ),
       el('nav', { class: 's-nav', 'aria-label': APP_TEXTE.abschnitteLabel }, ...sEintraege, sPdf),
       sAktionen,
-      sStatus,
     ),
+    // Speicherstatus und Speicherfehler bleiben unten stehen, auch wenn die Leiste rollt (kleine Fensterhöhe): ein Fehler muss sichtbar sein.
+    sStatus,
   );
   const breit = matchMedia('(min-width: 900px)');
+  const sichtbar = (e) => e.isConnected && e.getClientRects().length > 0;
+  // Welches Element des Rahmens zuletzt den Fokus hatte: Beim Wechsel der Breite blendet der Browser ein Element, das ausgeblendet wird,
+  // schon vor dem Ereignis der Medienabfrage aus, document.activeElement ist dann bereits body.
+  let letzterFokus = null;
+  const imRahmen = (e) => Boolean(e && (seitenleiste.contains(e) || oben.contains(e) || fuss.contains(e)));
+  const merkeFokus = (e) => {
+    if (imRahmen(e.target)) letzterFokus = e.target;
+  };
+  const vergissFokus = (e) => {
+    if (e.target === letzterFokus && sichtbar(e.target)) letzterFokus = null; // der Nutzer ist weitergegangen (ein ausgeblendetes Element zählt nicht)
+  };
+  document.addEventListener('focusin', merkeFokus);
+  document.addEventListener('focusout', vergissFokus);
   function platziere() {
+    // Beim Umsetzen verliert ein Element mit Fokus ihn (verschobene Knöpfe) oder wird unsichtbar (Kopf und Fussleiste ab 900 px):
+    // dann steht der Fokus neu auf body und die Tastatur beginnt wieder am Seitenanfang.
+    const kandidat = document.activeElement && document.activeElement !== document.body ? document.activeElement : letzterFokus;
+    const hatteFokus = imRahmen(kandidat);
     if (breit.matches) {
+      // Das Blatt «Alle Abschnitte» steckt im Kopf, der ab 900 px verschwindet: ein offenes Blatt bliebe unsichtbar, aber modal (die Seite reagiert nicht mehr)
+      if (blatt.open) blatt.close();
       schliesseMenue(false);
       sAktionen.append(...menue);
       sStatus.append(fehler, speicher);
@@ -168,6 +188,13 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
       menueListe.prepend(...menue);
       fuss.prepend(fehler);
       fussZeile.prepend(speicher);
+    }
+    if (!hatteFokus) return;
+    if (kandidat !== document.activeElement && sichtbar(kandidat)) kandidat.focus({ preventScroll: true });
+    else if (document.activeElement === document.body || !sichtbar(document.activeElement)) {
+      // Breit: der Eintrag des aktuellen Abschnitts in der Seitenleiste. Schmal: der Titel des aktuellen Abschnitts.
+      const ziel = breit.matches ? sEintraege[aktuell] : sektionen[aktuell]?.querySelector('h2');
+      ziel?.focus({ preventScroll: true });
     }
   }
   breit.addEventListener('change', platziere);
@@ -354,6 +381,8 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     zerstoere() {
       document.removeEventListener('keydown', beiTaste);
       breit.removeEventListener('change', platziere);
+      document.removeEventListener('focusin', merkeFokus);
+      document.removeEventListener('focusout', vergissFokus);
       document.removeEventListener('focusin', beiFokusWechsel);
       document.removeEventListener('focusout', beiFokusWechsel);
       window.removeEventListener('resize', beiGroesse);

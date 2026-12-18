@@ -4,7 +4,7 @@
 .formular h1{margin-bottom:6px; font-size:clamp(16px,5.2vw,28px)}
 .formular .sub{margin:0 0 12px; color:var(--text-2)}
 .formular .hint{font-size:14px; color:var(--text-2); margin:4px 0 12px}
-.speicherfehler{margin:8px 0; padding:10px 14px; border:2px solid var(--schwarz); background:var(--feld); font-size:14px}
+.speicherfehler{margin:8px 0; padding:10px 14px; border:2px solid var(--schwarz); background:var(--feld); color:var(--schwarz); font-size:14px}
 .speicherfehler[hidden]{display:none}
 
 /* Abschnitte im Stil «01 STANDDATEN» */
@@ -100,6 +100,7 @@ table{width:100%; border-collapse:collapse}
 .choice{display:grid; gap:var(--y-halb)}
 .choice label{position:relative; display:block; padding:15px; border:2px solid var(--papier); background:var(--papier); cursor:pointer}
 .choice label.sel{border-color:var(--lila)}
+.choice label:has(input[type=radio]:focus-visible){outline:2px solid var(--lila); outline-offset:2px} /* der Punkt in der Ecke allein ist als Fokus zu klein */
 .choice input[type=radio]{position:absolute; top:15px; right:15px; width:24px; height:24px; margin:0}
 .wahl-text{display:flex; flex-direction:column; gap:8px; font-size:16px; line-height:1.4}
 .choice b{display:block; min-height:38px; margin:0; padding-right:34px; font-family:"Reem Kufi",Inter,sans-serif; font-size:15px; line-height:1.25; text-transform:uppercase; letter-spacing:.04em; word-spacing:0}
@@ -110,6 +111,10 @@ table{width:100%; border-collapse:collapse}
   .choice{grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--y)}
   .wahl-text{font-size:14px; line-height:1.5}
 }
+/* Zwischen 900 und 1019 px bleibt neben der Seitenleiste für drei Wahlkarten oder zwei Unterschriftenfelder zu wenig Platz: untereinander */
+@media (min-width:900px) and (max-width:1019px){
+  .choice{grid-template-columns:minmax(0,1fr)}
+}
 .legal{font-size:14px; line-height:1.55; color:var(--schwarz); background:var(--beige-hell); padding:10px 12px; margin-top:14px}
 .legal p{margin:0 0 7px}.legal p:last-child{margin:0}
 .legal b{color:var(--schwarz)}
@@ -118,22 +123,24 @@ table{width:100%; border-collapse:collapse}
 /* Unterschriften */
 .sig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px}
 .sigbox{container-type:inline-size; border:0; background:var(--papier); padding:15px; min-width:0}
-.sig-kopf{display:flex; align-items:center; justify-content:space-between; gap:var(--y-halb); min-height:44px; margin-bottom:var(--y-halb)}
-.sig-kopf h3{margin:0; font-size:16px; line-height:1.2}
-.sig-kopf .text-knopf{flex:none; padding-right:0}
+.sig-kopf{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 var(--y-halb); min-height:44px; margin-bottom:var(--y-halb)}
+.sig-kopf h3{flex:1 1 auto; margin:0; font-size:16px; line-height:1.2; overflow-wrap:normal} /* der Titel bricht an Leerzeichen, nie mitten im Wort */
+.sig-kopf .text-knopf{flex:none; padding-right:0; white-space:nowrap}
 .pad-feld{position:relative}
 canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#fff; display:block}
 .pad-feld.leer canvas.pad{border-width:2px}
 .pad-hinweis{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text-2); pointer-events:none}
 .pad-hinweis[hidden]{display:none}
-/* Name, Ort, Datum: Name über Ort und Datum, bei breitem Feld in einer Zeile (1.75 / 0.7 / 1.05). Das Datum braucht mit dem Löschknopf Platz. */
-.sig-felder{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb); margin-top:var(--y-halb)}
+/* Name, Ort, Datum: Name über Ort und Datum, bei breitem Feld (ab 560 px) in einer Zeile. Das Datumsfeld braucht mit dem Löschknopf rund
+   150 px, deshalb bekommt das Datum in beiden Anordnungen den grösseren Anteil. */
+.sig-felder{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:var(--y-halb); margin-top:var(--y-halb)}
 .sig-felder > .f{grid-column:auto}
 .sig-felder > .f:first-child{grid-column:1 / -1}
-@container (min-width:440px){
-  .sig-felder{grid-template-columns:minmax(0,1.75fr) minmax(0,.7fr) minmax(0,1.05fr)}
+@container (min-width:560px){
+  .sig-felder{grid-template-columns:minmax(0,1.6fr) minmax(0,.7fr) minmax(0,1.15fr)}
   .sig-felder > .f:first-child{grid-column:auto}
 }
+@media (min-width:900px) and (max-width:1019px){.sig{grid-template-columns:minmax(0,1fr)}} /* nach .sig und den Feldern: gleiche Gewichtung, die spätere Regel gilt */
 .danger{margin-top:24px; display:flex; justify-content:flex-end}
 
 @media (max-width:720px){
@@ -240,41 +247,50 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .liste-leer{padding:var(--y-halb) 12px; background:var(--beige-hell); color:var(--schwarz)}
 .liste-vorlage{display:none}
 .liste-hinweis,.liste-kopfzeile{display:none}
+/* Die Liste misst ihre eigene Breite: Die Tabelle braucht 910 px (die Kopfzellen und die Knöpfe lassen weniger nicht zu). Neben der Seitenleiste
+   ist das ab 1270 px Fensterbreite der Fall, darunter bleiben es Karten, bei denen «Öffnen» immer zu sehen ist. */
+.liste-seite{container:liste / inline-size}
 @media (min-width:900px){
   .liste-vorlage{display:block; margin-top:var(--y-2)}
   #vorlage-oeffnen{display:none}
   .liste-oben #neues-protokoll{width:auto; min-height:44px; padding:8px 20px}
-  .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center; gap:var(--y-halb) var(--y)}
+  .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center; gap:var(--y-halb) var(--y); margin-bottom:var(--y-15)}
   .zweispaltig{grid-template-columns:auto}
   .liste-hinweis{display:flex; align-items:center; gap:8px; justify-self:end; font-size:12.8px; line-height:1.2; color:var(--text-2)}
   .liste-hinweis .symbol-haken{flex:none; color:var(--lila)}
-
-  /* Tabelle: das Raster liegt auf der Liste, Gruppen und Karten lösen sich auf (display: contents), jede Zelle ist ein Rasterfeld.
-     Spalten wie in der Spec (21, 7, 14, 16, 10, 9, 7, 16), die Knöpfe brauchen Platz. Reicht die Breite nicht, scrollt der Kasten. */
-  .protokollliste{display:grid; grid-template-columns:minmax(140px,21fr) minmax(56px,7fr) minmax(96px,14fr) minmax(150px,16fr) minmax(112px,10fr) minmax(70px,9fr) minmax(56px,7fr) minmax(200px,16fr); background:var(--papier); overflow-x:auto}
-  .protokollliste > .liste-leer{grid-column:1 / -1}
-  .liste-gruppe,.gruppe-karten,.protokoll-karte,.karten-stand,.karten-stand.leer,.karten-zahlen,.liste-kopfzeile{display:contents}
-  .liste-gruppe{margin-top:0}
-  .liste-gruppentitel{display:none}
-  .liste-kopfzeile > span{padding:14px 12px; border-bottom:2px solid var(--schwarz); font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; line-height:1.2; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2)}
-  .liste-kopfzeile > span:nth-child(n+6){text-align:right}
-  .protokoll-karte{--zellenlinie:var(--linie)}
-  .liste-gruppe:last-child .protokoll-karte:last-child{--zellenlinie:transparent}
-  .k-messe,.k-status,.karten-zeit,.protokoll-karte .knopfzeile{grid-area:auto} /* die Bereiche der Karte am Handy gelten hier nicht (sonst entstehen zusätzliche Spalten) */
-  .k-messe,.s-nr,.s-kunde,.k-status,.karten-zeit,.n-maengel,.n-fotos,.protokoll-karte .knopfzeile{display:flex; flex-direction:column; justify-content:center; padding:12px; border-bottom:1px solid var(--zellenlinie); min-width:0; overflow-wrap:anywhere}
-  .k-status{align-items:flex-start; align-self:stretch; justify-self:stretch}
-  .karten-zeit{gap:2px; font-size:16px; line-height:1.4; color:var(--schwarz)}
-  .z-datum,.z-zeit{display:block; white-space:nowrap}
-  .z-zeit{font-size:12.8px; line-height:1.2; color:var(--text-2)}
-  .z-text,.s-vor,.s-komma{display:none}
-  .n-maengel,.n-fotos{align-items:flex-end; text-align:right; font-size:16px; line-height:1.4; color:var(--schwarz)}
-  .karten-ort{display:block}
-  .protokoll-karte .knopfzeile{flex-direction:row; align-items:center; justify-content:flex-end; margin:0}
+}
+@media (min-width:900px){
+  @container liste (min-width:910px){
+    /* Tabelle: das Raster liegt auf der Liste, Gruppen und Karten lösen sich auf (display: contents), jede Zelle ist ein Rasterfeld.
+       Spalten ungefähr wie in der Spec (21, 7, 14, 16, 10, 9, 7, 16), die Marke «Abgeschlossen» und die Knöpfe brauchen Platz. */
+    .protokollliste{display:grid; grid-template-columns:minmax(149px,21fr) minmax(72px,7fr) minmax(80px,14fr) minmax(168px,16fr) minmax(110px,10fr) minmax(87px,9fr) minmax(72px,7fr) minmax(169px,16fr); background:var(--papier); overflow-x:auto}
+    .protokollliste > .liste-leer{grid-column:1 / -1}
+    .liste-gruppe,.gruppe-karten,.protokoll-karte,.karten-stand,.karten-stand.leer,.karten-zahlen,.liste-kopfzeile{display:contents}
+    .liste-gruppe{margin-top:0}
+    .liste-gruppentitel{display:none}
+    .liste-kopfzeile > span{padding:14px 12px; border-bottom:2px solid var(--schwarz); font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; line-height:1.2; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2)}
+    .liste-kopfzeile > span:nth-child(n+6){text-align:right}
+    .protokoll-karte{--zellenlinie:var(--linie)}
+    .liste-gruppe:last-child .protokoll-karte:last-child{--zellenlinie:transparent}
+    .k-messe,.k-status,.karten-zeit,.protokoll-karte .knopfzeile{grid-area:auto} /* die Bereiche der Karte am Handy gelten hier nicht (sonst entstehen zusätzliche Spalten) */
+    .k-messe,.s-nr,.s-kunde,.k-status,.karten-zeit,.n-maengel,.n-fotos,.protokoll-karte .knopfzeile{display:flex; flex-direction:column; justify-content:center; padding:12px; border-bottom:1px solid var(--zellenlinie); min-width:0; overflow-wrap:anywhere}
+    .k-status{align-items:flex-start; align-self:stretch; justify-self:stretch}
+    .k-status .status-marke{white-space:nowrap}
+    .karten-zeit{gap:2px; font-size:16px; line-height:1.4; color:var(--schwarz)}
+    .z-datum,.z-zeit{display:block; white-space:nowrap}
+    .z-zeit{font-size:12.8px; line-height:1.2; color:var(--text-2)}
+    /* Etiketten («Geändert», «Stand», «Mängel») stehen in der Tabelle in der Kopfzeile: nur noch für Screenreader da */
+    .z-text,.s-vor,.s-komma{position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+    .n-maengel,.n-fotos{align-items:flex-end; text-align:right; font-size:16px; line-height:1.4; color:var(--schwarz)}
+    .karten-ort{display:block}
+    .protokoll-karte .knopfzeile{flex-direction:row; align-items:center; justify-content:flex-end; gap:6px; margin:0}
+    .aktionen-knopf{flex:none}
+  }
 }
 
 /* Aktionsmenü (js/aktionsmenue.js) */
 .aktionsmenue-hintergrund{position:fixed; inset:0; z-index:90}
-.aktionsmenue{position:fixed; z-index:91; min-width:220px; max-width:calc(100vw - 16px); display:flex; flex-direction:column; background:var(--papier); border:2px solid var(--schwarz); box-shadow:0 4px 12px rgba(16,16,17,.25)}
+.aktionsmenue{position:fixed; z-index:91; min-width:220px; max-width:calc(100vw - 16px); display:flex; flex-direction:column; background:var(--papier); border:2px solid var(--schwarz)}
 .aktionsmenue-eintrag{width:100%; min-height:48px; padding:10px var(--y); border:0; border-top:1px solid var(--linie); background:transparent; color:var(--schwarz); text-align:left; font-weight:400}
 .aktionsmenue-eintrag:first-child{border-top:0}
 .aktionsmenue-eintrag:focus-visible{outline:2px solid var(--lila); outline-offset:-2px; background:var(--lila-hell)}
