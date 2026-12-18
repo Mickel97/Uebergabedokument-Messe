@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const WEISS = 'rgb(231, 230, 230)';
 const LILA = 'rgb(80, 54, 137)';
 const SCHWARZ = 'rgb(16, 16, 17)';
+const WEISS_KARTE = 'rgb(255, 255, 255)';
 
 const stil = (page, sel, eig) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], eig);
 const box = (page, sel) => page.locator(sel).first().boundingBox();
@@ -133,7 +134,7 @@ module.exports = {
       assert.deepEqual(eintraege.slice(0, 9).map((e) => e.t.slice(0, 2)), ABSCHNITTE.map(([n]) => n));
       assert.equal(eintraege[8].t, '09Unterschriften');
       assert.equal(eintraege[9].t, 'PDF und Versand');
-      assert.ok(eintraege.every((e) => e.h >= 44 && e.fs === '14px' && e.links === '20px'), `Einträge: ${JSON.stringify(eintraege)}`);
+      assert.ok(eintraege.every((e) => e.h >= 40 && e.fs === '14px' && e.links === '20px'), `Einträge: ${JSON.stringify(eintraege)}`); // mit Maus 40 px, mit Touch mindestens 44 (unten geprüft)
       assert.equal(eintraege[0].aktuell, 'true');
       assert.equal(eintraege[0].bg, LILA);
       assert.equal(eintraege[0].fett, '700');
@@ -371,6 +372,149 @@ module.exports = {
       const kb = await karte.boundingBox();
       assert.ok(kb.width <= 390 - 40 + 1, `Karte ${kb.width} px breit`);
       assert.equal(await stil(page, '.protokoll-karte', 'backgroundColor'), 'rgb(255, 255, 255)');
+      await context.close();
+    }
+
+    // ==== (d) Abnahme: Wahlkarten (5.10)
+    {
+      const { context, page } = await neueSeite(browser, { breite: 1180, hoehe: 820 });
+      const id = await legeAn(page, baseUrl, { leer: true, felder: { entscheid: 'vorbehalt' } });
+      await page.goto(`${baseUrl}#protokoll/${id}`);
+      await page.locator('.p-seitenleiste').waitFor();
+      const entscheide = await page.evaluate(async () => (await import('./js/schema.js')).ENTSCHEIDE);
+      await page.evaluate(() => document.querySelector('section#abnahme').scrollIntoView());
+      const karten = () => page.evaluate(() => [...document.querySelectorAll('#entscheid > label')].map((l) => {
+        const r = l.getBoundingClientRect(); const s = getComputedStyle(l); const t = l.querySelector('b'); const ts = getComputedStyle(t); const rb = l.querySelector('input[type=radio]').getBoundingClientRect();
+        const text = [...l.querySelectorAll('span')].find((x) => x.textContent.length > 40) ?? l; const xs = getComputedStyle(text);
+        return { l: r.left, t: r.top, b: r.bottom, w: r.width, h: r.height, bg: s.backgroundColor, rand: s.borderTopColor, randBreite: s.borderTopWidth, pad: s.paddingLeft, titel: t.textContent, tf: ts.fontFamily, tfs: ts.fontSize, tlh: ts.lineHeight, ttt: ts.textTransform, tfarbe: ts.color, radio: { w: rb.width, h: rb.height, oben: rb.top - r.top, rechts: r.right - rb.right }, fs: xs.fontSize, lh: xs.lineHeight, abgeschnitten: l.scrollHeight > l.clientHeight + 1, text: l.textContent };
+      }));
+      let k = await karten();
+      assert.equal(k.length, 3);
+      assert.ok(k.every((x) => Math.abs(x.t - k[0].t) < 1 && Math.abs(x.w - k[0].w) < 1), 'drei gleich breite Karten nebeneinander');
+      assert.ok(Math.abs(k[1].l - (k[0].l + k[0].w) - 20) < 1 && Math.abs(k[2].l - (k[1].l + k[1].w) - 20) < 1, `Abstand der Karten ${k[1].l - (k[0].l + k[0].w)}`);
+      assert.ok(k.every((x) => x.bg === 'rgb(255, 255, 255)' && x.randBreite === '2px' && x.pad === '15px' && x.fs === '14px' && x.lh === '21px'), JSON.stringify(k.map((x) => [x.bg, x.randBreite, x.pad, x.fs, x.lh])));
+      assert.ok(k.every((x) => /Reem Kufi/.test(x.tf) && x.tfs === '15px' && x.tlh === '18.75px' && x.ttt === 'uppercase'), 'Titel der Wahlkarten');
+      assert.ok(k.every((x) => x.radio.w === 24 && x.radio.h === 24 && x.radio.oben >= 12 && x.radio.oben <= 18 && x.radio.rechts >= 12 && x.radio.rechts <= 18), `Auswahlpunkt: ${JSON.stringify(k.map((x) => x.radio))}`);
+      assert.deepEqual(k.map((x) => x.rand), [WEISS_KARTE, LILA, WEISS_KARTE].map((c) => c));
+      assert.equal(k[1].tfarbe, LILA, 'gewählter Titel nicht lila');
+      assert.notEqual(k[0].tfarbe, LILA);
+      assert.ok(k.every((x) => !x.abgeschnitten), 'Text einer Wahlkarte abgeschnitten');
+      entscheide.forEach((e, i) => { assert.ok(k[i].text.includes(e.text), `Text von «${e.titel}» unvollständig`); assert.equal(k[i].titel, e.titel); });
+      // «Neuer Übergabetermin:» fett über dem Feld in der dritten Karte
+      const termin = await page.evaluate(() => { const l = document.querySelectorAll('#entscheid > label')[2]; const e = l.querySelector('.termin-etikett'); const i = l.querySelector('input[type=text]'); const rl = l.getBoundingClientRect(); const re = e.getBoundingClientRect(); const ri = i.getBoundingClientRect(); return { text: e.textContent.trim(), fett: getComputedStyle(e).fontWeight, ueber: re.bottom <= ri.top + 1, breit: ri.width, karte: rl.width, h: ri.height }; });
+      assert.equal(termin.text, 'Neuer Übergabetermin:');
+      assert.equal(termin.fett, '700');
+      assert.equal(termin.ueber, true, 'Etikett nicht über dem Feld');
+      assert.ok(termin.breit >= termin.karte - 40 && termin.h >= 44, `Terminfeld ${termin.breit} px breit, ${termin.h} hoch`);
+      // Wahl wechseln: Rand und Titel folgen
+      await page.locator('#entscheid > label').nth(2).locator('b').click();
+      await warte(page, () => document.querySelectorAll('#entscheid > label')[2].classList.contains('sel'));
+      k = await karten();
+      assert.deepEqual(k.map((x) => x.rand), [WEISS_KARTE, WEISS_KARTE, LILA]);
+      assert.equal(k[2].tfarbe, LILA);
+      // Unter 900 px: untereinander mit Abstand 10, Text 16 / 1.4
+      await page.setViewportSize({ width: 820, height: 1000 });
+      await page.evaluate(() => document.querySelector('section#abnahme').scrollIntoView());
+      k = await karten();
+      assert.ok(k[1].t >= k[0].b - 1 && Math.abs(k[1].t - k[0].b - 10) < 1 && Math.abs(k[2].t - k[1].b - 10) < 1, `Karten nicht untereinander mit Abstand 10: ${JSON.stringify(k.map((x) => [x.t, x.b]))}`);
+      assert.ok(k.every((x) => x.fs === '16px' && x.lh === '22.4px' && !x.abgeschnitten));
+      await context.close();
+    }
+
+    // ==== (e) Unterschriften (5.10)
+    {
+      const { context, page } = await neueSeite(browser, { breite: 1440, hoehe: 900 });
+      const id = await legeAn(page, baseUrl, { leer: true });
+      await page.goto(`${baseUrl}#protokoll/${id}`);
+      await page.locator('.p-seitenleiste').waitFor();
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
+      const boxen = await page.evaluate(() => [...document.querySelectorAll('.sigbox')].map((b) => {
+        const r = b.getBoundingClientRect(); const s = getComputedStyle(b); const h = b.querySelector('h3'); const hs = getComputedStyle(h); const k = b.querySelector('.sig-kopf'); const l = k.querySelector('button').getBoundingClientRect(); const rh = h.getBoundingClientRect();
+        const c = b.querySelector('canvas.pad'); const cr = c.getBoundingClientRect(); const cs = getComputedStyle(c);
+        const f = [...b.querySelectorAll('.sig-felder > .f')].map((x) => { const q = x.getBoundingClientRect(); return { l: q.left, t: q.top, w: q.width }; });
+        return { l: r.left, t: r.top, w: r.width, bg: s.backgroundColor, pad: s.paddingLeft, titel: h.textContent, farbe: hs.color, tf: hs.fontFamily, tfs: hs.fontSize, loeschen: { text: k.querySelector('button').textContent, h: l.height, rechts: r.right - l.right - 15, gleicheZeile: Math.abs((l.top + l.height / 2) - (rh.top + rh.height / 2)) < 12, deko: getComputedStyle(k.querySelector('button')).textDecorationLine }, padH: cr.height, rahmen: cs.borderTopStyle, rahmenBreite: cs.borderTopWidth, rahmenFarbe: cs.borderTopColor, unterKopf: cr.top >= k.getBoundingClientRect().bottom - 1, felder: f, felderUnterPad: f.every((x) => x.t >= cr.bottom - 1) };
+      }));
+      assert.equal(boxen.length, 2);
+      assert.ok(Math.abs(boxen[0].t - boxen[1].t) < 1 && boxen[0].l < boxen[1].l && Math.abs(boxen[0].w - boxen[1].w) < 1, 'Unterschriftenfelder nicht nebeneinander');
+      assert.ok(Math.abs(boxen[1].l - (boxen[0].l + boxen[0].w) - 20) < 1, 'Abstand der Felder 20 px');
+      assert.deepEqual(boxen.map((b) => b.titel), ['EVENOMENT AG', 'Kunde']);
+      for (const b of boxen) {
+        assert.deepEqual([b.bg, b.pad, b.farbe, b.tfs], ['rgb(255, 255, 255)', '15px', LILA, '16px'], 'Karte oder Titel');
+        assert.match(b.tf, /Reem Kufi/);
+        assert.deepEqual([b.loeschen.text, b.loeschen.h >= 44, b.loeschen.gleicheZeile, b.loeschen.deko], ['Unterschrift löschen', true, true, 'underline'], JSON.stringify(b.loeschen));
+        assert.ok(b.loeschen.rechts <= 6, `«Unterschrift löschen» nicht rechts: ${b.loeschen.rechts}`);
+        assert.equal(Math.round(b.padH), 150, 'Zeichenfläche nicht 150 hoch');
+        assert.deepEqual([b.rahmen, b.rahmenBreite, b.rahmenFarbe], ['dashed', '2px', LILA], 'leere Zeichenfläche: Rahmen 2 px gestrichelt Lila');
+        assert.equal(b.unterKopf && b.felderUnterPad, true, 'Reihenfolge: Titelzeile, Zeichenfläche, Felder');
+        // Name, Ort, Datum in einer Zeile im Verhältnis 1.75 / 0.7 / 1.05 (Feld ab 440 px breit, hier 1440 px Fenster)
+        assert.ok(b.felder.length === 3 && b.felder.every((x) => Math.abs(x.t - b.felder[0].t) < 1), 'Name, Ort und Datum nicht in einer Zeile');
+        const summe = b.felder.reduce((s, x) => s + x.w, 0);
+        [1.75, 0.7, 1.05].forEach((anteil, i) => assert.ok(Math.abs(b.felder[i].w / summe - anteil / 3.5) < 0.02, `Feld ${i + 1}: Anteil ${(b.felder[i].w / summe).toFixed(3)}`));
+      }
+      // Hinweis «Hier unterschreiben»: bei leerer Fläche sichtbar, beim ersten Strich weg, nach dem Löschen wieder da
+      const hinweis = page.locator('.sigbox').first().locator('.pad-hinweis');
+      assert.equal(await hinweis.isVisible(), true);
+      assert.equal((await hinweis.textContent()).trim(), 'Hier unterschreiben');
+      assert.equal(await hinweis.evaluate((e) => getComputedStyle(e).color), 'rgb(85, 84, 84)');
+      assert.equal(await hinweis.evaluate((e) => getComputedStyle(e).pointerEvents), 'none');
+      const pad = page.locator('.sigbox').first().locator('canvas.pad');
+      const cb = await pad.boundingBox();
+      const hb = await hinweis.boundingBox();
+      assert.ok(Math.abs((hb.x + hb.width / 2) - (cb.x + cb.width / 2)) < 3 && Math.abs((hb.y + hb.height / 2) - (cb.y + cb.height / 2)) < 3, 'Hinweis nicht in der Mitte der Zeichenfläche');
+      await page.mouse.move(cb.x + 40, cb.y + 60);
+      await page.mouse.down();
+      await warte(page, () => document.querySelector('.sigbox .pad-hinweis').hidden);
+      await page.mouse.move(cb.x + 120, cb.y + 90, { steps: 6 });
+      await page.mouse.up();
+      assert.equal(await hinweis.isVisible(), false, 'Hinweis nach dem Strich sichtbar');
+      assert.deepEqual([await pad.evaluate((e) => getComputedStyle(e).borderTopStyle), await pad.evaluate((e) => getComputedStyle(e).borderTopWidth)], ['dashed', '1px'], 'Rahmen mit Unterschrift 1 px gestrichelt');
+      await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+      await page.locator('.sigbox').first().getByRole('button', { name: 'Unterschrift löschen' }).click();
+      await warte(page, () => !document.querySelector('.sigbox .pad-hinweis').hidden);
+      assert.equal(await pad.evaluate((e) => getComputedStyle(e).borderTopWidth), '2px');
+      // Die andere Unterschrift bleibt unberührt
+      assert.equal(await page.locator('.sigbox').nth(1).locator('.pad-hinweis').isVisible(), true);
+      // Gespeicherte Unterschrift: nach dem Neuladen kein Hinweis
+      await page.mouse.move(cb.x + 40, cb.y + 60);
+      await page.mouse.down();
+      await page.mouse.move(cb.x + 100, cb.y + 100, { steps: 4 });
+      await page.mouse.up();
+      await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+      await page.reload();
+      await page.locator('.p-seitenleiste').waitFor();
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator('.sigbox').first().locator('.pad-hinweis').isVisible(), false, 'Hinweis trotz gespeicherter Unterschrift');
+      assert.equal(await page.locator('.sigbox').nth(1).locator('.pad-hinweis').isVisible(), true);
+      // Schmaler: Name über Ort und Datum (das Datum braucht mit dem Löschknopf Platz), Felder untereinander unter 720 px
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
+      const mittel = await page.evaluate(() => [...document.querySelectorAll('.sigbox')].map((b) => { const f = [...b.querySelectorAll('.sig-felder > .f')].map((x) => x.getBoundingClientRect()); return { inhalt: b.getBoundingClientRect().width - 30, namenOben: f[0].bottom <= f[1].top + 1, ortDatumNebeneinander: Math.abs(f[1].top - f[2].top) < 1, ueberlauf: f.some((q) => q.right > b.getBoundingClientRect().right) }; }));
+      assert.ok(mittel.every((b) => b.inhalt < 440 && b.namenOben && b.ortDatumNebeneinander && !b.ueberlauf), JSON.stringify(mittel));
+      await page.setViewportSize({ width: 820, height: 1000 });
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
+      const eng = await page.evaluate(() => [...document.querySelectorAll('.sigbox')].map((b) => { const f = [...b.querySelectorAll('.sig-felder > .f')].map((x) => x.getBoundingClientRect()); return { w: b.getBoundingClientRect().width, namenOben: f[0].bottom <= f[1].top + 1, ortDatumNebeneinander: Math.abs(f[1].top - f[2].top) < 1, ueberlauf: f.some((q) => q.right > b.getBoundingClientRect().right) }; }));
+      assert.ok(eng.every((b) => b.w < 380 + 30 + 1 ? b.namenOben && b.ortDatumNebeneinander && !b.ueberlauf : true), JSON.stringify(eng));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
+      const hoch = await page.evaluate(() => { const b = [...document.querySelectorAll('.sigbox')].map((x) => x.getBoundingClientRect()); return { untereinander: b[1].top >= b[0].bottom - 1, breit: document.documentElement.scrollWidth <= innerWidth }; });
+      assert.deepEqual(hoch, { untereinander: true, breit: true });
+      await context.close();
+    }
+
+    // Mit Touch (iPad quer): Einträge mindestens 44 px, die Leiste passt in 820 px Höhe ohne Rollen, nichts rollt in die Leere
+    {
+      const { context, page } = await neueSeite(browser, { breite: 1180, hoehe: 820, touch: true });
+      const id = await legeAn(page, baseUrl, { leer: true, felder: { messe: 'Probemesse 2027' } });
+      await page.goto(`${baseUrl}#protokoll/${id}`);
+      await page.locator('.p-seitenleiste').waitFor();
+      const m = await page.evaluate(() => ({ coarse: matchMedia('(pointer: coarse)').matches, klein: [...document.querySelectorAll('.p-seitenleiste button, .p-seitenleiste a')].filter((e) => e.getBoundingClientRect().height < 44 - 0.5).map((e) => e.textContent.trim()), inhalt: [document.querySelector('.s-inhalt').scrollHeight, document.querySelector('.s-inhalt').clientHeight], aussen: getComputedStyle(document.querySelector('.p-seitenleiste')).overflow }));
+      assert.equal(m.coarse, true, 'Touch nicht emuliert');
+      assert.deepEqual(m.klein, [], 'Tippflächen der Seitenleiste unter 44 px');
+      assert.ok(m.inhalt[0] <= m.inhalt[1] + 1, `Seitenleiste rollt bei 820 px Höhe: ${m.inhalt}`);
+      assert.match(m.aussen, /hidden|clip/, 'äusserer Kasten rollt');
+      const status = await box(page, '#speicherstatus');
+      assert.ok(status.y + status.height <= 820, 'Speicherstatus unter dem Rand');
       await context.close();
     }
   },

@@ -26,9 +26,9 @@ export function baueAbnahme(ctx) {
       const termin = el('input', { type: 'text', 'data-k': 'neuer_termin', placeholder: TEXTE.platzhalterTermin, 'aria-label': e.terminLabel, autocomplete: 'off', enterkeyhint: 'done' });
       termin.value = ctx.protokoll.fields.neuer_termin ?? '';
       bindeEingabe(ctx, termin, (wert) => setzeFeld(ctx.protokoll, 'neuer_termin', wert));
-      text.push(` ${e.terminLabel} `, termin);
+      text.push(el('span', { class: 'termin-etikett', text: e.terminLabel }), termin);
     }
-    wahl.append(el('label', {}, radio, el('span', {}, ...text)));
+    wahl.append(el('label', {}, radio, el('span', { class: 'wahl-text' }, ...text)));
   }
   malen();
   const rechtsblock = el(

@@ -142,16 +142,21 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     { class: 'p-seitenleiste' },
     el('span', { class: 'deko-kreis', 'aria-hidden': 'true' }),
     el('img', { class: 'kontur', src: assetUrl('assets/img/konturen.png'), alt: '', 'aria-hidden': 'true', width: 1200, height: 1692, loading: 'lazy' }),
+    // Die Deko liegt ausserhalb des Rollbereichs (.s-inhalt): sonst liesse sich die Leiste in die Leere unter dem Kreis scrollen.
     el(
       'div',
-      { class: 's-kopf' },
-      el('img', { class: 's-logo', src: assetUrl('assets/img/logo-weiss.png'), alt: 'EVENOMENT', width: 1500, height: 417 }),
-      el('a', { class: 's-zurueck', href: '#protokolle', text: APP_TEXTE.zurListe }),
-      el('div', { class: 's-titel' }, sMesse, sStand, sMarke),
+      { class: 's-inhalt' },
+      el(
+        'div',
+        { class: 's-kopf' },
+        el('img', { class: 's-logo', src: assetUrl('assets/img/logo-weiss.png'), alt: 'EVENOMENT', width: 1500, height: 417 }),
+        el('a', { class: 's-zurueck', href: '#protokolle', text: APP_TEXTE.zurListe }),
+        el('div', { class: 's-titel' }, sMesse, sStand, sMarke),
+      ),
+      el('nav', { class: 's-nav', 'aria-label': APP_TEXTE.abschnitteLabel }, ...sEintraege, sPdf),
+      sAktionen,
+      sStatus,
     ),
-    el('nav', { class: 's-nav', 'aria-label': APP_TEXTE.abschnitteLabel }, ...sEintraege, sPdf),
-    sAktionen,
-    sStatus,
   );
   const breit = matchMedia('(min-width: 900px)');
   function platziere() {

@@ -96,13 +96,20 @@ table{width:100%; border-collapse:collapse}
 .chk label{display:flex; align-items:flex-start; gap:12px; padding:9px 4px; cursor:pointer}
 .chk label + label{border-top:1px solid var(--linie-fein)}
 .chk input{margin-top:2px}
-.choice{display:flex; flex-direction:column; gap:8px}
-.choice label{display:flex; gap:12px; align-items:flex-start; padding:15px; border:2px solid var(--papier); background:var(--papier); cursor:pointer}
+/* Wahlkarten der Abnahme: untereinander, ab 900 px drei Spalten (Spec 5.10). Der Auswahlpunkt sitzt oben rechts. */
+.choice{display:grid; gap:var(--y-halb)}
+.choice label{position:relative; display:block; padding:15px; border:2px solid var(--papier); background:var(--papier); cursor:pointer}
 .choice label.sel{border-color:var(--lila)}
-.choice input[type=radio]{margin-top:2px}
-.choice input[type=text]{margin-top:6px; width:min(260px,100%)}
-.choice b{display:block; margin-bottom:3px; font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; word-spacing:.18em}
+.choice input[type=radio]{position:absolute; top:15px; right:15px; width:24px; height:24px; margin:0}
+.wahl-text{display:flex; flex-direction:column; gap:8px; font-size:16px; line-height:1.4}
+.choice b{display:block; min-height:38px; margin:0; padding-right:34px; font-family:"Reem Kufi",Inter,sans-serif; font-size:15px; line-height:1.25; text-transform:uppercase; letter-spacing:.04em; word-spacing:0}
 .choice label.sel b{color:var(--lila)}
+.termin-etikett{font-weight:700}
+.choice input[type=text]{width:100%}
+@media (min-width:900px){
+  .choice{grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--y)}
+  .wahl-text{font-size:14px; line-height:1.5}
+}
 .legal{font-size:14px; line-height:1.55; color:var(--schwarz); background:var(--beige-hell); padding:10px 12px; margin-top:14px}
 .legal p{margin:0 0 7px}.legal p:last-child{margin:0}
 .legal b{color:var(--schwarz)}
@@ -110,10 +117,23 @@ table{width:100%; border-collapse:collapse}
 
 /* Unterschriften */
 .sig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px}
-.sigbox{border:0; background:var(--papier); padding:15px; min-width:0}
-.sigbox h3{margin-bottom:10px}
+.sigbox{container-type:inline-size; border:0; background:var(--papier); padding:15px; min-width:0}
+.sig-kopf{display:flex; align-items:center; justify-content:space-between; gap:var(--y-halb); min-height:44px; margin-bottom:var(--y-halb)}
+.sig-kopf h3{margin:0; font-size:16px; line-height:1.2}
+.sig-kopf .text-knopf{flex:none; padding-right:0}
+.pad-feld{position:relative}
 canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#fff; display:block}
-.sigbox .row{display:flex; gap:6px; margin-top:8px}
+.pad-feld.leer canvas.pad{border-width:2px}
+.pad-hinweis{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text-2); pointer-events:none}
+.pad-hinweis[hidden]{display:none}
+/* Name, Ort, Datum: Name über Ort und Datum, bei breitem Feld in einer Zeile (1.75 / 0.7 / 1.05). Das Datum braucht mit dem Löschknopf Platz. */
+.sig-felder{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb); margin-top:var(--y-halb)}
+.sig-felder > .f{grid-column:auto}
+.sig-felder > .f:first-child{grid-column:1 / -1}
+@container (min-width:440px){
+  .sig-felder{grid-template-columns:minmax(0,1.75fr) minmax(0,.7fr) minmax(0,1.05fr)}
+  .sig-felder > .f:first-child{grid-column:auto}
+}
 .danger{margin-top:24px; display:flex; justify-content:flex-end}
 
 @media (max-width:720px){
