@@ -9,6 +9,7 @@ import { aktuellerAbschnitt, fussAktion, tastaturVerdeckt } from './rahmen-regel
 
 // Abstand unter der Unterkante der klebenden Leisten, ab dem ein Abschnitt als «erreicht» gilt (grösser als scroll-margin-top)
 const LINIE_LUFT = 24;
+const assetUrl = (pfad) => new URL(`../../${pfad}`, import.meta.url).href;
 const TEXTFELD = /^(text|tel|email|number|search|url)$/;
 
 export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = false, nurLesen = false, menue = [], aktionen, klappeAuf }) {
@@ -119,12 +120,53 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   pdfKnopf.addEventListener('click', () => aktionen.pdf());
   mangelKnopf.addEventListener('click', () => aktionen.mangel());
   abschliessenKnopf.addEventListener('click', () => aktionen.abschliessen());
-  const fuss = el(
-    'footer',
-    { class: 'fussleiste' },
-    fehler,
-    el('div', { class: 'p-fuss-zeile' }, speicher, pdfKnopf, mangelKnopf, abschliessenKnopf),
+  const fussZeile = el('div', { class: 'p-fuss-zeile' }, speicher, pdfKnopf, mangelKnopf, abschliessenKnopf);
+  const fuss = el('footer', { class: 'fussleiste' }, fehler, fussZeile);
+
+  // ---- Seitenleiste ab 900 px: ersetzt Kopf, Abschnitts-Leiste und Fussleiste. Speicherstatus, Speicherfehler und die Knöpfe des
+  // Menüs sind je ein Element und wandern beim Wechsel der Breite hierher oder zurück (platziere).
+  const sMesse = el('b', { class: 's-messe' });
+  const sStand = el('span', { class: 's-stand' });
+  const sMarke = el('span', { class: 'status-marke auf-dunkel' });
+  const sEintraege = abschnitte.map((a) => {
+    const knopf = el('button', { type: 'button', class: 's-eintrag', dataset: { id: a.id } }, el('span', { class: 'num', text: a.nr }), el('span', { text: a.titel }));
+    knopf.addEventListener('click', () => springe(a.id));
+    return knopf;
+  });
+  const sPdf = el('button', { type: 'button', class: 's-eintrag s-pdf' }, el('span', { class: 'num' }), el('span', { text: APP_TEXTE.versandTitel }));
+  sPdf.addEventListener('click', () => aktionen.pdf());
+  const sAktionen = el('div', { class: 's-aktionen' });
+  const sStatus = el('div', { class: 's-status' });
+  const seitenleiste = el(
+    'div',
+    { class: 'p-seitenleiste' },
+    el('span', { class: 'deko-kreis', 'aria-hidden': 'true' }),
+    el('img', { class: 'kontur', src: assetUrl('assets/img/konturen.png'), alt: '', 'aria-hidden': 'true', width: 1200, height: 1692, loading: 'lazy' }),
+    el(
+      'div',
+      { class: 's-kopf' },
+      el('img', { class: 's-logo', src: assetUrl('assets/img/logo-weiss.png'), alt: 'EVENOMENT', width: 1500, height: 417 }),
+      el('a', { class: 's-zurueck', href: '#protokolle', text: APP_TEXTE.zurListe }),
+      el('div', { class: 's-titel' }, sMesse, sStand, sMarke),
+    ),
+    el('nav', { class: 's-nav', 'aria-label': APP_TEXTE.abschnitteLabel }, ...sEintraege, sPdf),
+    sAktionen,
+    sStatus,
   );
+  const breit = matchMedia('(min-width: 900px)');
+  function platziere() {
+    if (breit.matches) {
+      schliesseMenue(false);
+      sAktionen.append(...menue);
+      sStatus.append(fehler, speicher);
+    } else {
+      menueListe.prepend(...menue);
+      fuss.prepend(fehler);
+      fussZeile.prepend(speicher);
+    }
+  }
+  breit.addEventListener('change', platziere);
+  platziere();
   // Der Haken steht nur, wenn der Stand gesichert ist (nicht bei «Speichern …», nicht beim Hinweis, dass es lange dauert)
   const zeigeHaken = () => {
     const text = status.textContent.trim();
@@ -146,6 +188,12 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     marke.classList.toggle('zu', zu);
     marke.classList.toggle('entwurf', !zu);
     marke.textContent = zu ? APP_TEXTE.statusAbgeschlossen : APP_TEXTE.statusEntwurf;
+    sMesse.textContent = zeilen.titel;
+    sStand.textContent = zeilen.stand;
+    sStand.hidden = !zeilen.stand;
+    sMarke.classList.toggle('zu', zu);
+    sMarke.classList.toggle('entwurf', !zu);
+    sMarke.textContent = marke.textContent;
   }
 
   function zeichneLeiste() {
@@ -154,6 +202,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     abschnittTitel.textContent = a.titel;
     position.textContent = APP_TEXTE.abschnittVon.replace('{n}', String(aktuell + 1)).replace('{m}', String(abschnitte.length));
     [...balken.children].forEach((s, i) => s.classList.toggle('aktiv', i === aktuell));
+    sEintraege.forEach((b, i) => (i === aktuell ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
     const art = fussAktion(a.id, { gesperrt, nurLesen });
     pdfKnopf.hidden = art !== 'pdf';
     mangelKnopf.hidden = art !== 'mangel';
@@ -272,6 +321,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   return {
     oben,
     fuss,
+    seitenleiste,
     aktualisiere,
     springe,
     // Bereich im Fenster, der nicht unter einer klebenden Leiste liegt (oben und unten in px), für das Scrollen zum Fokus
@@ -298,6 +348,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     },
     zerstoere() {
       document.removeEventListener('keydown', beiTaste);
+      breit.removeEventListener('change', platziere);
       document.removeEventListener('focusin', beiFokusWechsel);
       document.removeEventListener('focusout', beiFokusWechsel);
       window.removeEventListener('resize', beiGroesse);

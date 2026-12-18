@@ -38,3 +38,48 @@
   .menue .info{padding-left:var(--y-15); padding-right:var(--y-15)}
   main{max-width:calc(1100px + 2 * var(--raum))}
 }
+
+/* Seitenleiste im Protokoll (gebaut in js/form/rahmen.js): Titel, die neun Abschnitte, Aktionen, unten der Speicherstatus */
+.p-seitenleiste{display:none}
+.titel-aktion{display:none}
+@media (min-width:900px){
+  .p-chrome,.fussleiste{display:none}
+  .p-seitenleiste{position:fixed; top:0; bottom:0; left:0; z-index:10; width:var(--sb); display:flex; flex-direction:column; overflow-x:hidden; overflow-y:auto; background:var(--schwarz); color:var(--weiss)}
+  .p-seitenleiste > :not(.deko-kreis):not(.kontur){position:relative}
+  .s-kopf{padding:24px var(--y) 14px; display:flex; flex-direction:column; align-items:flex-start; gap:12px}
+  .s-logo{display:block; width:150px; height:auto}
+  .s-zurueck{display:inline-flex; align-items:center; min-height:44px; margin:-6px 0; color:var(--weiss); font-size:14px; text-decoration:underline}
+  .s-zurueck:focus-visible,.s-eintrag:focus-visible,.s-aktionen button:focus-visible{outline:2px solid var(--weiss); outline-offset:-2px}
+  .s-titel{display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; max-width:100%}
+  .s-messe{font-weight:700; overflow-wrap:anywhere}
+  .s-stand{font-size:12.8px; line-height:1.2; overflow-wrap:anywhere}
+  .s-stand[hidden]{display:none}
+  .s-titel .status-marke{margin-top:8px; background:transparent; color:var(--weiss); border:1px solid var(--weiss)}
+  .s-nav{display:flex; flex-direction:column}
+  .s-eintrag{display:flex; align-items:baseline; gap:10px; width:100%; min-height:44px; padding:10px var(--y); border:0; background:transparent; color:var(--weiss); text-align:left; font-size:14px; font-weight:400; line-height:1.3}
+  .s-eintrag .num{flex:none; width:22px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700}
+  .s-eintrag[aria-current="true"]{background:var(--lila); font-weight:700}
+  .s-aktionen{display:flex; flex-direction:column; gap:8px; padding:14px var(--y) 0}
+  .s-aktionen button{min-height:44px; padding:6px 15px; border-color:var(--weiss); color:var(--weiss); font-size:14px}
+  .s-aktionen button:disabled{opacity:.45}
+  .s-status{margin-top:auto; display:flex; flex-direction:column; gap:var(--y-halb); padding:14px var(--y) var(--y)}
+  .s-status .speicherfehler{margin:0}
+  .s-status .p-speicher{flex:0 1 auto; color:var(--weiss)}
+  .s-status .p-haken{color:var(--weiss)}
+
+  /* Inhalt: höchstens 880 px (ab 1200 px 1100 px), linksbündig neben der Leiste */
+  .p-inhalt{max-width:calc(880px + 2 * var(--raum)); margin:0; padding:var(--raum)}
+
+  /* «Protokoll abschliessen» in der Titelzeile von Abschnitt 09, links davon die Prüfhinweise */
+  section#unterschriften{display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--y); align-items:center}
+  section#unterschriften > .inhalt{grid-column:1 / -1}
+  .titel-aktion{display:flex; align-items:center; gap:15px; justify-content:flex-end; max-width:560px}
+  .titel-hinweise{margin:0; font-size:12.8px; line-height:1.2; color:var(--text-2); text-align:right}
+  .titel-hinweise:empty{display:none}
+  .titel-aktion button{flex:none}
+}
+@media (min-width:1200px){
+  .s-kopf{padding:var(--y-2) var(--y-15) var(--y)}
+  .s-logo{width:170px}
+  .p-inhalt{max-width:calc(1100px + 2 * var(--raum))}
+}

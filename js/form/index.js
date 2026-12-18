@@ -12,6 +12,7 @@ import { el } from './dom.js';
 import { baueEinweisung } from './einweisung.js';
 import { gibFotoUrlsFrei } from './fotos.js';
 import { baueMaengel } from './maengel.js';
+import { pruefHinweise } from '../versand.js';
 import { baueRahmen } from './rahmen.js';
 import { baueKontakte, baueStanddaten } from './standdaten.js';
 import { baueUnterschriften } from './unterschriften.js';
@@ -242,6 +243,7 @@ export async function mountFormular(host, opts = {}) {
       autosave.geaendert(ctx.protokoll);
       versand.geaendert();
       rahmen.aktualisiere();
+      aktualisiereTitelHinweise();
       return true;
     },
     letzterInhalt: hatUnterschrift(protokoll) ? inhaltsAbdruck(protokoll) : null,
@@ -252,6 +254,7 @@ export async function mountFormular(host, opts = {}) {
       ctx.pads.forEach((pad) => pad.setzeSchreibschutz(!an));
       speichern.disabled = !an;
       leeren.disabled = !an;
+      if (titelAbschliessen) titelAbschliessen.disabled = !an;
       rahmen.setzeBearbeitbar(an);
     },
     // Das Formular neu aufbauen (nach dem Abschliessen schreibgeschützt). Hat der Nutzer das Formular inzwischen
@@ -281,6 +284,11 @@ export async function mountFormular(host, opts = {}) {
 
   const sektionen = [];
   const sektionsHost = el('fieldset', { class: 'sektionen' });
+  let titelHinweise = null;
+  let titelAbschliessen = null;
+  const aktualisiereTitelHinweise = () => {
+    if (titelHinweise) titelHinweise.textContent = pruefHinweise(ctx.protokoll).join(' ');
+  };
   function zeichneAlles() {
     ctx.neuzeichnen = true;
     try {
@@ -300,7 +308,17 @@ export async function mountFormular(host, opts = {}) {
     for (const a of ABSCHNITTE) {
       const kopf = el('h2', { role: 'button', tabindex: '0', 'aria-expanded': 'true' }, el('span', { class: 'num', text: a.nr }), a.titel, el('span', { class: 'chev' }));
       const inhalt = el('div', { class: 'inhalt' }, ...[BAUER[a.id](ctx)].flat());
-      const sektion = el('section', { id: a.id, class: MIT_KARTE.has(a.id) ? 'mit-karte' : undefined }, kopf, inhalt);
+      // Ab 900 px steht «Protokoll abschliessen» in der Titelzeile von Abschnitt 09, davor die Prüfhinweise (Spec 5.10)
+      let titelAktion = null;
+      if (a.id === 'unterschriften' && !nurLesen) {
+        titelHinweise = el('p', { id: 'titel-hinweise', class: 'titel-hinweise' });
+        titelAbschliessen = el('button', { type: 'button', id: 'abschliessen-titel', class: 'primary', text: APP_TEXTE.knopfAbschliessen });
+        titelAbschliessen.disabled = sektionsHost.disabled;
+        titelAbschliessen.addEventListener('click', () => abschliessenVomRand(true));
+        titelAktion = el('div', { class: 'titel-aktion' }, titelHinweise, titelAbschliessen);
+        aktualisiereTitelHinweise();
+      }
+      const sektion = el('section', { id: a.id, class: MIT_KARTE.has(a.id) ? 'mit-karte' : undefined }, kopf, titelAktion, inhalt);
       const umschalten = () => kopf.setAttribute('aria-expanded', String(!sektion.classList.toggle('collapsed')));
       kopf.addEventListener('click', umschalten);
       kopf.addEventListener('keydown', (e) => {
@@ -373,6 +391,15 @@ export async function mountFormular(host, opts = {}) {
     sektion.classList.remove('collapsed');
     sektion.querySelector('h2')?.setAttribute('aria-expanded', 'true');
   };
+  // Abschliessen aus Fussleiste oder Titelzeile: Die Meldungen (Fotos laufen noch, Speichern fehlgeschlagen) stehen im Block
+  // «PDF und Versand» und werden in den Blick geholt.
+  async function abschliessenVomRand(vonTitel = false) {
+    await versand.abschliessen();
+    if (ctx.beendet || !wurzel.isConnected) return;
+    const meldung = document.getElementById('pdf-fehler');
+    if (meldung && !meldung.hidden) meldung.scrollIntoView({ block: 'nearest' });
+    document.getElementById(vonTitel === true ? 'abschliessen-titel' : 'fuss-abschliessen')?.focus({ preventScroll: true });
+  }
   const rahmen = baueRahmen({
     abschnitte: ABSCHNITTE,
     protokoll: () => ctx.protokoll,
@@ -391,20 +418,14 @@ export async function mountFormular(host, opts = {}) {
         klappeAuf(document.getElementById('maengel')); // ein zugeklappter Abschnitt zeigt den neuen Mangel sonst nicht
         ctx.neuerMangel();
       },
-      abschliessen: async () => {
-        await versand.abschliessen();
-        // Die Meldungen (Fotos laufen noch, Speichern fehlgeschlagen) stehen im Block «PDF und Versand»: in den Blick holen
-        if (ctx.beendet || !wurzel.isConnected) return;
-        const meldung = document.getElementById('pdf-fehler');
-        if (meldung && !meldung.hidden) meldung.scrollIntoView({ block: 'nearest' });
-        document.getElementById('fuss-abschliessen')?.focus({ preventScroll: true });
-      },
+      abschliessen: () => abschliessenVomRand(false),
     },
   });
 
   const wurzel = el(
     'div',
     { id: 'protokoll-formular', class: 'formular' },
+    rahmen.seitenleiste,
     rahmen.oben,
     el(
       'div',
