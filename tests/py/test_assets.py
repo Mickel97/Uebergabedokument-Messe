@@ -116,3 +116,15 @@ def test_fonts_css_nur_relative_pfade():
     assert len(urls) == 3
     for u in urls:
         assert (ROOT / "css" / u).resolve().exists(), u
+
+
+def test_konturen_fuer_die_seitenleiste():
+    """CI-Redesign Phase C: Kontur auf rund 1200 px Breite verkleinert (Spec 9), schwarze Linien mit 25 % Deckkraft auf transparent."""
+    bild = Image.open(IMG / "konturen.png")
+    assert bild.mode == "RGBA" and bild.width == 1200
+    assert abs(bild.height / bild.width - 3531 / 2504) < 0.002, "Seitenverhältnis verzerrt"
+    assert (IMG / "konturen.png").stat().st_size < 100 * 1024
+    alpha_max = bild.getchannel("A").getextrema()[1]
+    assert 60 <= alpha_max <= 100, f"Linien sollen rund 25 % Deckkraft haben, höchste Deckkraft {alpha_max}"
+    dunkel = [px for px in bild.getdata() if px[3] > 20]
+    assert dunkel and all(max(px[:3]) < 40 for px in dunkel), "Linien müssen schwarz sein"

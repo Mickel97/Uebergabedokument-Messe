@@ -18,34 +18,41 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/form.css">
 <link rel="stylesheet" href="css/rahmen.css">
+<link rel="stylesheet" href="css/seitenleiste.css">
 </head>
 <body>
-<header class="kopf">
-  <div class="kopf-innen">
-    <span class="bogen" aria-hidden="true"></span>
-    <div class="kopf-zeile">
-      <img class="logo" src="assets/img/logo-weiss.png" alt="EVENOMENT" width="1500" height="417">
-      <button type="button" id="menuKnopf" class="auf-dunkel" aria-expanded="false" aria-controls="menu">Menü</button>
+<div class="seitenleiste">
+  <span class="deko-kreis" aria-hidden="true"></span>
+  <img class="kontur" src="assets/img/konturen.png" alt="" aria-hidden="true" width="1200" height="1692" loading="lazy" decoding="async">
+  <header class="kopf">
+    <div class="kopf-innen">
+      <span class="bogen" aria-hidden="true"></span>
+      <div class="kopf-zeile">
+        <img class="logo" src="assets/img/logo-weiss.png" alt="EVENOMENT" width="1500" height="417">
+        <button type="button" id="menuKnopf" class="auf-dunkel" aria-expanded="false" aria-controls="menu">Menü</button>
+      </div>
+      <h1 id="kopfTitel" class="kopf-titel" hidden></h1>
     </div>
-    <h1 id="kopfTitel" class="kopf-titel" hidden></h1>
+  </header>
+  <nav id="menu" class="menue" aria-label="Hauptmenü" hidden>
+    <button type="button" data-route="start">Startseite</button>
+    <button type="button" data-route="protokolle">Meine Protokolle</button>
+    <button type="button" data-route="neu">Neues Protokoll</button>
+    <button type="button" data-route="vorlage">Leere Druckvorlage</button>
+    <p class="info">Version <span id="version"></span></p>
+  </nav>
+</div>
+<div class="spalte">
+  <div id="hinweis" class="installhinweis" hidden>
+    <p id="hinweisText"></p>
+    <button type="button" id="hinweisSchliessen">Verstanden</button>
   </div>
-</header>
-<nav id="menu" class="menue" aria-label="Hauptmenü" hidden>
-  <button type="button" data-route="start">Startseite</button>
-  <button type="button" data-route="protokolle">Meine Protokolle</button>
-  <button type="button" data-route="neu">Neues Protokoll</button>
-  <button type="button" data-route="vorlage">Leere Druckvorlage</button>
-  <p class="info">Version <span id="version"></span></p>
-</nav>
-<div id="hinweis" class="installhinweis" hidden>
-  <p id="hinweisText"></p>
-  <button type="button" id="hinweisSchliessen">Verstanden</button>
+  <div id="updateHinweis" class="installhinweis" role="status" hidden>
+    <p>Neue Version verfügbar</p>
+    <button type="button" id="updateKnopf" class="primary">Neu laden</button>
+  </div>
+  <main id="app"></main>
 </div>
-<div id="updateHinweis" class="installhinweis" role="status" hidden>
-  <p>Neue Version verfügbar</p>
-  <button type="button" id="updateKnopf" class="primary">Neu laden</button>
-</div>
-<main id="app"></main>
 <script type="module">
 import { start } from './js/app.js';
 start();

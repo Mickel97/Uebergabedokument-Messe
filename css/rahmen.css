@@ -3,7 +3,7 @@
 
 /* Der Kopf der Hülle und ihr Menü entfallen im Protokoll, schon während es lädt und nach dem Abschliessen. Fehlerseiten (ein .blatt
    direkt in #app, ohne Protokoll-Kopf) behalten ihn, sonst gäbe es in der installierten App keinen Weg zurück. */
-body:is([data-ansicht="protokoll"],[data-ansicht="neu"]):not(:has(#app > .blatt)) :is(.kopf,#menu){display:none}
+body:is([data-ansicht="protokoll"],[data-ansicht="neu"]):not(:has(#app > .blatt)) :is(.kopf,#menu,.seitenleiste){display:none}
 body:has(.protokoll-kopf) main{padding:0}
 body:has(.protokoll-kopf){padding-bottom:0}
 

@@ -39,7 +39,7 @@ module.exports = {
     for (const [hash, titel] of [['start', 'Standübergabeprotokoll'], ['protokolle', 'Meine Protokolle'], ['vorlage', 'Leere Druckvorlage']]) {
       await page.goto(`${baseUrl}#${hash}`);
       await page.waitForFunction((t) => document.querySelector('#kopfTitel').textContent === t, titel);
-      assert.equal(await page.locator('h1').count(), 1, `${hash}: genau eine Überschrift erster Ebene`);
+      assert.equal(await page.locator('h1:visible').count(), 1, `${hash}: genau eine Überschrift erster Ebene`);
       assert.equal(await page.locator('#kopfTitel').isVisible(), true);
       assert.equal(await stil(page, '#kopfTitel', 'color'), 'rgb(231, 230, 230)');
       assert.ok(Number.parseFloat(await stil(page, '#kopfTitel', 'fontSize')) <= 24.01, `${hash}: Titel grösser als 24 px`);
@@ -257,13 +257,13 @@ module.exports = {
     assert.equal(abstaende.karten, '10px');
     await context.close();
 
-    // ---- (e) Breite 1200: Block «Leere Druckvorlage» in der Liste, Kopf bleibt dunkel (Seitenleiste folgt in Phase C), kein waagrechtes Scrollen
+    // ---- (e) Breite 1200: Block «Leere Druckvorlage» in der Liste, Seitenleiste dunkel, kein waagrechtes Scrollen
     ({ context, page } = await neueSeite(browser, 1200, 900));
     await page.goto(`${baseUrl}#protokolle`);
     await page.getByRole('heading', { name: 'Meine Protokolle' }).waitFor();
     assert.equal(await page.locator('.liste-vorlage').isVisible(), true);
-    assert.equal(await stil(page, '.kopf', 'backgroundColor'), 'rgb(16, 16, 17)');
-    assert.equal(await page.locator('.bogen').isVisible(), false, 'Bogen schwebt im breiten Kopf (die Seitenleiste folgt in Phase C)');
+    assert.equal(await stil(page, '.seitenleiste', 'backgroundColor'), 'rgb(16, 16, 17)'); // ab 900 px trägt die Seitenleiste das Schwarz (Phase C)
+    assert.equal(await page.locator('.bogen').isVisible(), false, 'Bogen schwebt im breiten Kopf (ab 900 px gibt es die Seitenleiste)');
     const hoehen = await page.evaluate(() => ['#neues-protokoll', '#protokoll-laden'].map((s) => document.querySelector(s).getBoundingClientRect().height));
     assert.deepEqual(hoehen, [44, 44], `Knöpfe der Aktionszeile gleich hoch: ${hoehen}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

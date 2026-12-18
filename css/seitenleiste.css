@@ -1,0 +1,40 @@
+/* Breite Bildschirme (CI-Redesign Phase C): ab 900 px steht links eine feste Seitenleiste und ersetzt den Kopf, ab 1200 px ist sie
+   breiter. Darunter sind .seitenleiste und .spalte nur Hüllen (display: contents), alles bleibt wie in Phase A und B. */
+:root{--sb:240px; --raum:30px}
+@media (min-width:1200px){:root{--sb:280px; --raum:40px}}
+
+.seitenleiste,.spalte{display:contents}
+.deko-kreis,.kontur,.seitentitel,.seitentitel-sub{display:none}
+
+@media (min-width:900px){
+  /* Seitenleiste: Logo, Einträge, unten die Version auf dem Bogen. Der Kreis (Durchmesser 460) ragt links über den Rand und unten
+     unter die Kante, die Kontur liegt darüber (Spec 5.4). */
+  .seitenleiste{position:fixed; top:0; bottom:0; left:0; z-index:10; width:var(--sb); display:flex; flex-direction:column; overflow-x:hidden; overflow-y:auto; background:var(--schwarz); color:var(--weiss)}
+  .deko-kreis{display:block; position:absolute; left:-170px; bottom:-340px; width:460px; height:460px; border-radius:50%; background:var(--lila); pointer-events:none}
+  .kontur{display:block; position:absolute; left:-150px; top:calc(100% - 240px); width:900px; height:auto; filter:invert(1); pointer-events:none}
+  .seitenleiste > .kopf,.seitenleiste > .menue{position:relative}
+  .kopf{overflow:visible; background:transparent}
+  .kopf-innen{padding:30px var(--y) var(--y); gap:0}
+  .kopf-zeile{justify-content:flex-start}
+  .logo{width:150px}
+  .bogen,#menuKnopf,.kopf-titel{display:none}
+  .menue,.menue[hidden]{display:flex; flex-direction:column; flex-wrap:nowrap; flex:1 1 auto; gap:0; padding:0 0 var(--y); background:transparent}
+  .menue button{width:100%; min-height:48px; padding:10px var(--y); border:0; background:transparent; color:var(--weiss); text-align:left; font-weight:400}
+  .menue button[aria-current="page"]{background:var(--lila); font-weight:700}
+  .menue .info{position:relative; margin:auto 0 0; padding:var(--y) var(--y) 0; flex-basis:auto; font-size:12.8px; line-height:1.2; color:var(--weiss)}
+
+  /* Inhalt rechts daneben, Titel gross (Headline 40 px) */
+  .spalte{display:block; margin-left:var(--sb); min-width:0}
+  main{max-width:calc(880px + 2 * var(--raum)); padding:var(--raum)}
+  .installhinweis{padding-left:var(--raum); padding-right:var(--raum)}
+  .seitentitel{display:block; margin:0 0 var(--y-halb); font-size:2.5rem; line-height:1.1; letter-spacing:.02em; word-spacing:0}
+  .seitentitel-sub{display:block; margin:0 0 var(--y); color:var(--text-2)}
+  .seitentitel:has(+ :not(.seitentitel-sub)){margin-bottom:var(--y)}
+}
+@media (min-width:1200px){
+  .kopf-innen{padding:var(--y-2) var(--y-15) var(--y-15)}
+  .logo{width:170px}
+  .menue button{padding-left:var(--y-15); padding-right:var(--y-15)}
+  .menue .info{padding-left:var(--y-15); padding-right:var(--y-15)}
+  main{max-width:calc(1100px + 2 * var(--raum))}
+}

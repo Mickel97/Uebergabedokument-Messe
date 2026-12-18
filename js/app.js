@@ -142,6 +142,8 @@ const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderP
 
 // Titel im dunklen Kopf je Ansicht. Das Protokoll trägt seinen Titel selbst im Formular.
 const ROUTENTITEL = { start: TEXTE.titel, protokolle: APP_TEXTE.listeTitel, vorlage: APP_TEXTE.knopfVorlage };
+// Ab 900 px steht der Titel gross in der Inhaltsspalte (ein zweites h1, je Breite ist genau eines sichtbar), in der Liste mit Untertitel
+const ROUTENUNTERTITEL = { protokolle: TEXTE.untertitel };
 
 let routenNr = 0;
 function route() {
@@ -159,7 +161,16 @@ function route() {
   $('#menu').hidden = true;
   $('#menuKnopf').setAttribute('aria-expanded', 'false');
   document.body.dataset.ansicht = aktiv;
+  // Die Seitenleiste zeigt, wo man ist
+  document.querySelectorAll('#menu [data-route]').forEach((knopf) => {
+    if (knopf.dataset.route === aktiv) knopf.setAttribute('aria-current', 'page');
+    else knopf.removeAttribute('aria-current');
+  });
   host.replaceChildren();
+  if (text) {
+    host.append(element('h1', text, 'seitentitel'));
+    if (ROUTENUNTERTITEL[aktiv]) host.append(element('p', ROUTENUNTERTITEL[aktiv], 'seitentitel-sub'));
+  }
   ROUTEN[aktiv](host, rest.join('/'), () => mein === routenNr);
 }
 

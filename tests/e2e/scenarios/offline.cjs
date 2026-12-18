@@ -22,8 +22,8 @@ module.exports = {
       assert.ok(netzWeg, 'Offline-Modus greift nicht, Test wäre ohne Aussage');
 
       await page.reload();
-      await page.waitForSelector('h1');
-      assert.equal((await page.textContent('h1')).trim(), 'Standübergabeprotokoll');
+      await page.waitForSelector('h1:visible');
+      assert.equal((await page.locator('h1:visible').textContent()).trim(), 'Standübergabeprotokoll');
 
       const logo = await page.evaluate(async () => {
         const r = await fetch('assets/img/logo.png');
@@ -42,8 +42,8 @@ module.exports = {
 
       // Start vom Home-Bildschirm mit Zusatz in der Adresse: fällt auf index.html zurück.
       await page.goto(baseUrl + '?quelle=homescreen');
-      await page.waitForSelector('h1');
-      assert.equal((await page.textContent('h1')).trim(), 'Standübergabeprotokoll');
+      await page.waitForSelector('h1:visible');
+      assert.equal((await page.locator('h1:visible').textContent()).trim(), 'Standübergabeprotokoll');
     } finally {
       await context.close();
     }
