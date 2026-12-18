@@ -156,6 +156,8 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .vorlage .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .vorlage .status{margin:6px 0; font-size:14px; min-height:0}
 .verantw-pdf{margin:4px 0 0; font-size:13px; min-height:0}
+.handwahl .handeingabe{margin-top:6px}
+.handwahl .handeingabe[hidden]{display:none}
 .verantw-pdf[hidden]{display:none}
 .pdfkarte[data-veraltet="true"]{border-left-color:var(--schwarz)}
 .pdfkarte[data-veraltet="true"] #pdf-info,.pdfkarte[data-veraltet="true"] #pdf-name{opacity:.55}

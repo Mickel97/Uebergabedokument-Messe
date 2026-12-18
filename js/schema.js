@@ -904,5 +904,7 @@ export const APP_TEXTE = {
   "vorlageHinweis": "Leeres Protokoll zum Ausdrucken und Ausfüllen von Hand. Es entsteht auf diesem Gerät und braucht kein Netz.",
   "vorlageFehler": "Die Druckvorlage konnte nicht erstellt werden. {grund}",
   "vorlageBereit": "Die Druckvorlage wurde erstellt.",
-  "verantwortlichImPdf": "Im PDF steht: {wert}"
+  "verantwortlichImPdf": "Im PDF steht: {wert}",
+  "optionAndere": "Andere, von Hand eintragen",
+  "handEingabeFuer": "{feld}, von Hand eintragen"
 };

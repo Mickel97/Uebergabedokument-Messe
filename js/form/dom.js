@@ -1,6 +1,6 @@
 // Bausteine des Formulars: Elemente erzeugen, Felder mit Beschriftung, Eingaben binden.
 // Eingaben werden nie neu gezeichnet, solange jemand tippt (sonst springt der Cursor).
-import { FELDER } from '../schema.js';
+import { APP_TEXTE, FELDER } from '../schema.js';
 import { setzeFeld } from '../protokoll.js';
 
 export function el(tag, eigenschaften = {}, ...kinder) {
@@ -49,13 +49,13 @@ export function tastaturAttribute(schluessel, tag) {
 
 // Wert aus der Eingabe übernehmen. Auch während einer Komposition (Gboard, Wortvorschläge) wird der Stand vorgemerkt:
 // Speichern zeichnet nichts neu und stört die Eingabe nicht, ein Verlassen mitten im Wort verliert so nichts.
-export function bindeEingabe(ctx, eingabe, schreibe) {
+export function bindeEingabe(ctx, eingabe, schreibe, lies = () => eingabe.value) {
   // Ein Feld, das nicht mehr im Dokument steht (neu gezeichnet, zum Beispiel nach abgebrochener Rückfrage zu den
   // Unterschriften), schreibt nichts mehr in das Protokoll.
   const uebernehmen = () => {
     // Während des Neuzeichnens löst der Browser auf dem entfernten Feld noch «change» aus: das darf nichts schreiben
     if (!eingabe.isConnected || ctx.neuzeichnen) return false;
-    schreibe(eingabe.value);
+    schreibe(lies());
     return true;
   };
   for (const ereignis of ['input', 'compositionend', 'change']) {
@@ -63,6 +63,39 @@ export function bindeEingabe(ctx, eingabe, schreibe) {
       if (uebernehmen()) ctx.aenderung();
     });
   }
+}
+
+// Wert der Auswahl «Andere», die ein Textfeld zum Eintragen von Hand öffnet. Wird nie gespeichert.
+export const ANDERE = '__andere__';
+
+// Auswahlfeld, das sich auch von Hand ausfüllen lässt: die Werte der Liste, dazu «Andere, von Hand eintragen» mit einem
+// Textfeld. Gespeichert wird immer der Text selbst (ein Wert der Liste oder das, was von Hand steht). Ein gespeicherter Wert,
+// der nicht in der Liste steht, erscheint beim Öffnen als «Andere» mit seinem Text.
+// optionen: [[wert, anzeige], ...]. Gibt {wurzel, auswahl, text} zurück: auswahl behält Kennung und Attribute des Auswahlfeldes.
+export function auswahlMitHandeingabe(ctx, { id, optionen, aktuell, beschriftung, schreibe, auswahlAttribute = {}, textAttribute = {} }) {
+  const bekannt = new Set(optionen.map(([wert]) => wert));
+  const vonHand = typeof aktuell === 'string' && aktuell !== '' && !bekannt.has(aktuell);
+  const auswahl = el('select', { id, ...auswahlAttribute }, ...optionen.map(([wert, anzeige]) => el('option', { value: wert, text: anzeige })), el('option', { value: ANDERE, text: APP_TEXTE.optionAndere }));
+  const text = el('input', {
+    type: 'text',
+    id: `${id}-text`,
+    class: 'handeingabe',
+    autocomplete: 'off',
+    enterkeyhint: 'done',
+    'aria-label': APP_TEXTE.handEingabeFuer.replace('{feld}', beschriftung),
+    ...textAttribute,
+  });
+  auswahl.value = vonHand ? ANDERE : (aktuell ?? '');
+  text.value = vonHand ? aktuell : '';
+  text.hidden = auswahl.value !== ANDERE;
+  auswahl.addEventListener('change', () => {
+    text.hidden = auswahl.value !== ANDERE;
+    if (!text.hidden && ctx.neuzeichnen !== true) text.focus();
+  });
+  const lies = () => (auswahl.value === ANDERE ? text.value : auswahl.value);
+  bindeEingabe(ctx, auswahl, schreibe, lies);
+  bindeEingabe(ctx, text, schreibe, lies);
+  return { wurzel: el('div', { class: 'handwahl' }, auswahl, text), auswahl, text };
 }
 
 export function autoWachsen(textarea) {
@@ -76,8 +109,18 @@ export function feldBlock(ctx, schluessel, spanne = 12) {
   const id = `f-${schluessel}`;
   let steuerelement;
   if (def.typ === 'select') {
-    steuerelement = el('select', { id, ...tastaturAttribute(schluessel, 'select') });
-    steuerelement.append(el('option', { value: '' }), ...(def.optionen ?? []).map((o) => el('option', { value: o, text: o })));
+    // Auswahl, die sich auch von Hand ausfüllen lässt
+    const { wurzel, auswahl } = auswahlMitHandeingabe(ctx, {
+      id,
+      optionen: [['', ''], ...(def.optionen ?? []).map((o) => [o, o])],
+      aktuell: ctx.protokoll.fields[schluessel] ?? '',
+      beschriftung: def.label,
+      schreibe: (wert) => setzeFeld(ctx.protokoll, schluessel, wert),
+      auswahlAttribute: tastaturAttribute(schluessel, 'select'),
+      textAttribute: { ...tastaturAttribute(schluessel, 'input'), enterkeyhint: 'done' },
+    });
+    auswahl.dataset.k = schluessel;
+    return el('div', { class: `f c${spanne}${def.intern ? ' intern' : ''}` }, el('label', { for: id, text: def.label }), wurzel);
   } else if (def.typ === 'textarea') {
     steuerelement = el('textarea', { id, ...tastaturAttribute(schluessel, 'textarea') });
   } else {

@@ -10,6 +10,7 @@ const ERWARTET = [
   'Michael Leu, 079 333 21 16', 'Dominic Zajmalowski, 079 887 00 61', 'Joel Seidel, 079 922 70 54', 'Patric Walther, 079 881 08 91',
   'Thomas Graber, 079 920 06 80', 'Patrick Britt, 079 859 56 75', 'Stefan Rutishauser', 'Yannic Walther, 079 917 71 58', 'Benjamin Lauper, 079 608 54 53',
   'Subunternehmer EVENOMENT', 'Vom Kunden bestimmter Lieferant (AGB 6.5)', 'Kunde', 'Messeplatz',
+  '__andere__', // «Andere, von Hand eintragen»: öffnet ein Textfeld, wird nie gespeichert
 ];
 
 module.exports = {

@@ -80,7 +80,7 @@ module.exports = {
     await page.getByLabel('Messe / Veranstaltung').fill('Probemesse 2027');
     await page.getByLabel('Halle', { exact: true }).fill('5');
     await page.getByLabel('Standnummer').fill('C 117');
-    await page.getByLabel('Standtyp').selectOption('Eckstand');
+    await page.getByLabel('Standtyp', { exact: true }).selectOption('Eckstand');
     await page.getByLabel('Datum Übergabe', { exact: true }).fill('2026-12-17');
     await page.getByLabel('Uhrzeit Übergabe', { exact: true }).fill('09:30');
     await page.getByLabel('Firma', { exact: true }).first().fill('Muster AG');
@@ -138,7 +138,7 @@ module.exports = {
       }
       await oeffne(page, baseUrl);
       assert.equal(await page.getByLabel('Messe / Veranstaltung').inputValue(), 'Probemesse 2027');
-      assert.equal(await page.getByLabel('Standtyp').inputValue(), 'Eckstand');
+      assert.equal(await page.getByLabel('Standtyp', { exact: true }).inputValue(), 'Eckstand');
       assert.equal(await page.getByLabel('Datum Übergabe', { exact: true }).inputValue(), '2026-12-17');
       assert.equal(await page.getByLabel('Notfallnummer während der Messe').inputValue(), '+41 79 000 00 00');
       const ga = await gewerkOeffnen(page, 'A');

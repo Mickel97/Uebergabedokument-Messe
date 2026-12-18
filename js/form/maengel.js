@@ -4,7 +4,7 @@ import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PERSONEN_EVENOMENT, PRIORITAETEN, TE
 import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { formatBytes } from '../format.js';
 import { entferneZeile, fotoUebersicht, fuegeZeileHinzu, setzeZeile } from '../protokoll.js';
-import { bindeEingabe, el } from './dom.js';
+import { auswahlMitHandeingabe, bindeEingabe, el } from './dom.js';
 import { baueFotos, gibFotoUrlsFrei } from './fotos.js';
 
 function legende() {
@@ -19,29 +19,41 @@ function legende() {
 function feld(ctx, m, schluessel, spanne, art) {
   const id = `m-${m.id}-${schluessel}`;
   const etikett = el('label', { for: id, text: MANGEL_FELDER[schluessel] });
-  let eingabe;
+  const schreibe = (wert) => setzeZeile(ctx.protokoll, 'maengel', m.id, schluessel, wert);
   if (art === 'select') {
+    // Auswahl, die sich auch von Hand ausfüllen lässt (Gewerk, Verantwortlich)
     const optionen = schluessel === 'gewerk' ? [['', ''], ...GEWERKE.map((g) => [g.code, `${g.code} ${g.titel}`])] : verantwortlichOptionen().map((v) => [v, v]);
-    eingabe = el('select', { id, 'data-feld': schluessel }, ...optionen.map(([w, t]) => el('option', { value: w, text: t })));
-  } else if (art === 'textarea') {
+    const { wurzel, auswahl } = auswahlMitHandeingabe(ctx, {
+      id,
+      optionen,
+      aktuell: m[schluessel] ?? '',
+      beschriftung: MANGEL_FELDER[schluessel],
+      schreibe,
+      auswahlAttribute: { 'data-feld': schluessel },
+      textAttribute: { 'data-feld': `${schluessel}-text`, autocapitalize: 'sentences' },
+    });
+    if (schluessel !== 'verantw') return el('div', { class: `f c${spanne}` }, etikett, wurzel);
+    // Eine Person mit Mobilnummer: Das schmale Auswahlfeld zeigt die Nummer auf dem Telefon nicht immer ganz, darum steht
+    // der Wert, der ins PDF kommt, darunter.
+    const imPdf = el('p', { class: 'status verantw-pdf', role: 'status' });
+    const zeigeImPdf = () => {
+      const person = PERSONEN_EVENOMENT.map(personAnzeige).includes(m.verantw);
+      imPdf.textContent = person ? APP_TEXTE.verantwortlichImPdf.replace('{wert}', m.verantw) : '';
+      imPdf.hidden = !person;
+    };
+    auswahl.addEventListener('change', zeigeImPdf);
+    zeigeImPdf();
+    return el('div', { class: `f c${spanne}` }, etikett, wurzel, imPdf);
+  }
+  let eingabe;
+  if (art === 'textarea') {
     eingabe = el('textarea', { id, 'data-feld': schluessel, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'enter' });
   } else {
     eingabe = el('input', { id, type: 'text', 'data-feld': schluessel, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'next' });
   }
   eingabe.value = m[schluessel] ?? '';
-  bindeEingabe(ctx, eingabe, (wert) => setzeZeile(ctx.protokoll, 'maengel', m.id, schluessel, wert));
-  if (schluessel !== 'verantw') return el('div', { class: `f c${spanne}` }, etikett, eingabe);
-  // Eine Person mit Mobilnummer: Das schmale Auswahlfeld zeigt die Nummer auf dem Telefon nicht immer ganz, darum steht
-  // der Wert, der ins PDF kommt, darunter.
-  const imPdf = el('p', { class: 'status verantw-pdf', role: 'status' });
-  const zeigeImPdf = () => {
-    const person = PERSONEN_EVENOMENT.map(personAnzeige).includes(eingabe.value);
-    imPdf.textContent = person ? APP_TEXTE.verantwortlichImPdf.replace('{wert}', eingabe.value) : '';
-    imPdf.hidden = !person;
-  };
-  eingabe.addEventListener('change', zeigeImPdf);
-  zeigeImPdf();
-  return el('div', { class: `f c${spanne}` }, etikett, eingabe, imPdf);
+  bindeEingabe(ctx, eingabe, schreibe);
+  return el('div', { class: `f c${spanne}` }, etikett, eingabe);
 }
 
 function karte(ctx, m, nummer, neuZeichnen) {
