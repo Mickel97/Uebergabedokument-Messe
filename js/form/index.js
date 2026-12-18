@@ -34,6 +34,9 @@ function baueSchluesselTabelle(ctx) {
   return baueListe(ctx, { liste: 'keys', felder: ['bez', 'anz', 'bem'], kopf: TEXTE.schluesselSpalten, breiten: ['45%', '15%', null], knopf: TEXTE.knopfSchluessel });
 }
 
+// Abschnitte, deren Felder und Tabellen in einer weissen Karte stehen. Die anderen bestehen aus eigenen Karten (Gewerk, Mangel, Wahlkarte, Unterschriftenfeld).
+const MIT_KARTE = new Set(['standdaten', 'kontakte', 'schluessel', 'unterlagen', 'nachbestellungen']);
+
 let aufraeumen = null;
 let lauf = 0; // zählt die Aufrufe von mountFormular: nach dem Laden gewinnt nur der jüngste
 const uhrzeit = (d) => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
@@ -297,7 +300,7 @@ export async function mountFormular(host, opts = {}) {
     for (const a of ABSCHNITTE) {
       const kopf = el('h2', { role: 'button', tabindex: '0', 'aria-expanded': 'true' }, el('span', { class: 'num', text: a.nr }), a.titel, el('span', { class: 'chev' }));
       const inhalt = el('div', { class: 'inhalt' }, ...[BAUER[a.id](ctx)].flat());
-      const sektion = el('section', { id: a.id }, kopf, inhalt);
+      const sektion = el('section', { id: a.id, class: MIT_KARTE.has(a.id) ? 'mit-karte' : undefined }, kopf, inhalt);
       const umschalten = () => kopf.setAttribute('aria-expanded', String(!sektion.classList.toggle('collapsed')));
       kopf.addEventListener('click', umschalten);
       kopf.addEventListener('keydown', (e) => {

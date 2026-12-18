@@ -8,9 +8,10 @@
 .speicherfehler[hidden]{display:none}
 
 /* Abschnitte im Stil «01 STANDDATEN» */
-.formular section{margin-top:34px; padding-top:14px; border-top:2px solid var(--schwarz); min-width:0}
+.formular section{margin-top:var(--y-15); padding-top:0; border-top:0; min-width:0}
+.formular section.mit-karte > .inhalt,.karte{background:var(--papier); padding:15px}
 .formular section > h2{display:flex; align-items:center; gap:12px; margin-bottom:14px; font-size:21px; color:var(--schwarz); cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
-.formular section > h2 .num{color:var(--lila)}
+.formular section > h2 .num{flex:none; color:var(--lila)}
 .formular h3{font-size:16px; color:var(--lila); letter-spacing:.05em}
 .chev{display:inline-block; flex:none; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); transition:transform .15s; margin:0 4px 4px}
 section > h2 .chev{margin-left:auto}
@@ -46,26 +47,27 @@ table{width:100%; border-collapse:collapse}
 /* Legende und Gewerke */
 .legende{display:flex; flex-wrap:wrap; gap:6px 20px; margin:2px 0 6px; font-size:14px; color:var(--text-2)}
 .legende > span{display:inline-flex; align-items:center; gap:8px}
-.chip{display:inline-block; min-width:56px; text-align:center; font-size:13px; font-weight:700; line-height:1.3; padding:3px 6px; border:1px solid var(--schwarz)}
+.chip{display:inline-block; flex:none; white-space:nowrap; min-width:56px; text-align:center; font-size:13px; font-weight:700; line-height:1.3; padding:3px 6px; border:1px solid var(--schwarz)}
 .chip.ok{background:var(--lila); border-color:var(--lila); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
 .chip.warn{background:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
 .chip.na{background:rgba(16,16,17,.10); color:var(--schwarz)}
-.gewerk{margin-top:10px; border:1px solid var(--schwarz)}
-.gewerk h3{margin:0; min-height:44px; display:flex; align-items:stretch; flex-wrap:wrap; background:var(--schwarz); color:var(--weiss); font-size:16px; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
-.gewerk h3 .code{flex:none; display:flex; align-items:center; justify-content:center; width:44px; min-height:44px; background:var(--lila); color:var(--weiss); letter-spacing:0}
-.gewerk h3 .titel{flex:1 1 140px; min-width:0; align-self:center; padding:9px 12px; line-height:1.3; text-align:left; font:inherit; background:transparent; color:inherit; border:0; text-transform:inherit; letter-spacing:inherit; word-spacing:inherit; -webkit-text-fill-color:inherit}
-.gewerk h3 .cnt{display:block; font-family:Inter,sans-serif; font-weight:400; font-size:13px; color:rgba(231,230,230,.8); text-transform:none; letter-spacing:0; word-spacing:0}
-.gewerk h3 .cnt.m{color:var(--weiss); font-weight:700}
-.gewerk h3 .actions{display:flex; gap:6px; flex:none; align-self:center; padding:6px 0}
-.gewerk h3 .actions button{font-family:Inter,sans-serif; text-transform:none; letter-spacing:0; word-spacing:0; border-width:1px; border-color:rgba(231,230,230,.5); color:var(--weiss); -webkit-text-fill-color:var(--weiss); background:transparent; font-size:14px; padding:4px 10px; min-height:36px}
+.gewerk{margin-top:10px; background:var(--papier); border:0}
+.gewerk h3{margin:0; min-height:54px; display:flex; align-items:stretch; background:var(--schwarz); color:var(--weiss); font-size:16px; line-height:1.2; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
+.gewerk h3 .code{flex:none; display:flex; align-items:center; justify-content:center; width:44px; background:var(--lila); color:var(--weiss); font-size:20px; letter-spacing:0}
+.gewerk h3 .titel{flex:1 1 140px; min-width:0; align-self:center; padding:8px 12px; line-height:1.2; text-align:left; font:inherit; background:transparent; color:inherit; border:0; text-transform:inherit; letter-spacing:inherit; word-spacing:inherit; -webkit-text-fill-color:inherit}
+.gewerk h3 .cnt{display:block; margin-top:2px; font-family:Inter,sans-serif; font-weight:700; font-size:12.8px; line-height:1.2; color:var(--weiss); text-transform:none; letter-spacing:0; word-spacing:0}
+.gewerk h3 .actions{display:none; gap:10px; flex:none; align-self:center; padding:5px 0}
+.gewerk h3 .actions button{font-family:Inter,sans-serif; text-transform:none; letter-spacing:0; word-spacing:0}
 .gewerk h3 .chev{align-self:center; margin:0 16px 4px 12px}
+.alle-zeile{display:flex; gap:10px; padding:10px 15px}
+.gewerk:not(.open) .alle-zeile{display:none}
+@media (min-width:721px){.gewerk h3 .actions{display:flex} .alle-zeile{display:none}}
 .gewerk .body{display:none}
 .gewerk.open .body{display:block}
-.item{display:grid; grid-template-columns:minmax(0,1fr) 240px; gap:8px; align-items:center; padding:7px 12px; border-top:1px solid var(--linie-fein)}
-.item:first-child{border-top:0}
+.item{display:grid; grid-template-columns:minmax(0,1fr) 240px; gap:8px; align-items:center; padding:8px 15px 10px; border-top:1px solid var(--linie)}
 .item .name{min-width:0}
-.seg{display:flex; gap:4px}
-.seg label{flex:1; display:flex; align-items:center; justify-content:center; min-height:40px; text-align:center; font-size:14px; font-weight:700; padding:6px 4px; border:1px solid var(--linie-feld); cursor:pointer; user-select:none; -webkit-user-select:none; background:transparent; color:var(--text-2); -webkit-text-fill-color:var(--text-2); touch-action:manipulation}
+.seg{display:flex; gap:5px}
+.seg label{flex:1; display:flex; align-items:center; justify-content:center; min-height:44px; text-align:center; font-size:14px; font-weight:700; padding:6px 4px; border:1px solid var(--linie-feld); cursor:pointer; user-select:none; -webkit-user-select:none; background:transparent; color:var(--text-2); -webkit-text-fill-color:var(--text-2); touch-action:manipulation}
 .seg input{position:absolute; opacity:0; width:1px; height:1px; pointer-events:none}
 .seg label.on-ok{background:var(--lila); border-color:var(--lila); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
 .seg label.on-warn{background:var(--schwarz); border-color:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
@@ -74,15 +76,15 @@ table{width:100%; border-collapse:collapse}
 .item.extra .name{display:flex; gap:6px; align-items:center}
 .item.extra .name input{min-height:40px; padding:6px 8px}
 .item.extra .name button{flex:none; width:44px; padding:0; font-size:18px; font-weight:400}
-.add-pos{padding:8px 12px; border-top:1px solid var(--linie-fein)}
-.gewerk .note{padding:8px 12px 12px; border-top:1px solid var(--linie-fein)}
+.add-pos{padding:8px 15px; border-top:1px solid var(--linie)}
+.gewerk .note{padding:8px 15px 12px; border-top:1px solid var(--linie)}
 
 /* Mängel */
 .prio-legende{display:grid; gap:5px; margin:2px 0 10px; font-size:14px; color:var(--text-2)}
 .prio-legende > div{display:flex; gap:10px; align-items:baseline}
 .prio-legende .t{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px}
 .pnum{flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; background:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss); font-family:"Reem Kufi",Inter,sans-serif; font-size:13px}
-.mangel{border:1px solid var(--linie); padding:12px 14px; margin-top:12px; min-width:0}
+.mangel{border:0; background:var(--papier); padding:15px; margin-top:10px; min-width:0}
 .mangel .head{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px}
 .mangel .head b{color:var(--lila); font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; word-spacing:.18em}
 .prio{display:flex; gap:16px; min-height:44px; align-items:center}
@@ -94,8 +96,8 @@ table{width:100%; border-collapse:collapse}
 .chk label + label{border-top:1px solid var(--linie-fein)}
 .chk input{margin-top:2px}
 .choice{display:flex; flex-direction:column; gap:8px}
-.choice label{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--linie); cursor:pointer}
-.choice label.sel{border:2px solid var(--lila); padding:11px 13px; background:var(--lila-hell)}
+.choice label{display:flex; gap:12px; align-items:flex-start; padding:15px; border:2px solid var(--papier); background:var(--papier); cursor:pointer}
+.choice label.sel{border-color:var(--lila)}
 .choice input[type=radio]{margin-top:2px}
 .choice input[type=text]{margin-top:6px; width:min(260px,100%)}
 .choice b{display:block; margin-bottom:3px; font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; word-spacing:.18em}
@@ -107,7 +109,7 @@ table{width:100%; border-collapse:collapse}
 
 /* Unterschriften */
 .sig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px}
-.sigbox{border:1px solid var(--linie); padding:14px; min-width:0}
+.sigbox{border:0; background:var(--papier); padding:15px; min-width:0}
 .sigbox h3{margin-bottom:10px}
 canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#fff; display:block}
 .sigbox .row{display:flex; gap:6px; margin-top:8px}
@@ -116,8 +118,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 @media (max-width:720px){
   .formular{padding:16px 12px 24px}
   .c3,.c4,.c6,.c8{grid-column:span 12}
-  .item{grid-template-columns:minmax(0,1fr); gap:4px}
-  .gewerk h3 .actions{order:4; flex-basis:100%; padding:0 12px 10px 56px}
+  .item{grid-template-columns:minmax(0,1fr); gap:8px}
   .sig{grid-template-columns:minmax(0,1fr)}
   .formular section > h2{font-size:19px}
 }
@@ -145,7 +146,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 }
 
 /* Block «PDF und Versand» */
-.versand{margin-top:34px; padding-top:14px; border-top:2px solid var(--schwarz)}
+.versand{margin-top:var(--y-15); padding:15px; border-top:0; background:var(--papier)}
 .versand .versandtitel{margin-bottom:10px; font-size:21px; color:var(--schwarz)}
 .versand .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .versand .status{margin:6px 0; font-size:14px; min-height:0}
@@ -241,5 +242,6 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 @media (max-width:600px){.mangel-dialog .hint{display:none}}
 .mangel-dialog .knopfzeile button{flex:1 1 0; min-width:0; padding-left:8px; padding-right:8px}
 .mangel-dialog .hint{margin:10px 0 0}
-.item .mangelmarke{margin-top:4px; font-size:14px}
+.item .mangelmarke{margin-top:0; font-size:14px}
+.item .mangelmarke button{display:inline-flex; align-items:center; gap:8px}
 .item .mangelmarke:empty{display:none}

@@ -347,6 +347,8 @@ Nachtrag auf Wunsch (18.12.2026): Wählt man in der Checkliste bei einer Positio
 
 Schlusszustand: Alle fünf Phasen sind gebaut. Offen bleiben Entscheide und Prüfungen, die nicht im Code liegen: endgültige Adresse (Entscheid für immer), juristische Gegenlesung der Abnahmetexte, Nachtrag nach dem Abschliessen, allgemeine Fotodokumentation, Geräteprüfung auf iPhone, iPad, Android und Computer.
 
+Nachtrag CI-Redesign (18.12.2026): Die Oberfläche wurde in Phasen auf den dunklen Rahmen mit heller Arbeitsfläche umgestellt (Spec `2026-12-18-ci-redesign-design.md`, Plan `plans/2026-12-18-ci-redesign.md`). Phase A: Kopf, Knöpfe, Felder, Liste. Phase B: Das Protokoll am Handy hat einen klebenden Protokoll-Kopf mit Menü, eine Abschnitts-Leiste mit Blatt «Alle Abschnitte» und eine Fussleiste mit Speicherstatus und einer Aktion zum Abschnitt. «Jetzt speichern» und «Alles zuklappen» stehen seither im Menü des Protokolls (IDs und Beschriftungen unverändert). Daten, PDF und Abläufe sind unverändert.
+
 ## 9. Quellen und Stand
 
 - Legacy-Datei vom 07.10.2026, gelesen am 16.12.2026 (CSS, Markup, JavaScript vollständig). Befunde zu L495, L573, L574, L622, L623, L761 am Code nachgeprüft.

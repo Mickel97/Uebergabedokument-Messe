@@ -1,7 +1,7 @@
 // Abschnitt 03 Checkliste nach Gewerken: dreistufiger Status, Zähler, «Alle i.O.», eigene Positionen, Bemerkung.
 import { APP_TEXTE, GEWERKE, STATUS, TEXTE } from '../schema.js';
 import { entferneExtra, fuegeExtraHinzu, hatMangelZurPosition, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, zaehler } from '../protokoll.js';
-import { bindeEingabe, el } from './dom.js';
+import { bindeEingabe, el, symbol } from './dom.js';
 import { dialogMoeglich, oeffneMangelDialog } from './mangel-dialog.js';
 
 function legende() {
@@ -56,7 +56,7 @@ function aktualisiereMarken(ctx) {
         marke.replaceChildren(APP_TEXTE.mangelZurPositionErfasst);
         continue;
       }
-      const knopf = el('button', { type: 'button', class: 'small', text: APP_TEXTE.knopfMangelZurPosition });
+      const knopf = el('button', { type: 'button', class: 'small primary' }, symbol('plus'), APP_TEXTE.knopfMangelZurPosition);
       knopf.addEventListener('click', () => frageMangel(ctx, g.code, id, extra ? extra.name : g.positionen.find((p) => p.id === id)?.text));
       marke.replaceChildren(knopf);
     }
@@ -67,23 +67,27 @@ function zeichneGewerk(ctx, host, g, fokusId) {
   const offen = ctx.gewerkOffen.has(g.code);
   host.classList.toggle('open', offen);
   const z = zaehler(ctx.protokoll, g.code);
-  const alleOk = el('button', { type: 'button', class: 'small ghost', text: TEXTE.knopfAlleOk });
-  const alleNa = el('button', { type: 'button', class: 'small ghost', text: TEXTE.knopfAlleNa });
-  for (const [knopf, wert] of [[alleOk, 'ok'], [alleNa, 'na']]) {
-    knopf.addEventListener('click', () => {
-      setzeAlle(ctx.protokoll, g.code, wert);
-      ctx.aenderung();
-      zeichneGewerk(ctx, host, g);
+  // «Alle i.O.» und «Alle n.A.» gibt es zweimal: im Kopf (ab 720 px, auf Dunkel) und in einer Zeile unter dem Kopf (darunter,
+  // nur im geöffneten Gewerk). Welcher Satz zu sehen ist, entscheidet CSS, der andere ist display:none.
+  const alleKnoepfe = (klasse) =>
+    [[TEXTE.knopfAlleOk, 'ok'], [TEXTE.knopfAlleNa, 'na']].map(([text, wert]) => {
+      const knopf = el('button', { type: 'button', class: klasse, text });
+      knopf.addEventListener('click', () => {
+        setzeAlle(ctx.protokoll, g.code, wert);
+        ctx.aenderung();
+        zeichneGewerk(ctx, host, g);
+      });
+      return knopf;
     });
-  }
   const kopf = el(
     'h3',
     {},
     el('span', { class: 'code', text: g.code }),
     el('button', { type: 'button', class: 'titel', 'aria-expanded': String(offen) }, g.titel, el('span', { class: `cnt${z.hatMangel ? ' m' : ''}`, text: z.text })),
-    el('span', { class: 'actions' }, alleOk, alleNa),
+    el('span', { class: 'actions' }, ...alleKnoepfe('small auf-dunkel')),
     el('span', { class: 'chev' }),
   );
+  const alleZeile = el('div', { class: 'alle-zeile' }, ...alleKnoepfe('small'));
   kopf.addEventListener('click', (e) => {
     if (e.target.closest('.actions')) return;
     const jetztOffen = host.classList.toggle('open');
@@ -137,13 +141,13 @@ function zeichneGewerk(ctx, host, g, fokusId) {
   bindeEingabe(ctx, bemerkung, (wert) => setzeBemerkung(ctx.protokoll, g.code, wert));
   body.append(el('div', { class: 'note' }, bemerkung));
 
-  host.replaceChildren(kopf, body);
+  host.replaceChildren(kopf, alleZeile, body);
   aktualisiereMarken(ctx);
   if (fokusId) host.querySelector(`.item.extra[data-id="${fokusId}"] input`)?.focus();
 }
 
 export function baueCheckliste(ctx) {
-  const liste = el('div', { id: 'checkliste' });
+  const liste = el('div', { id: 'checkliste-gewerke' });
   ctx.markenAktualisieren = () => aktualisiereMarken(ctx);
   ctx.gewerkHosts = GEWERKE.map((g) => {
     const host = el('div', { class: 'gewerk', dataset: { code: g.code } });

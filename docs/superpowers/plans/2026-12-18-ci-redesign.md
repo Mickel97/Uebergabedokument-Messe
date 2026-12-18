@@ -162,6 +162,18 @@ Stand 18.12.2026, Detailplan nach der Gegenprüfung des Plans (19 Funde, 18 bere
 4. **Sperre und zweites Fenster:** abgeschlossenes oder nur lesbares Protokoll. Erwartet: keine bearbeitenden Knöpfe in Menü und Fussleiste, Marke stimmt.
 5. **Neuzeichnen und Wechsel:** «Formular leeren», abgebrochene Rückfrage zu den Unterschriften, Wechsel zwischen Protokollen, Ladefehler. Erwartet: Leisten, Menü und Variablen auf `html` bleiben richtig und verschwinden beim Verlassen, der Kopf der Hülle ist auf Fehlerseiten da.
 
+### Stand Phase B (18.12.2026)
+
+Umgesetzt wie im Detailplan, mit diesen Abweichungen und Entscheiden (Entscheide 1 bis 12 oben gelten):
+
+- **Gegenprüfung des Plans** (Fable, vier Blickwinkel, 19 plus 10 Funde, am Zwischenstand gemessen): eingearbeitet wurden das eigene Menü im Protokoll statt `#menu` (Fund: Menü hing an einer nie gesetzten Variable und lag bei Bannern falsch), `scroll-margin` an den Zielen statt `scroll-padding` auf `html` (Fund: Fokus auf Knöpfe der Leisten verschob die Seite), Sichtbarkeit des Hüllenkopfs über `data-ansicht` statt über das fertige Formular (Fund: Kopf blitzte beim Laden auf, ein dort geöffnetes Menü blieb stehen), neue Auswertung nach abgebrochener Rückfrage zu den Unterschriften (Fund: Leiste zeigte danach den falschen Abschnitt), Meldungen des Abschliessens aus der Fussleiste werden in den Blick geholt, `versand.abschliessen()` statt eines Namens, der mit `abschluss.js` kollidiert, Leiste fest 93 px hoch, Tastaturregel eng gefasst, Querformat an `orientation` gebunden, weisse Karten auch für «Weitere Vereinbarungen» und «PDF und Versand».
+- **Aktueller Abschnitt:** `aktuellerAbschnitt` (rein, mit Unit-Tests) wertet bei Bildlauf, Grössenänderung und Auf- und Zuklappen aus. Linie = Unterkante der Leisten plus 24 px (grösser als `scroll-margin-top` 10 px). Nach einem Sprung über das Blatt gilt das Ziel, solange nicht gescrollt wird. Seitenende zählt nur bei scrollbarer Seite.
+- **Menü des Protokolls** hängt im Protokoll-Kopf (Tabulator folgt ihm), Esc, Tipp daneben und Tabulator aus dem Menü schliessen es, der Fokus geht beim Öffnen auf den ersten Eintrag und kehrt zum Menü-Symbol zurück. Die vier Einträge der Hülle sind Kopien aus `#menu` in einem `nav` «Hauptmenü».
+- **Fussleiste:** drei Aktionsknöpfe (`#zum-pdf`, `#fuss-mangel`, `#fuss-abschliessen`), genau einer sichtbar. Der lange Starttext «Der Entwurf wird automatisch auf diesem Gerät gespeichert.» braucht neben dem breiten Knopf «+ Mangel erfassen» vier Zeilen (Leiste rund 92 px hoch), nach der ersten Speicherung steht nur noch die Uhrzeit. Der Hinweis nach «Für anderen Kunden» macht die Leiste bis 130 px hoch (bei 320 px bis 150 px).
+- **Kleine Bestandsfehler behoben:** Der Umbruch der Abschnittsnummer («0 / 3») und der Legenden-Marke «Mangel» in schmaler Breite (Ursache `overflow-wrap: anywhere`), die doppelte ID `checkliste` (Abschnitt und inneres Element, das innere heisst jetzt `checkliste-gewerke`).
+- **Tests:** `redesign-b.cjs` neu (Teile a bis o, rund 600 Zeilen), `rahmen.test.js` und `anzeige.test.js` neu, `formular.cjs`, `formular-robust.cjs`, `formular-versand.cjs` öffnen das Menü vor «Alles zuklappen», «Alles aufklappen» und «Jetzt speichern».
+- **Nicht prüfbar in der Sandbox** (Testanleitung für Michi): Tastatur auf iOS und Android, `position: sticky` in der installierten iOS-App, Notch und Home-Indikator auf echten Geräten, Verhalten der Fussleiste beim Wechsel der Adressleiste.
+
 ## Phase C: Breite Bildschirme
 
 Seitenleiste ab 900 px (5.4), Liste als Tabelle mit `gelaende` und `halle` in `uebersicht()` (5.6), Abnahme dreispaltig und Unterschriften nebeneinander (5.10), `konturen.png` auf rund 1200 px Breite verkleinert. Detailplan vor Beginn der Phase.

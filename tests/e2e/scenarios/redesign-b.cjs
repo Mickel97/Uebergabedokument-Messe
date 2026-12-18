@@ -646,5 +646,114 @@ module.exports = {
     assert.deepEqual(await sichtbareFussKnoepfe(page), ['zum-pdf']);
     await context.close();
     await context.close();
+
+    // ==== (k) Arbeitsfläche: grauer Grund, weisse Karten
+    const WEISSKARTE = 'rgb(255, 255, 255)';
+    ({ context, page } = await neueSeite(browser));
+    const idk = await legeAn(page, baseUrl);
+    page.on('dialog', (d) => d.accept()); // das Beispiel ist unterschrieben: jede Änderung fragt nach, hier wird bestätigt
+    await oeffne(page, baseUrl, idk);
+    assert.equal(await stil(page, 'body', 'backgroundColor'), WEISS);
+    assert.equal(await stil(page, '.formular', 'backgroundColor'), 'rgba(0, 0, 0, 0)', 'weisses Blatt um das ganze Formular');
+    assert.equal(await stil(page, '.formular', 'boxShadow'), 'none');
+    assert.equal(Math.round((await box(page, 'section#standdaten')).x), 10, 'Seitenabstand der Karten');
+    for (const sid of ['standdaten', 'kontakte', 'schluessel', 'unterlagen', 'nachbestellungen']) {
+      assert.equal(await page.locator(`section#${sid}.mit-karte`).count(), 1, `${sid} ohne Karte`);
+      assert.equal(await stil(page, `section#${sid} > .inhalt`, 'backgroundColor'), WEISSKARTE, sid);
+      assert.equal(await stil(page, `section#${sid} > .inhalt`, 'paddingLeft'), '15px', sid);
+    }
+    for (const sid of ['checkliste', 'maengel', 'abnahme', 'unterschriften']) assert.equal(await page.locator(`section#${sid}.mit-karte`).count(), 0, `${sid} hat eine Karte um Karten`);
+    assert.equal(await stil(page, 'section#standdaten', 'borderTopWidth'), '0px', 'alter Strich über dem Abschnitt');
+    await page.locator('section#checkliste .gewerk .titel').first().click();
+    for (const sel of ['section#checkliste .gewerk', '.mangel', '.choice label', '.sigbox', '.versand', '#abnahme .karte']) {
+      assert.equal(await stil(page, sel, 'backgroundColor'), WEISSKARTE, `${sel} nicht weiss`);
+      assert.equal(await stil(page, sel, 'borderTopWidth').then((w) => Number.parseFloat(w) <= 2), true, `${sel} mit dickem Rand`);
+    }
+    assert.equal(await stil(page, 'section#checkliste .gewerk', 'borderTopWidth'), '0px', 'Gewerk mit Aussenrahmen');
+    assert.equal(await stil(page, '.mangel', 'borderTopWidth'), '0px');
+    assert.equal(await stil(page, '.sigbox', 'borderTopWidth'), '0px');
+    // Das Auswahlfeld der Abnahme: gewählte Karte lila umrandet, die anderen auf Papier
+    assert.equal(await stil(page, '.choice label.sel', 'borderTopColor'), LILA);
+    assert.equal(await stil(page, '.choice label:not(.sel)', 'borderTopColor'), WEISSKARTE);
+
+    // ==== (l) Gewerk-Kopf
+    const gA = page.locator('.gewerk[data-code="A"]');
+    assert.equal(await gA.locator('h3').evaluate((e) => getComputedStyle(e).backgroundColor), SCHWARZ);
+    assert.ok((await gA.locator('h3').boundingBox()).height >= 54, 'Gewerk-Kopf unter 54 px');
+    assert.equal(Math.round((await gA.locator('.code').boundingBox()).width), 44);
+    assert.equal(await gA.locator('.code').evaluate((e) => getComputedStyle(e).backgroundColor), LILA);
+    assert.equal(await gA.locator('.code').evaluate((e) => getComputedStyle(e).fontSize), '20px');
+    assert.equal(await gA.locator('.cnt').evaluate((e) => getComputedStyle(e).fontWeight), '700');
+    assert.equal(await gA.locator('.cnt').evaluate((e) => getComputedStyle(e).fontSize), '12.8px');
+    assert.equal(await gA.locator('.cnt').evaluate((e) => getComputedStyle(e).color), WEISS);
+
+    // ==== (m) «Alle i.O.» und «Alle n.A.»: unter 720 px eine Zeile im geöffneten Gewerk, ab 720 px im Kopf
+    const alleKnoepfe = (g) => g.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => /^Alle (i\.O\.|n\.A\.)$/.test(b.textContent.trim())).map((b) => ({ t: b.textContent.trim(), sichtbar: b.offsetParent !== null, inKopf: Boolean(b.closest('h3')), h: b.getBoundingClientRect().height })));
+    let alle = await alleKnoepfe(gA);
+    assert.equal(alle.length, 4, 'zwei Sätze «Alle»-Knöpfe');
+    assert.deepEqual(alle.filter((b) => b.sichtbar).map((b) => [b.t, b.inKopf]), [['Alle i.O.', false], ['Alle n.A.', false]], 'unter 720 px stehen sie in der Zeile unter dem Kopf');
+    assert.ok(alle.filter((b) => b.sichtbar).every((b) => b.h >= 44), 'Alle-Knöpfe unter 44 px');
+    assert.equal(await gA.getByRole('button', { name: 'Alle i.O.' }).count(), 1, 'Alle i.O. doppelt in der Tab-Reihenfolge');
+    await gA.getByRole('button', { name: 'Alle i.O.' }).click();
+    assert.equal(await gA.evaluate((e) => e.classList.contains('open')), true, 'Gewerk klappt beim Tipp auf «Alle i.O.» zu');
+    await warte(page, () => /^(\d+)\/\1\b/.test(document.querySelector('.gewerk[data-code="A"] .cnt').textContent)); // alle Positionen gesetzt
+    // Geschlossenes Gewerk: die Zeile ist weg
+    await gA.locator('.titel').click();
+    assert.equal((await alleKnoepfe(gA)).filter((b) => b.sichtbar).length, 0, 'Alle-Knöpfe im geschlossenen Gewerk');
+    await gA.locator('.titel').click();
+    await page.setViewportSize({ width: 800, height: 1000 });
+    alle = await alleKnoepfe(gA);
+    assert.deepEqual(alle.filter((b) => b.sichtbar).map((b) => [b.t, b.inKopf]), [['Alle i.O.', true], ['Alle n.A.', true]], 'ab 720 px stehen sie im Kopf');
+    assert.equal(await gA.locator('h3 .actions button').first().evaluate((e) => getComputedStyle(e).borderTopColor), WEISS, 'Knöpfe auf Dunkel: Rahmen weiss');
+    await gA.getByRole('button', { name: 'Alle n.A.' }).click();
+    assert.equal(await gA.evaluate((e) => e.classList.contains('open')), true);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // ==== (n) Position und Status-Wahl
+    const item = gA.locator('.item').first();
+    let nb = await item.locator('.name').boundingBox();
+    let sb = await item.locator('.seg').boundingBox();
+    assert.ok(sb.y >= nb.y + nb.height - 1, 'bei 390 px steht die Status-Wahl nicht unter dem Text');
+    const labels = await item.locator('.seg label').evaluateAll((ls) => ls.map((l) => { const r = l.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height }; }));
+    assert.equal(labels.length, 3);
+    assert.ok(labels.every((x) => x.h >= 44), 'Status-Knopf unter 44 px');
+    assert.ok(Math.abs(labels[1].l - labels[0].r - 5) < 0.6 && Math.abs(labels[2].l - labels[1].r - 5) < 0.6, 'Abstand der Status-Knöpfe nicht 5 px');
+    assert.ok(Math.abs((labels[0].r - labels[0].l) - (labels[2].r - labels[2].l)) < 1, 'Status-Knöpfe nicht gleich breit');
+    assert.equal(await item.locator('.name').evaluate((e) => getComputedStyle(e.parentElement).paddingLeft), '15px');
+    await page.setViewportSize({ width: 800, height: 1000 });
+    nb = await item.locator('.name').boundingBox();
+    sb = await item.locator('.seg').boundingBox();
+    assert.ok(sb.x > nb.x + nb.width - 1 && Math.abs(sb.width - 240) < 1, `bei 800 px rechts daneben (240 breit): ${Math.round(sb.width)}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Zustände nach 5.7 an leeren Positionen: nicht gewählt, i.O., Mangel (Pop-up abbrechen), n.A.
+    const farben = (l) => l.evaluate((e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, rand: s.borderTopColor, text: s.color }; });
+    const idn = await legeAn(page, baseUrl, { id: 'farben', leer: true });
+    await oeffne(page, baseUrl, idn);
+    const gl = page.locator('.gewerk[data-code="A"]');
+    await gl.locator('.titel').click();
+    const z = gl.locator('.item').first();
+    const lab = (n) => z.locator('.seg label').nth(n);
+    const f0 = [await farben(lab(0)), await farben(lab(1)), await farben(lab(2))];
+    for (const x of f0) {
+      assert.deepEqual([x.bg, x.rand, x.text], ['rgba(0, 0, 0, 0)', 'rgba(16, 16, 17, 0.5)', 'rgb(85, 84, 84)'], 'nicht gewählt');
+    }
+    await lab(0).click();
+    assert.deepEqual(Object.values(await farben(lab(0))), [LILA, LILA, WEISS], 'i.O. gewählt');
+    await lab(1).click();
+    await page.locator('dialog.mangel-dialog').waitFor();
+    assert.deepEqual(Object.values(await farben(lab(1))), [SCHWARZ, SCHWARZ, WEISS], 'Mangel gewählt');
+    await page.locator('#dlg-abbrechen').click();
+    await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+    // (o) Marke unter der Position: kleine Hauptaktion mit Plus-Symbol
+    const marke = z.locator('.mangelmarke button');
+    assert.equal(await marke.count(), 1);
+    assert.equal(await marke.evaluate((e) => getComputedStyle(e).backgroundColor), LILA);
+    assert.ok((await marke.boundingBox()).height >= 44, 'Marke unter 44 px');
+    assert.equal(await marke.locator('svg').count(), 1, 'Plus-Symbol fehlt');
+    assert.equal((await marke.textContent()).trim(), 'Mangel erfassen');
+    await lab(2).click();
+    assert.deepEqual(Object.values(await farben(lab(2))), ['rgba(16, 16, 17, 0.1)', SCHWARZ, SCHWARZ], 'n.A. gewählt');
+    await context.close();
+    await context.close();
   },
 };

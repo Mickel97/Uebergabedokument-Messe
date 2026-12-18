@@ -36,5 +36,5 @@ export function baueAbnahme(ctx) {
     { class: 'legal' },
     ...RECHTSTEXT.map((a) => el('p', {}, a.titel ? el('b', { text: a.titel }) : null, a.titel ? ` ${a.text}` : a.text)),
   );
-  return [wahl, el('div', { style: 'margin-top:12px' }, feldBlock(ctx, 'vereinbarungen', 12)), rechtsblock];
+  return [wahl, el('div', { class: 'karte', style: 'margin-top:12px' }, feldBlock(ctx, 'vereinbarungen', 12)), rechtsblock];
 }
