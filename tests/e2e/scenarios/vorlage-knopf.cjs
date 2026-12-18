@@ -7,8 +7,9 @@ const path = require('node:path');
 
 const NAME = 'Standuebergabeprotokoll_EVENOMENT_leer.pdf';
 
-async function neueSeite(browser, { offline = false, stub = true } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
+// breit: ab 900 Pixel steht der Block «Leere Druckvorlage» unten in der Liste, am Handy führt ein Knopf zur Ansicht
+async function neueSeite(browser, { offline = false, stub = true, breit = false } = {}) {
+  const context = await browser.newContext({ viewport: breit ? { width: 1200, height: 900 } : { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   await page.addInitScript((mitStub) => {
@@ -32,9 +33,22 @@ module.exports = {
   async run({ browser, baseUrl, origin }) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vorlage-'));
 
-    // ---- (a) Liste: erstellen, danach laden unter dem festen Dateinamen; Doppeltipp erzeugt nur einmal
+    // ---- (a0) Handy: In der Liste führt ein Knopf zur Ansicht, der Block mit dem Erstellen-Knopf ist dort ausgeblendet
     let { context, page } = await neueSeite(browser);
     await page.goto(`${baseUrl}#protokolle`);
+    await page.locator('#vorlage-oeffnen').waitFor();
+    assert.equal(await page.locator('#vorlage').isVisible(), false, 'Block am Handy sichtbar');
+    await page.locator('#vorlage-oeffnen').click();
+    await page.getByRole('heading', { name: 'Leere Druckvorlage' }).waitFor();
+    assert.equal(await page.evaluate(() => location.hash), '#vorlage');
+    await page.locator('#vorlage').click();
+    await page.locator('#vorlage-karte').waitFor({ state: 'visible' });
+    await context.close();
+
+    // ---- (a) Breiter Bildschirm: Block in der Liste, erstellen, danach laden unter dem festen Dateinamen; Doppeltipp erzeugt nur einmal
+    ({ context, page } = await neueSeite(browser, { breit: true }));
+    await page.goto(`${baseUrl}#protokolle`);
+    assert.equal(await page.locator('#vorlage-oeffnen').isVisible(), false, 'Knopf zur Ansicht bei breitem Bildschirm sichtbar');
     await page.locator('#vorlage').waitFor();
     assert.equal(await page.locator('#vorlage-karte').isVisible(), false, 'Karte vor dem Erstellen sichtbar');
     await page.evaluate(() => { const b = document.querySelector('#vorlage'); b.click(); b.click(); });
@@ -51,7 +65,7 @@ module.exports = {
     await context.close();
 
     // ---- (b) Teilen: share() wird einmal mit der Datei aufgerufen, ohne Teilen-Menü gibt es einen Download
-    ({ context, page } = await neueSeite(browser));
+    ({ context, page } = await neueSeite(browser, { breit: true }));
     await page.addInitScript(() => {
       window.__geteilt = [];
       navigator.canShare = () => true;
@@ -66,7 +80,7 @@ module.exports = {
     await context.close();
 
     // ---- (c) Fehler der Erzeugung: Meldung, App bleibt bedienbar, erneuter Versuch möglich
-    ({ context, page } = await neueSeite(browser));
+    ({ context, page } = await neueSeite(browser, { breit: true }));
     await page.goto(`${baseUrl}#protokolle`);
     await page.evaluate(() => { window.__uebergabeTest.erzeugeVorlagePdf = async () => { throw new Error('Kaputt'); }; });
     await page.locator('#vorlage').click();

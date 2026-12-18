@@ -1,2 +1,2 @@
 // Generiert von tools/build_sw.py, nicht von Hand ändern.
-export const VERSION = '5-125cfdf1';
+export const VERSION = '5-1dddc8c0';

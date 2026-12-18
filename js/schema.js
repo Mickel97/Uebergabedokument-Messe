@@ -906,6 +906,7 @@ export const APP_TEXTE = {
   "vorlageBereit": "Die Druckvorlage wurde erstellt.",
   "verantwortlichImPdf": "Im PDF steht: {wert}",
   "optionAndere": "Andere, von Hand eintragen",
+  "listeEntwuerfe": "Entwürfe",
   "mangelDialogTitel": "Mangel erfassen",
   "mangelDialogPosition": "Position",
   "knopfMangelUebernehmen": "Mangel übernehmen",

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Referenz: Handy, Mangel erfassen</title>
+<!-- Referenz-Screen zum CI-Redesign (feste Referenzgrösse 390 × 844 px). Nur Vorlage für die Gestaltung, kein App-Code. Beispieldaten sind erfunden. -->
+<style>
+@font-face{font-family:"Reem Kufi";font-weight:700;font-style:normal;src:url("../../../../assets/fonts/ReemKufi-700.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("../../../../assets/fonts/Inter-400.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("../../../../assets/fonts/Inter-700.woff2") format("woff2")}
+html{background:#c9c8c8}
+body{margin:0;min-height:100vh;display:flex;align-items:flex-start;justify-content:center}
+button{font-family:inherit;font-size:16px;border-radius:0;cursor:pointer}
+input,select,textarea{font:inherit;color:#101011;border-radius:0;box-sizing:border-box;margin:0}
+a{color:#101011}a:hover{color:#503689}
+</style>
+</head>
+<body>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #e7e6e6; color: #101011; font-family: Inter, 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 1.4">
+
+<header style="flex: none; background: #101011; color: #e7e6e6; padding: 10px; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l-7 7 7 7"></path></svg>
+</span>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<b style="font-weight: 700">Probemesse 2027</b>
+<span style="font-size: 12.8px; line-height: 1.2">Stand C 117, Muster AG</span>
+</div>
+</header>
+<div style="flex: none; background: #ffffff; padding: 10px 20px; display: flex; align-items: center; gap: 10px; min-height: 50px">
+<span style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; color: #503689">03</span>
+<span style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 16px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.02em">Checkliste nach Gewerken</span>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; background: #101011; opacity: 0.6"></div>
+
+<div role="dialog" aria-labelledby="dlg-titel" style="position: absolute; left: 0; right: 0; bottom: 0; background: #ffffff; border-top: 2px solid #101011; display: flex; flex-direction: column">
+<div style="padding: 20px 20px 15px; display: flex; flex-direction: column; gap: 12px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<h2 id="dlg-titel" style="margin: 0; font-family: 'Reem Kufi', 'Century Gothic', 'Trebuchet MS', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.02em">Mangel erfassen</h2>
+<a href="02-handy-checkliste.html" aria-label="Abbrechen" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 2px solid #101011; box-sizing: border-box">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l12 12M15 3L3 15"></path></svg>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div><b style="font-weight: 700">Gewerk:</b> A Messebau / Konstruktion</div>
+<div><b style="font-weight: 700">Position:</b> Decke / Blenden / Abhängungen</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="dlg-ort" style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 12.8px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.06em; color: #555454">Ort am Stand</label>
+<input id="dlg-ort" type="text" value="Rückwand links" style="width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #10101180; background: #e7e6e680">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="dlg-text" style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 12.8px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.06em; color: #555454">Beschreibung</label>
+<textarea id="dlg-text" rows="2" style="width: 100%; min-height: 64px; padding: 8px 10px; border: 2px solid #503689; background: #ffffff; resize: none; display: block">Kratzer im Lack, ca. 20 cm.</textarea>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span id="dlg-prio" style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 12.8px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.06em; color: #555454">Priorität</span>
+<div role="group" aria-labelledby="dlg-prio" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px">
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 6px 4px; border: 1px solid #10101180; background: transparent; color: #555454; font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 20px">1</button>
+<button type="button" aria-pressed="true" style="min-height: 44px; padding: 6px 4px; border: 1px solid #101011; background: #101011; color: #e7e6e6; font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 20px">2</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 6px 4px; border: 1px solid #10101180; background: transparent; color: #555454; font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 20px">3</button>
+</div>
+<span style="font-size: 12.8px; line-height: 1.4; color: #555454">Nachbesserung terminiert, Betrieb nicht behindert</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="dlg-frist" style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 12.8px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.06em; color: #555454">Frist</label>
+<input id="dlg-frist" type="text" value="8.1.2027" style="width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #10101180; background: #e7e6e680">
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="dlg-verantw" style="font-family: 'Reem Kufi', 'Century Gothic', sans-serif; font-weight: 700; font-size: 12.8px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.06em; color: #555454">Verantwortlich</label>
+<select id="dlg-verantw" style="width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #10101180; background: #e7e6e680">
+<option>EVENOMENT AG</option>
+<option>Subunternehmer EVENOMENT</option>
+<option>Kunde</option>
+<option>Messeplatz</option>
+</select>
+</div>
+</div>
+
+<p style="margin: 0; padding: 10px 12px; background: #b39e8938; font-size: 12.8px; line-height: 1.4">Der Mangel kommt in die Mängelliste (Abschnitt 06). Dort lassen sich Angaben später ergänzen.</p>
+</div>
+
+<div style="padding: 12px 20px 20px; border-top: 1px solid #10101140; display: flex; flex-direction: column; gap: 10px">
+<a href="04-handy-maengelliste.html" style="box-sizing: border-box; min-height: 50px; padding: 10px 20px; border: 2px solid #503689; background: #503689; color: #e7e6e6; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Mangel übernehmen</a>
+<button type="button" style="min-height: 50px; padding: 10px 20px; border: 2px solid #101011; background: transparent; color: #101011; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h4l1.5-2h5L14 6h4v10H2z"></path><circle cx="10" cy="11" r="3"></circle></svg>
+<span>Mit Foto übernehmen</span>
+</button>
+</div>
+</div>
+
+</div>
+</body>
+</html>

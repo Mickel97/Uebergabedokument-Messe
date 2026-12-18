@@ -64,6 +64,18 @@ def test_bilder_identisch_mit_legacy():
     assert (IMG / "qr.svg").read_text(encoding="utf-8").startswith("<svg")
 
 
+def test_logo_weiss_fuer_den_dunklen_kopf():
+    """CI-Redesign: Wort-Bildmarke in Weiss auf transparent (Spec 9), nur im Kopf der App, nicht im PDF."""
+    bild = Image.open(IMG / "logo-weiss.png")
+    assert bild.size == (1500, 417) and bild.mode == "RGBA"
+    assert (IMG / "logo-weiss.png").stat().st_size < 20 * 1024
+    alpha = bild.getchannel("A")
+    assert alpha.getextrema()[0] == 0, "Hintergrund muss transparent sein"
+    sichtbar = [px[:3] for px in bild.getdata() if px[3] > 200]
+    assert sichtbar, "Logo ohne sichtbare Pixel"
+    assert all(min(rgb) >= 220 for rgb in sichtbar), "sichtbare Pixel müssen hell (Weiss, #E7E6E6) sein"
+
+
 @pytest.mark.parametrize(
     "datei,seite",
     [

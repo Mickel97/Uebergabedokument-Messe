@@ -1,12 +1,12 @@
 /* Formular «Standübergabeprotokoll»: Gestaltung nach dem Altformular (Bildschirmteil), CI-Farben, bewusst hell */
 :root{--lila-hell:rgba(80,54,137,.08); --linie-text:#555454}
 .formular{max-width:210mm; margin:0 auto; padding:20px 16px 28px; background:#fff; box-shadow:0 1px 3px rgba(16,16,17,.12); overflow-wrap:anywhere}
-.formular h1{margin-bottom:6px}
+.formular h1{margin-bottom:6px; font-size:clamp(16px,5.2vw,28px)}
 .formular .sub{margin:0 0 12px; color:var(--text-2)}
 .formular .hint{font-size:14px; color:var(--text-2); margin:4px 0 12px}
 .formular .kopfleiste{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:12px 0 4px}
 .formular .kopfleiste .status{flex:1 1 220px; margin:0; font-size:14px; min-height:0}
-.speicherfehler{margin:8px 0; padding:10px 14px; border-left:4px solid var(--schwarz); background:var(--feld); font-size:14px}
+.speicherfehler{margin:8px 0; padding:10px 14px; border:2px solid var(--schwarz); background:var(--feld); font-size:14px}
 .speicherfehler[hidden]{display:none}
 
 /* Abschnitte im Stil «01 STANDDATEN» */
@@ -24,13 +24,13 @@ section.collapsed > *:not(h2){display:none}
 .grid{display:grid; gap:12px 16px; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:end}
 .grid > .f.c12{align-self:start}
 .f{display:flex; flex-direction:column; gap:5px; min-width:0}
-.f > label,.liste th{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:11px; letter-spacing:.07em; word-spacing:.3em; text-transform:uppercase; color:var(--text-2)}
+.f > label,.liste th{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; word-spacing:.3em; text-transform:uppercase; color:var(--text-2)}
 .c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
 .f.intern input{background:var(--beige-hell); border-color:var(--beige)}
 textarea{min-height:64px; resize:vertical}
 .mitleeren{position:relative; display:flex; align-items:stretch}
 .mitleeren input{flex:1 1 auto; min-width:0}
-.mitleeren .leeren{flex:none; width:44px; padding:0; border-left:0; font-size:20px; font-weight:400; color:var(--text-2); border-color:var(--linie)}
+.mitleeren .leeren{flex:none; width:44px; padding:0; border-left:0; font-size:20px; font-weight:400; color:var(--text-2); border-color:var(--linie-feld); border-width:1px}
 .mitleeren .leeren[hidden]{display:none}
 input[type=date],input[type=time]{min-height:44px; -webkit-min-logical-width:0}
 input[type=checkbox],input[type=radio]{width:20px; height:20px; min-height:0; accent-color:var(--lila); flex:none}
@@ -67,7 +67,7 @@ table{width:100%; border-collapse:collapse}
 .item:first-child{border-top:0}
 .item .name{min-width:0}
 .seg{display:flex; gap:4px}
-.seg label{flex:1; display:flex; align-items:center; justify-content:center; min-height:40px; text-align:center; font-size:14px; font-weight:700; padding:6px 4px; border:1px solid var(--linie); cursor:pointer; user-select:none; -webkit-user-select:none; background:transparent; color:var(--text-2); -webkit-text-fill-color:var(--text-2); touch-action:manipulation}
+.seg label{flex:1; display:flex; align-items:center; justify-content:center; min-height:40px; text-align:center; font-size:14px; font-weight:700; padding:6px 4px; border:1px solid var(--linie-feld); cursor:pointer; user-select:none; -webkit-user-select:none; background:transparent; color:var(--text-2); -webkit-text-fill-color:var(--text-2); touch-action:manipulation}
 .seg input{position:absolute; opacity:0; width:1px; height:1px; pointer-events:none}
 .seg label.on-ok{background:var(--lila); border-color:var(--lila); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
 .seg label.on-warn{background:var(--schwarz); border-color:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss)}
@@ -82,9 +82,9 @@ table{width:100%; border-collapse:collapse}
 /* Mängel */
 .prio-legende{display:grid; gap:5px; margin:2px 0 10px; font-size:14px; color:var(--text-2)}
 .prio-legende > div{display:flex; gap:10px; align-items:baseline}
-.prio-legende .t{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:11px; letter-spacing:.07em; text-transform:uppercase; margin-bottom:2px}
+.prio-legende .t{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px}
 .pnum{flex:none; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; background:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss); font-family:"Reem Kufi",Inter,sans-serif; font-size:13px}
-.mangel{border:1px solid var(--linie); border-left:4px solid var(--schwarz); padding:12px 14px; margin-top:12px; min-width:0}
+.mangel{border:1px solid var(--linie); padding:12px 14px; margin-top:12px; min-width:0}
 .mangel .head{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px}
 .mangel .head b{color:var(--lila); font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; word-spacing:.18em}
 .prio{display:flex; gap:16px; min-height:44px; align-items:center}
@@ -102,7 +102,7 @@ table{width:100%; border-collapse:collapse}
 .choice input[type=text]{margin-top:6px; width:min(260px,100%)}
 .choice b{display:block; margin-bottom:3px; font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; word-spacing:.18em}
 .choice label.sel b{color:var(--lila)}
-.legal{font-size:14px; line-height:1.55; color:var(--text-2); background:var(--beige-hell); border-left:3px solid var(--beige); padding:10px 14px; margin-top:14px}
+.legal{font-size:14px; line-height:1.55; color:var(--schwarz); background:var(--beige-hell); padding:10px 12px; margin-top:14px}
 .legal p{margin:0 0 7px}.legal p:last-child{margin:0}
 .legal b{color:var(--schwarz)}
 .grundlage{margin:28px 0 0; font-size:14px; color:var(--text-2)}
@@ -127,9 +127,9 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 @media (max-width:560px){
   .liste,.liste tbody,.liste tr{display:block}
   .liste thead{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
-  .liste tr{border:1px solid var(--linie); border-left:4px solid var(--schwarz); padding:6px 10px 8px; margin-top:10px}
+  .liste tr{border:1px solid var(--linie); padding:6px 10px 8px; margin-top:10px}
   .liste td{display:block; padding:4px 0; border:0}
-  .liste td::before{content:attr(data-label); display:block; margin-bottom:3px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--text-2)}
+  .liste td::before{content:attr(data-label); display:block; margin-bottom:3px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2)}
   .liste td.aktion{width:auto; padding:4px 0 0; text-align:right}
   .liste td.aktion::before{content:none}
 }
@@ -151,7 +151,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .versand .versandtitel{margin-bottom:10px; font-size:21px; color:var(--schwarz)}
 .versand .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .versand .status{margin:6px 0; font-size:14px; min-height:0}
-.pdfkarte{margin-top:12px; padding:12px 14px; border:1px solid var(--linie); border-left:4px solid var(--lila); min-width:0}
+.pdfkarte{margin-top:12px; padding:12px 14px; border:1px solid var(--linie); background:var(--papier); min-width:0}
 .pdfkarte[hidden],.versand p[hidden],.vorlage p[hidden]{display:none}
 .vorlage .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .vorlage .status{margin:6px 0; font-size:14px; min-height:0}
@@ -159,11 +159,11 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .handwahl .handeingabe{margin-top:6px}
 .handwahl .handeingabe[hidden]{display:none}
 .verantw-pdf[hidden]{display:none}
-.pdfkarte[data-veraltet="true"]{border-left-color:var(--schwarz)}
+.pdfkarte[data-veraltet="true"]{border-color:var(--schwarz)}
 .pdfkarte[data-veraltet="true"] #pdf-info,.pdfkarte[data-veraltet="true"] #pdf-name{opacity:.55}
 .pruefhinweise{margin:8px 0; padding-left:20px; font-size:14px}
 .pruefhinweise:empty{display:none}
-.hinweisbox{margin:8px 0; padding:10px 14px; background:var(--beige-hell); border-left:3px solid var(--beige); font-size:14px}
+.hinweisbox{margin:8px 0; padding:10px 12px; background:var(--beige-hell); font-size:14px}
 .empfaenger{margin:10px 0 2px; font-size:14px}
 
 /* Fotos je Mangel */
@@ -180,7 +180,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .foto-bild{display:flex; align-items:center; justify-content:center; min-height:90px; background:var(--feld)}
 .foto-bild img{display:block; max-width:100%; max-height:120px; width:auto; height:auto; object-fit:contain}
 .foto-fehlt{font-size:13px; color:var(--text-2); padding:8px; text-align:center}
-.bildtext-etikett{font-size:11px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-2)}
+.bildtext-etikett{font-size:12.8px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2)}
 .fotoliste input.bildtext{padding:6px 8px; min-height:40px}
 .fotoliste .foto-entfernen{align-self:flex-start}
 #fotos-gesamt{margin:8px 0 0; font-size:14px}
@@ -188,18 +188,37 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 #pdf-gross[hidden]{display:none}
 #pdf-fotos-fehlen[hidden]{display:none}
 
-/* Liste «Meine Protokolle» */
-.liste .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
-.protokollliste{display:grid; gap:12px}
-.protokoll-karte{border:1px solid var(--linie); border-left:4px solid var(--lila); padding:12px 14px; min-width:0}
-.protokoll-karte[data-status="abgeschlossen"]{border-left-color:var(--schwarz)}
-.karten-kopf{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:baseline; justify-content:space-between}
-.karten-titel{font-size:17px; overflow-wrap:anywhere}
-.status-marke{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:11px; letter-spacing:.07em; text-transform:uppercase; padding:3px 8px; border:1px solid var(--schwarz)}
+/* Liste «Meine Protokolle»: Kopf dunkel (index.html), darunter Aktionen, Gruppen und Karten ohne Seitenrand */
+.liste-oben{display:grid; gap:var(--y-halb)}
+.liste-oben #neues-protokoll{width:100%; min-height:52px; display:flex; align-items:center; justify-content:center; gap:12px}
+.liste-oben #neues-protokoll::before{content:''; flex:none; width:20px; height:20px; background:currentColor; -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat; mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='black' stroke-width='2' fill='none'/></svg>") center/contain no-repeat}
+.zweispaltig{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb)}
+.zweispaltig button{width:100%}
+#liste-status{margin:var(--y-halb) 0 0; font-size:14px; min-height:0}
+#liste-status:empty{display:none}
+.liste-gruppe{margin-top:var(--y)}
+.liste-gruppentitel{margin:0 0 var(--y-halb); font-size:12.8px; letter-spacing:.06em; color:var(--text-2)}
+.gruppe-karten{display:grid; gap:var(--y-halb)}
+.protokoll-karte{display:grid; gap:5px; padding:15px; background:var(--papier); min-width:0}
+.protokoll-karte > p{margin:0}
+.karten-kopf{display:flex; gap:12px; align-items:flex-start; justify-content:space-between}
+.karten-titel{min-width:0; font-size:16px; font-weight:700; overflow-wrap:anywhere}
+.karten-stand{font-size:16px; overflow-wrap:anywhere}
+.karten-zeit,.karten-zahlen{font-size:12.8px; color:var(--text-2)}
+.protokoll-karte .knopfzeile{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--y-halb); margin:var(--y-halb) 0 0}
+.protokoll-karte .knopfzeile .primary{grid-column:1 / -1}
+.status-marke{flex:none; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border:1px solid var(--schwarz)}
 .status-marke.entwurf{border-color:var(--lila); color:var(--lila)}
 .status-marke.zu{background:var(--schwarz); color:var(--weiss)}
-.karten-zeit,.karten-zahlen{margin:4px 0; font-size:14px; color:var(--text-2)}
-.liste-leer{padding:14px; background:var(--beige-hell); border-left:3px solid var(--beige)}
+.liste-leer{padding:var(--y-halb) 12px; background:var(--beige-hell); color:var(--schwarz)}
+.liste-vorlage{display:none}
+@media (min-width:900px){
+  .liste-vorlage{display:block; margin-top:var(--y-2)}
+  #vorlage-oeffnen{display:none}
+  .liste-oben #neues-protokoll{width:auto; padding:8px 20px}
+  .liste-oben{grid-template-columns:auto auto 1fr; justify-content:start; align-items:center}
+  .zweispaltig{grid-template-columns:auto}
+}
 
 /* Schreibschutz und Sperrvermerk */
 fieldset.sektionen{border:0; padding:0; margin:0; min-width:0}

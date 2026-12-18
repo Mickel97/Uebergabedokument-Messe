@@ -1,7 +1,7 @@
 // Einstieg der App: Navigation über location.hash, Menü, Installationshinweis auf iOS,
 // Service Worker mit Update-Hinweis und Versionsanzeige.
 import { shouldShowInstallHint } from './install-hint.js';
-import { APP_TEXTE } from './schema.js';
+import { APP_TEXTE, TEXTE } from './schema.js';
 import { createUpdater } from './update.js';
 import { VERSION } from './version.js';
 
@@ -63,8 +63,7 @@ function element(tag, text, klasse) {
 
 function renderStart(host) {
   const blatt = element('div', '', 'blatt');
-  blatt.append(element('h1', 'Standübergabeprotokoll'));
-  blatt.append(element('p', 'Abnahme des Messestandes durch den Kunden vor Messebeginn', 'sub'));
+  blatt.append(element('p', TEXTE.untertitel, 'sub'));
   const box = element('div', '', 'hinweisbox');
   box.append(element('p', APP_TEXTE.automatischGespeichert));
   blatt.append(box);
@@ -142,12 +141,23 @@ async function renderNeu(host, _rest, gilt = () => true) {
 
 const ROUTEN = { start: renderStart, protokolle: renderListe, protokoll: renderProtokoll, neu: renderNeu, vorlage: renderVorlage };
 
+// Titel im dunklen Kopf je Ansicht. Das Protokoll trägt seinen Titel selbst im Formular.
+const ROUTENTITEL = { start: TEXTE.titel, protokolle: APP_TEXTE.listeTitel, vorlage: APP_TEXTE.knopfVorlage };
+
 let routenNr = 0;
 function route() {
   const [name, ...rest] = location.hash.slice(1).split('/');
   const aktiv = Object.hasOwn(ROUTEN, name) ? name : 'start';
   const host = $('#app');
   const mein = ++routenNr;
+  const titel = $('#kopfTitel');
+  titel.textContent = ROUTENTITEL[aktiv] ?? '';
+  titel.hidden = !titel.textContent;
+  titel.classList.toggle('lang', titel.textContent.length > 18);
+  // Das Menü klappt beim Wechsel der Ansicht zu (auch bei Adresse, Zurück und Verlauf)
+  $('#menu').hidden = true;
+  $('#menuKnopf').setAttribute('aria-expanded', 'false');
+  document.body.dataset.ansicht = aktiv;
   host.replaceChildren();
   ROUTEN[aktiv](host, rest.join('/'), () => mein === routenNr);
 }

@@ -82,7 +82,9 @@ module.exports = {
     await page.goto(`${baseUrl}#protokolle`);
     await page.locator('.protokoll-karte').nth(2).waitFor();
     const titel = await page.locator('.protokoll-karte .karten-titel').allTextContents();
-    assert.deepEqual(titel.map((t) => t.split(',')[0]), ['Gamma', 'Beta', 'Alpha'], `Reihenfolge nach «zuletzt geändert»: ${titel}`);
+    // Zwei Gruppen: erst die Entwürfe (neueste zuerst), dann die Abgeschlossenen
+    assert.deepEqual(titel.map((t) => t.split(',')[0]), ['Beta', 'Alpha', 'Gamma'], `Reihenfolge nach «zuletzt geändert»: ${titel}`);
+    assert.deepEqual(await page.locator('.liste-gruppentitel').allTextContents(), ['Entwürfe', 'Abgeschlossen']);
     const gamma = page.locator(`.protokoll-karte[data-id="${id.c}"]`);
     assert.match(await gamma.locator('.status-marke').textContent(), /Abgeschlossen/);
     assert.match(await gamma.textContent(), /Abgeschlossen am 17\.12\.2026 um 11:08/);

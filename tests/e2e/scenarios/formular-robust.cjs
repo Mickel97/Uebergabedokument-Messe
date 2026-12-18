@@ -24,7 +24,8 @@ module.exports = {
     await oeffne(page, baseUrl);
     assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), true, 'Dunkelmodus nicht emuliert');
     assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'only light');
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#E7E6E6');
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#101011'); // dunkler Kopf (CI-Redesign): die Statusleiste passt dazu
+    assert.equal(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content'), 'black-translucent');
     const farben = await page.evaluate(() => {
       const s = (sel) => getComputedStyle(document.querySelector(sel));
       return {

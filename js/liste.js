@@ -28,6 +28,12 @@ export async function legeNeuesProtokollAn() {
   return p.id;
 }
 
+// Zeile 2 der Karte: «Stand C 117, Muster AG»
+function standZeile(e) {
+  const teile = [e.standnr ? APP_TEXTE.listeStand.replace('{nr}', e.standnr) : '', e.k_firma || e.standname].map((t) => String(t ?? '').trim()).filter(Boolean);
+  return teile.join(', ');
+}
+
 function titel(e) {
   const teile = [e.messe, e.standnr ? APP_TEXTE.listeStand.replace('{nr}', e.standnr) : '', e.k_firma || e.standname].map((t) => String(t ?? '').trim()).filter(Boolean);
   return teile.join(', ') || APP_TEXTE.listeOhneTitel;
@@ -42,9 +48,23 @@ export async function mountListe(host) {
   const status = el('p', { id: 'liste-status', class: 'status', role: 'status' });
   const liste = el('div', { class: 'protokollliste' });
   const neu = el('button', { type: 'button', id: 'neues-protokoll', class: 'primary', text: APP_TEXTE.knopfNeuesProtokoll });
-  const laden = el('button', { type: 'button', id: 'protokoll-laden', class: 'ghost', text: APP_TEXTE.knopfLaden });
+  const laden = el('button', { type: 'button', id: 'protokoll-laden', class: 'small', text: APP_TEXTE.knopfLaden });
+  // Handy: Knopf zur Ansicht «Leere Druckvorlage». Ab 900 Pixel steht der Block unten in der Liste (CSS).
+  const vorlageOeffnen = el('button', { type: 'button', id: 'vorlage-oeffnen', class: 'small', text: APP_TEXTE.knopfVorlage });
+  vorlageOeffnen.addEventListener('click', () => {
+    location.hash = 'vorlage';
+  });
   const datei = el('input', { type: 'file', accept: '.json,application/json', class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
-  host.append(el('div', { class: 'blatt liste' }, el('h1', { text: APP_TEXTE.listeTitel }), el('div', { class: 'knopfzeile' }, neu, laden, datei), status, liste, el('h2', { text: APP_TEXTE.knopfVorlage }), baueVorlage()));
+  host.append(
+    el(
+      'div',
+      { class: 'blatt liste-seite' },
+      el('div', { class: 'liste-oben' }, neu, el('div', { class: 'zweispaltig' }, laden, vorlageOeffnen), datei),
+      status,
+      liste,
+      el('div', { class: 'liste-vorlage' }, el('h2', { text: APP_TEXTE.knopfVorlage }), baueVorlage()),
+    ),
+  );
 
   const meldung = (text) => {
     status.textContent = text;
@@ -56,7 +76,11 @@ export async function mountListe(host) {
       liste.replaceChildren(el('p', { class: 'liste-leer', text: APP_TEXTE.listeLeer }));
       return;
     }
-    liste.replaceChildren(...eintraege.map(karte));
+    // Zwei Gruppen: Entwürfe, dann Abgeschlossene. Eine leere Gruppe zeigt keinen Titel.
+    const gruppe = (titelText, teil) => (teil.length ? el('section', { class: 'liste-gruppe' }, el('h2', { class: 'liste-gruppentitel', text: titelText }), el('div', { class: 'gruppe-karten' }, ...teil.map(karte))) : null);
+    liste.replaceChildren(
+      ...[gruppe(APP_TEXTE.listeEntwuerfe, eintraege.filter((e) => e.status !== 'abgeschlossen')), gruppe(APP_TEXTE.statusAbgeschlossen, eintraege.filter((e) => e.status === 'abgeschlossen'))].filter(Boolean),
+    );
   }
 
   // Kopie anlegen und öffnen. fuerAnderenKunden: Kundendaten bleiben leer (mehrere Kunden an derselben Messe).
@@ -78,7 +102,7 @@ export async function mountListe(host) {
     const zu = e.status === 'abgeschlossen';
     const kartenTitel = titel(e);
     // Der Knopf nennt sein Protokoll (Screenreader hören sonst vier Mal «Öffnen»)
-    const knopf = (text, aktion, klasse = 'small ghost') => {
+    const knopf = (text, aktion, klasse = 'small') => {
       const b = el('button', { type: 'button', class: klasse, text, 'aria-label': `${text}: ${kartenTitel}` });
       b.addEventListener('click', async () => {
         b.disabled = true;
@@ -95,7 +119,8 @@ export async function mountListe(host) {
     return el(
       'article',
       { class: 'protokoll-karte', dataset: { id: e.id, status: e.status }, 'aria-label': kartenTitel },
-      el('div', { class: 'karten-kopf' }, el('b', { class: 'karten-titel', text: kartenTitel }), el('span', { class: `status-marke ${zu ? 'zu' : 'entwurf'}`, text: zu ? APP_TEXTE.statusAbgeschlossen : APP_TEXTE.statusEntwurf })),
+      el('div', { class: 'karten-kopf' }, el('b', { class: 'karten-titel', text: String(e.messe ?? '').trim() || APP_TEXTE.listeOhneTitel }), el('span', { class: `status-marke ${zu ? 'zu' : 'entwurf'}`, text: zu ? APP_TEXTE.statusAbgeschlossen : APP_TEXTE.statusEntwurf })),
+      standZeile(e) ? el('p', { class: 'karten-stand', text: standZeile(e) }) : null,
       el('p', { class: 'karten-zeit', text: zeitzeile(zu ? APP_TEXTE.listeAbgeschlossen : APP_TEXTE.listeGeaendert, zu ? e.lockedAt : e.updatedAt) }),
       el('p', { class: 'karten-zahlen', text: APP_TEXTE.listeZahlen.replace('{m}', String(e.anzahlMaengel)).replace('{f}', String(e.anzahlFotos)) }),
       el(

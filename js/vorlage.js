@@ -98,5 +98,5 @@ export function baueVorlage() {
 
 // Eigene Ansicht für das Menü (#vorlage)
 export function mountVorlage(host) {
-  host.append(el('div', { class: 'blatt' }, el('h1', { text: APP_TEXTE.knopfVorlage }), baueVorlage()));
+  host.append(el('div', { class: 'blatt' }, baueVorlage()));
 }

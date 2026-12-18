@@ -1,8 +1,9 @@
-/* Gestaltung nach CI-Manual: Schwarz, Weiss, Lila. Beige nur für Hinweisboxen. */
+/* Gestaltung nach CI-Manual: Schwarz, Weiss, Lila. Beige nur für Hinweisboxen. Rahmen dunkel, Arbeitsfläche hell. */
 :root{
   --schwarz:#101011; --weiss:#E7E6E6; --lila:#503689; --beige:#B39E89;
-  --feld:#F4F4F4; --linie:#BCBBBB; --linie-fein:#D2D1D1; --text-2:#555454;
+  --papier:#FFFFFF; --feld:#F4F4F4; --linie:#BCBBBB; --linie-fein:#D2D1D1; --linie-feld:rgba(16,16,17,.5); --text-2:#555454;
   --beige-hell:rgba(179,158,137,.22);
+  --y-halb:10px; --y:20px; --y-15:30px; --y-2:40px; /* Abstände aus dem CI-Manual */
   color-scheme:only light; /* bewusst hell: PDF, Briefpapier und Unterschrift sind hell, Chrome und Samsung Internet sollen nicht abdunkeln */
 }
 html{background:var(--weiss); -webkit-text-size-adjust:100%; text-size-adjust:100%}
@@ -10,50 +11,73 @@ html{background:var(--weiss); -webkit-text-size-adjust:100%; text-size-adjust:10
 html,body{margin:0;padding:0}
 body{
   background:var(--weiss); color:var(--schwarz);
-  font-family:Inter,"Segoe UI",Arial,sans-serif; font-size:16px; line-height:1.5;
+  font-family:Inter,"Segoe UI",Arial,sans-serif; font-size:16px; line-height:1.4;
   -webkit-font-smoothing:antialiased;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding-bottom:env(safe-area-inset-bottom); /* oben und seitlich sitzen die sicheren Ränder in Kopf und Inhalt, damit das Schwarz bis an den Rand reicht */
   overscroll-behavior-y:contain; /* kein Neuladen durch Herunterziehen in der installierten App */
 }
 h1,h2,h3{
   font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; margin:0; text-transform:uppercase;
   letter-spacing:.02em; word-spacing:.18em; line-height:1.15;
 }
-h1{font-size:clamp(16px,5.2vw,28px); overflow-wrap:break-word}
+h1{font-size:clamp(20px,6.2vw,24px); line-height:1.1; overflow-wrap:break-word}
 h2{font-size:18px; color:var(--lila)}
 p{margin:0 0 12px}
-.kopf{display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:720px; margin:0 auto; padding:16px}
-.logo{width:150px; height:auto; display:block}
-main{max-width:720px; margin:0 auto; padding:0 16px 32px}
-.blatt{background:#fff; padding:20px 16px; box-shadow:0 1px 3px rgba(16,16,17,.12)}
 .sub{color:var(--text-2); margin-top:6px}
 
+/* Kopf dunkel: Logo weiss, Knopf «Menü», Titel der Ansicht, lila Bogen (nur Dekoration) */
+.kopf{position:relative; overflow:hidden; background:var(--schwarz); color:var(--weiss)}
+.kopf-innen{
+  position:relative; max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:var(--y-15);
+  padding:calc(var(--y) + env(safe-area-inset-top)) calc(var(--y) + env(safe-area-inset-right)) var(--y) calc(var(--y) + env(safe-area-inset-left));
+}
+.bogen{position:absolute; right:-190px; top:-130px; width:300px; height:300px; border-radius:50%; background:var(--lila); pointer-events:none}
+.kopf-zeile{position:relative; display:flex; align-items:center; justify-content:space-between; gap:var(--y)}
+.logo{width:140px; height:auto; display:block}
+.kopf-titel{position:relative; color:var(--weiss); letter-spacing:.02em; word-spacing:0}
+.kopf-titel.lang{font-size:clamp(18px,5.6vw,22px)} /* lange Titel (Standübergabeprotokoll) passen so auf eine Zeile, ohne mitten im Wort zu brechen */
+.kopf-titel[hidden]{display:none}
+.kopf-innen:has(.kopf-titel[hidden]){gap:0}
+main{max-width:720px; margin:0 auto; padding:var(--y) calc(var(--y) + env(safe-area-inset-right)) var(--y-2) calc(var(--y) + env(safe-area-inset-left))}
+.blatt{background:transparent; padding:0; box-shadow:none}
+
+/* Knöpfe: Rahmen-Knopf ist der Standard, Hauptaktion in Lila, kleiner Knopf, Symbol-Knopf, Text-Knopf, Knopf auf Dunkel */
 button,label.knopf{touch-action:manipulation; -webkit-tap-highlight-color:transparent}
 button{
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
-  font:inherit; font-size:16px; font-weight:700; line-height:1.2; cursor:pointer; border-radius:0;
-  border:2px solid var(--schwarz); background:transparent; color:var(--schwarz); padding:10px 16px; min-height:44px;
+  font:inherit; font-size:16px; font-weight:700; line-height:1.4; cursor:pointer; border-radius:0;
+  border:2px solid var(--schwarz); background:transparent; color:var(--schwarz); padding:8px 20px; min-height:44px;
 }
 button:focus-visible{outline:2px solid var(--lila); outline-offset:2px}
 button.primary{background:var(--lila); border-color:var(--lila); color:var(--weiss)}
-button.ghost{border-color:var(--linie); color:var(--text-2)}
+button.ghost{border-color:var(--schwarz); color:var(--schwarz)} /* alte Klasse: gleich wie der Rahmen-Knopf, wird mit den Phasen aus dem Markup entfernt */
+button.small{font-size:14px; padding:6px 15px}
+button.symbol{width:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; line-height:1}
+button.text-knopf{border:0; background:transparent; text-decoration:underline; font-size:14px; padding:6px 4px}
+button.auf-dunkel{border-color:var(--weiss); color:var(--weiss); padding:8px 15px}
+button.auf-dunkel:focus-visible,.menue button:focus-visible{outline-color:var(--weiss)}
 input,select,textarea{
   font:inherit; font-size:16px; width:100%; min-height:44px; padding:8px 10px;
-  border:1px solid var(--linie); border-radius:0; background:var(--feld); color:var(--schwarz);
+  border:1px solid var(--linie-feld); border-radius:0; background:var(--feld); color:var(--schwarz);
   -webkit-text-fill-color:var(--schwarz); accent-color:var(--lila); min-width:0;
 }
 input::placeholder,textarea::placeholder{color:#868585; -webkit-text-fill-color:#868585; opacity:1}
-@media (hover:hover){button:hover{background:rgba(16,16,17,.06)} button.primary:hover{background:var(--schwarz); border-color:var(--schwarz)}}
+@media (hover:hover){button:hover{background:rgba(16,16,17,.06)} button.primary:hover{background:var(--schwarz); border-color:var(--schwarz)} button.auf-dunkel:hover,.menue button:hover{background:rgba(231,230,230,.14)} button.text-knopf:hover{background:transparent}}
 @media (pointer:coarse){button{min-width:44px}}
 button:disabled{opacity:.45; cursor:not-allowed}
 @media (hover:hover){button:disabled:hover{background:transparent} button.primary:disabled:hover{background:var(--lila); border-color:var(--lila)}}
-input:focus,select:focus,textarea:focus{outline:2px solid rgba(80,54,137,.35); border-color:var(--lila)}
+/* Fokus in Feldern: Rahmen 2 px Lila auf Papier, ohne dass sich das Layout verschiebt */
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--lila); box-shadow:0 0 0 1px var(--lila); background:var(--papier)}
 
-.menue{max-width:720px; margin:0 auto; padding:0 16px 12px; display:flex; flex-wrap:wrap; gap:8px}
+/* Menü unter dem Kopf: schwarz mit weisser Schrift */
+.menue{background:var(--schwarz); color:var(--weiss); padding:0 max(calc(var(--y) + env(safe-area-inset-right)), calc(50% - 340px)) var(--y) max(calc(var(--y) + env(safe-area-inset-left)), calc(50% - 340px)); display:flex; flex-wrap:wrap; gap:var(--y-halb)}
 .menue[hidden]{display:none}
-.menue .info{flex-basis:100%; margin:4px 0 0; font-size:14px; color:var(--text-2)}
-.installhinweis{background:var(--beige-hell); border-left:3px solid var(--beige); padding:12px 16px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between}
+.menue button{border-color:var(--weiss); color:var(--weiss)}
+.menue .info{flex-basis:100%; margin:4px 0 0; font-size:14px; color:rgba(231,230,230,.75)}
+
+/* Hinweisbox: Fläche in Beige, kein Seitenrand */
+.installhinweis{background:var(--beige-hell); color:var(--schwarz); padding:var(--y-halb) max(calc(var(--y) + env(safe-area-inset-right)), calc(50% - 340px)) var(--y-halb) max(calc(var(--y) + env(safe-area-inset-left)), calc(50% - 340px)); display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between}
 .installhinweis[hidden]{display:none}
 .installhinweis p{margin:0; flex:1 1 240px}
-.hinweisbox{background:var(--beige-hell); border-left:3px solid var(--beige); padding:12px 16px; margin:16px 0}
+.hinweisbox{background:var(--beige-hell); color:var(--schwarz); padding:var(--y-halb) 12px; margin:16px 0}
 .hinweisbox p:last-child{margin-bottom:0}
