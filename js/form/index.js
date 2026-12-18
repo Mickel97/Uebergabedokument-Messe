@@ -412,7 +412,7 @@ export async function mountFormular(host, opts = {}) {
       el('h1', { text: TEXTE.titel }),
       el('p', { class: 'sub', text: TEXTE.untertitel }),
       ...(gesperrt
-        ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('b', { text: APP_TEXTE.sperrLabel }), ' ', el('span', { text: sperrText(protokoll.lockedAt) }))]
+        ? [el('div', { class: 'hinweisbox sperrbox', role: 'status', tabindex: '-1' }, el('b', { text: APP_TEXTE.sperrLabel }), ' ', el('span', { text: sperrText(protokoll.lockedAt) }))]
         : andereFenster
           ? [el('div', { class: 'hinweisbox sperrbox', role: 'status' }, el('span', { text: APP_TEXTE.anderesFenster }))]
           : []),
@@ -444,9 +444,11 @@ export async function mountFormular(host, opts = {}) {
       // Nur wenn das Feld noch den Fokus hat: bei schnellem Wechsel (oder beim Unterschreiben) darf die Seite nie
       // zu einem früheren Feld zurückspringen.
       if (document.activeElement !== ziel || !ziel.isConnected) return;
-      const r = ziel.getBoundingClientRect();
+      // Radio und Checkbox sind unsichtbar: sichtbar bleiben muss ihre Beschriftung (das label)
+      const ref = ((ziel.type === 'radio' || ziel.type === 'checkbox') && ziel.closest('label')) || ziel;
+      const r = ref.getBoundingClientRect();
       const frei = rahmen.freierBereich(); // ohne den Platz der klebenden Leisten
-      if (r.top < frei.oben || r.bottom > frei.unten) ziel.scrollIntoView({ block: 'center', behavior: 'auto' });
+      if (r.top < frei.oben || r.bottom > frei.unten) ref.scrollIntoView({ block: ref === ziel ? 'center' : 'nearest', behavior: 'auto' });
     }, 350);
   };
   const beiFokus = (e) => fokusSichtbar(e.target);
@@ -471,7 +473,8 @@ export async function mountFormular(host, opts = {}) {
     versand.zerstoere();
     // Das laufende Foto zu Ende speichern, danach den Entwurf sichern. Erst dann darf das nächste Formular laden.
     await Promise.allSettled([...ctx.fotoLaeufe.values()].map((l) => l.kette));
-    if (!nurLesen) await autosave.flush().catch(() => {});
+    // Mit Zeitgrenze: Hängt das Speichern, darf das nächste Protokoll trotzdem öffnen (sonst bliebe der Bildschirm leer)
+    if (!nurLesen) await flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000).catch(() => {});
     sperre.freigeben();
     aufraeumen = null;
   };

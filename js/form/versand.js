@@ -231,6 +231,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
       erfolg = true;
       laeuft = false;
       await ctx.neuLaden(); // das Formular schreibgeschützt neu aufbauen
+      document.querySelector('.sperrbox')?.focus({ preventScroll: true }); // der Knopf ist weg: der Fokus geht an den Sperrvermerk
       return;
     } catch (e) {
       status.textContent = '';

@@ -16,7 +16,8 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   let sektionen = [];
   let grundHoehe = window.innerHeight;
   let rafId = 0;
-  let sprung = null; // {ziel, y}: Abschnitt, zu dem gesprungen wurde, und die Bildlaufhöhe danach
+  let sprung = null; // {ziel, y}: Abschnitt, der gilt, solange die Bildlaufhöhe so bleibt (nach einem Sprung und am Seitenende)
+  let letzteBreite = window.innerWidth;
 
   // ---- Protokoll-Kopf
   const titel = el('b', { class: 'p-titel' });
@@ -101,6 +102,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
       el('div', { class: 'p-blatt-fuss' }, abbrechen),
     );
     blatt.showModal();
+    blatt.querySelector('[aria-current="true"]')?.focus(); // sonst steht der Fokus auf dem ersten Eintrag, nicht auf dem aktuellen
   }
   listeKnopf.addEventListener('click', oeffneBlatt);
   blatt.addEventListener('click', (e) => {
@@ -110,6 +112,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   const oben = el('div', { class: 'p-chrome' }, kopf, leiste, hintergrund, blatt);
 
   // ---- Fussleiste
+  const speicher = el('div', { class: 'p-speicher' }, el('span', { class: 'p-haken' }, symbol('haken')), status);
   const pdfKnopf = el('button', { type: 'button', id: 'zum-pdf', text: APP_TEXTE.knopfZumPdf });
   const mangelKnopf = el('button', { type: 'button', id: 'fuss-mangel', class: 'primary', text: TEXTE.knopfMangel, hidden: true });
   const abschliessenKnopf = el('button', { type: 'button', id: 'fuss-abschliessen', class: 'primary', text: APP_TEXTE.knopfAbschliessen, hidden: true });
@@ -120,8 +123,17 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     'footer',
     { class: 'fussleiste' },
     fehler,
-    el('div', { class: 'p-fuss-zeile' }, el('div', { class: 'p-speicher' }, el('span', { class: 'p-haken' }, symbol('haken')), status), pdfKnopf, mangelKnopf, abschliessenKnopf),
+    el('div', { class: 'p-fuss-zeile' }, speicher, pdfKnopf, mangelKnopf, abschliessenKnopf),
   );
+  // Der Haken steht nur, wenn der Stand gesichert ist (nicht bei «Speichern …», nicht beim Hinweis, dass es lange dauert)
+  const zeigeHaken = () => {
+    const text = status.textContent.trim();
+    speicher.toggleAttribute('data-ok', text.startsWith(APP_TEXTE.gespeichertUm) || text === APP_TEXTE.automatischGespeichert || text === APP_TEXTE.abgeschlossenStatus);
+    speicher.toggleAttribute('data-lang', text.length > 60); // lange Hinweise (nach «Für anderen Kunden») bekommen die ganze Breite, der Knopf steht darunter
+  };
+  const statusBeobachter = new MutationObserver(zeigeHaken);
+  statusBeobachter.observe(status, { childList: true, characterData: true, subtree: true });
+  zeigeHaken();
 
   // ---- Anzeige
   function aktualisiere() {
@@ -152,6 +164,25 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     if (i === aktuell && nummer.textContent) return;
     aktuell = i;
     zeichneLeiste();
+    if (oben.isConnected) messe(); // die Aktion wechselt, die Fussleiste kann ihre Höhe ändern
+  }
+
+  // Die Abschnitts-Leiste behält für alle neun Abschnitte dieselbe Höhe: gemessen wird mit jedem Titel einmal (Titel brechen je
+  // nach Breite verschieden um). Eine Leiste, die mit dem Titel wächst, verschiebt den Inhalt und lässt den Abschnitt hin und her springen.
+  function reserviere() {
+    if (!oben.isConnected) return;
+    const merke = aktuell;
+    leiste.style.minHeight = '';
+    let hoechste = 0;
+    for (let i = 0; i < abschnitte.length; i++) {
+      aktuell = i;
+      zeichneLeiste();
+      hoechste = Math.max(hoechste, leiste.offsetHeight);
+    }
+    aktuell = merke;
+    zeichneLeiste();
+    leiste.style.minHeight = `${hoechste}px`;
+    messe();
   }
 
   // ---- Masse für scroll-padding und die Auswertung. Kleben die Leisten nicht (Handy quer), zählen sie nicht.
@@ -177,7 +208,12 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     const hoehe = window.innerHeight - (klebt(fuss) && !fuss.classList.contains('p-tippt') ? fuss.offsetHeight : 0);
     const seite = document.documentElement;
     const amEnde = seite.scrollHeight > window.innerHeight + 2 && window.scrollY + window.innerHeight >= seite.scrollHeight - 2;
-    setzeAktuell(aktuellerAbschnitt(sektionen.map((s) => s.getBoundingClientRect().top), { linie, hoehe, amEnde }));
+    const tops = sektionen.map((s) => s.getBoundingClientRect().top);
+    const i = aktuellerAbschnitt(tops, { linie, hoehe, amEnde });
+    // Am Seitenende gilt der letzte Abschnitt, bis der Nutzer scrollt: Die Fussleiste ändert mit der Aktion ihre Höhe, die Seite
+    // wächst, und das Ende wäre sonst im nächsten Bild nicht mehr erreicht (die Aktion würde hin und her springen).
+    if (i !== aktuellerAbschnitt(tops, { linie, hoehe, amEnde: false })) sprung = { ziel: i, y: window.scrollY };
+    setzeAktuell(i);
   }
   const planen = () => {
     if (!rafId) rafId = requestAnimationFrame(auswerten);
@@ -207,6 +243,12 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   }
   const beiFokusWechsel = () => setTimeout(pruefeTastatur, 0);
   const beiGroesse = () => {
+    // Ändert sich die Breite (Drehen, geteilter Bildschirm), ist das keine Tastatur: die Grundhöhe neu setzen, die Leiste neu messen
+    if (window.innerWidth !== letzteBreite) {
+      letzteBreite = window.innerWidth;
+      grundHoehe = window.innerHeight;
+      reserviere();
+    }
     pruefeTastatur();
     messe();
     planen();
@@ -215,7 +257,10 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
   document.addEventListener('focusout', beiFokusWechsel);
   window.addEventListener('resize', beiGroesse);
   window.addEventListener('scroll', planen, { passive: true });
-  const fehlerBeobachter = new MutationObserver(pruefeTastatur);
+  const fehlerBeobachter = new MutationObserver(() => {
+    pruefeTastatur();
+    messe(); // auch ohne ResizeObserver stimmt der Platz der Leiste, wenn der Fehler erscheint
+  });
   fehlerBeobachter.observe(fehler, { attributes: true, attributeFilter: ['hidden'] });
   const groessenBeobachter = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { messe(); planen(); }) : null;
   groessenBeobachter?.observe(oben);
@@ -236,9 +281,14 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
     },
     // Nach jedem Neuzeichnen der Abschnitte: die neuen Elemente merken und den aktuellen Abschnitt neu bestimmen
     beobachte(neu) {
+      const erstes = !sektionen.length;
       sektionen = neu;
       // Auf- und Zuklappen ändert die Höhe der Abschnitte, ohne dass gescrollt wird: auch dann neu auswerten
       if (neu[0]?.parentElement) groessenBeobachter?.observe(neu[0].parentElement);
+      if (erstes) {
+        reserviere();
+        document.fonts?.ready.then(reserviere); // mit den geladenen Schriften brechen die Titel anders um
+      }
       messe();
       auswerten();
     },
@@ -253,6 +303,7 @@ export function baueRahmen({ abschnitte, protokoll, status, fehler, gesperrt = f
       window.removeEventListener('resize', beiGroesse);
       window.removeEventListener('scroll', planen);
       fehlerBeobachter.disconnect();
+      statusBeobachter.disconnect();
       groessenBeobachter?.disconnect();
       cancelAnimationFrame(rafId);
       if (blatt.open) blatt.close();

@@ -16,7 +16,7 @@ body:has(.protokoll-kopf){padding-bottom:0}
 
 /* Oben: Kopf und Abschnitts-Leiste kleben zusammen. Seitenränder: Inhalt höchstens 700 breit (50% - 350px), sonst 10 px und sicherer Rand */
 .p-chrome{--p-kopf-h:calc(64px + env(safe-area-inset-top)); position:sticky; top:0; z-index:30; background:var(--schwarz)}
-.protokoll-kopf{position:relative; z-index:6; height:var(--p-kopf-h); display:flex; align-items:center; gap:10px; padding:env(safe-area-inset-top) max(10px, env(safe-area-inset-right), calc(50% - 350px)) 0 max(10px, env(safe-area-inset-left), calc(50% - 350px)); background:var(--schwarz); color:var(--weiss)}
+.protokoll-kopf{position:relative; z-index:6; min-height:var(--p-kopf-h); display:flex; align-items:center; gap:10px; padding:env(safe-area-inset-top) max(10px, env(safe-area-inset-right), calc(50% - 350px)) 0 max(10px, env(safe-area-inset-left), calc(50% - 350px)); background:var(--schwarz); color:var(--weiss)}
 .protokoll-kopf a.zurueck{flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:var(--weiss)}
 .protokoll-kopf a.zurueck:focus-visible{outline:2px solid var(--weiss); outline-offset:-2px}
 .p-kopf-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px}
@@ -25,6 +25,7 @@ body:has(.protokoll-kopf){padding-bottom:0}
 .p-stand{font-size:12.8px; line-height:1.2}
 .p-stand[hidden]{display:none}
 .protokoll-kopf .status-marke{flex:none; background:transparent; color:var(--weiss); border:1px solid var(--weiss)}
+@media (max-width:399px){.protokoll-kopf .status-marke{letter-spacing:.02em; padding:3px 6px}} /* «Abgeschlossen» lässt dem Titel sonst zu wenig Platz */
 @media (max-width:359px){.protokoll-kopf .status-marke{display:none}} /* der Titel bräuchte sonst mindestens 80 px, der Status steht dann in der Fussleiste */
 button.p-menue{flex:none; width:44px; height:44px; padding:0; border:0; display:flex; align-items:center; justify-content:center}
 
@@ -35,6 +36,7 @@ button.p-menue{flex:none; width:44px; height:44px; padding:0; border:0; display:
 .p-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; justify-content:center}
 .p-abschnitt-titel{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:16px; line-height:1.2; text-transform:uppercase; letter-spacing:.02em; overflow-wrap:anywhere}
 .p-position{font-size:12.8px; line-height:1.2; color:var(--text-2)}
+@media (max-width:359px){.p-abschnitt-titel{font-size:14px}} /* der längste Titel braucht sonst drei Zeilen */
 button.p-liste{flex:none; height:44px}
 .p-balken{display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:4px; padding-right:10px}
 .p-balken span{height:4px; background:var(--linie)}
@@ -61,13 +63,23 @@ button.p-liste{flex:none; height:44px}
 .fussleiste{position:sticky; bottom:0; z-index:20; display:flex; flex-direction:column; gap:8px; background:var(--papier); border-top:1px solid var(--linie); padding:10px max(15px, env(safe-area-inset-right), calc(50% - 345px)) calc(10px + env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left), calc(50% - 345px))}
 .fussleiste .speicherfehler{margin:0}
 .p-fuss-zeile{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
-.p-speicher{display:flex; align-items:center; gap:8px; flex:1 1 150px; min-width:0; font-size:12.8px; line-height:1.2; color:var(--text-2)}
+.p-speicher{display:flex; align-items:center; gap:8px; flex:1 1 90px; min-width:0; font-size:12.8px; line-height:1.2; color:var(--text-2)}
 .p-speicher .status{margin:0; min-height:0; font-size:12.8px; color:inherit}
 .p-haken{flex:none; display:flex; color:var(--lila)}
-.p-speicher:has(.status:empty) .p-haken{display:none}
-.fussleiste button{flex:none}
+.p-speicher[data-lang]{flex-basis:100%}
+.p-speicher:not([data-ok]) .p-haken{display:none}
+.fussleiste button{flex:none; margin-left:auto}
 .fussleiste button[hidden]{display:none}
-.fussleiste.p-tippt{transform:translateY(100%); visibility:hidden} /* Android: die Tastatur gibt den Platz frei, der Platz der Leiste bleibt im Fluss */
+.fussleiste.p-tippt{display:none} /* Android: die Tastatur verkleinert das Fenster, die Leiste gibt den Platz frei */
+
+/* Erzwungene Farben (Windows Kontrast): Flächen und Balken brauchen sichtbare Unterschiede */
+@media (forced-colors:active){
+  .p-menue-liste{border:2px solid CanvasText}
+  .p-balken span{background:GrayText}
+  .p-balken span.aktiv{background:Highlight}
+  .p-blatt-eintrag[aria-current="true"]{background:Highlight; color:HighlightText; forced-color-adjust:none}
+  .abschnitts-leiste{border-bottom-color:CanvasText}
+}
 
 /* Handy quer: wenig Höhe, die Leisten kleben nicht (Hochformat mit offener Tastatur ist nicht betroffen) */
 @media (orientation:landscape) and (max-height:520px){

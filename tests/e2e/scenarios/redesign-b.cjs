@@ -64,6 +64,20 @@ const imMenue = async (page, name) => {
   if (await page.locator('.p-menue-liste').isHidden()) await page.locator('.p-menue').click();
   await page.locator('.p-menue-liste').getByRole('button', { name, exact: true }).click();
 };
+// Zählt, wie oft die Nummer der Leiste wechselt, wenn man in 2-px-Schritten über die Grenze eines Abschnitts hin und her scrollt
+const grenzWechsel = async (page, sid) => {
+  const werte = await page.evaluate(async (s) => {
+    const nr = document.querySelector('.p-nr');
+    const y0 = window.scrollY + document.querySelector(`section#${s}`).getBoundingClientRect().top;
+    const linieY = y0 - (document.querySelector('.p-chrome').getBoundingClientRect().bottom + 24);
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const w = [];
+    for (let y = linieY - 60; y <= linieY + 60; y += 2) { window.scrollTo(0, y); await frame(); w.push(nr.textContent); }
+    for (let y = linieY + 60; y >= linieY - 60; y -= 2) { window.scrollTo(0, y); await frame(); w.push(nr.textContent); }
+    return w;
+  }, sid);
+  return { wechsel: werte.filter((x, i) => i && x !== werte[i - 1]).length, werte };
+};
 const sichtbareFussKnoepfe = (page) => page.evaluate((ids) => ids.filter((i) => !document.getElementById(i).hidden), FUSS);
 
 module.exports = {
@@ -563,9 +577,9 @@ module.exports = {
     await page.locator('#zum-pdf').focus();
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => Math.round(scrollY)), Math.round(y4), 'Fokus auf einen Knopf der Leisten verschiebt die Seite');
-    for (const sel of ['[data-k="sig_k_ort"]', '#m-b3-ort', '[data-k="k_mail"]']) {
-      if (!(await page.locator(sel).count())) continue;
-      await page.locator(sel).focus();
+    for (const sel of ['[data-k="sig_k_ort"]', '#maengelliste [data-feld="ort"]', '[data-k="k_mail"]']) {
+      assert.ok(await page.locator(sel).count(), `Feld ${sel} fehlt im Test`);
+      await page.locator(sel).first().focus();
       await page.waitForTimeout(500);
       const lage = await page.evaluate((s) => { const e = document.querySelector(s).getBoundingClientRect(); return { oben: e.top, unten: e.bottom, chrome: document.querySelector('.p-chrome').getBoundingClientRect().bottom, fuss: document.querySelector('.fussleiste').getBoundingClientRect().top }; }, sel);
       assert.ok(lage.oben >= lage.chrome - 1 && lage.unten <= lage.fuss + 1, `Fokus liegt unter einer Leiste (${sel}): ${JSON.stringify(lage)}`);
@@ -644,6 +658,7 @@ module.exports = {
     assert.equal(await page.locator('#jetzt-speichern').count(), 0);
     await page.waitForTimeout(150);
     assert.deepEqual(await sichtbareFussKnoepfe(page), ['zum-pdf']);
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('sperrbox')), true, 'Fokus nach dem Abschliessen verloren');
     await context.close();
     await context.close();
 
@@ -754,6 +769,169 @@ module.exports = {
     await lab(2).click();
     assert.deepEqual(Object.values(await farben(lab(2))), ['rgba(16, 16, 17, 0.1)', SCHWARZ, SCHWARZ], 'n.A. gewählt');
     await context.close();
+    await context.close();
+
+    // ==== (p) Seitenende: die Aktion der Fussleiste springt nicht hin und her (die Leiste ändert mit der Aktion ihre Höhe)
+    for (const [breite, hoehe] of [[390, 844], [360, 740], [412, 915]]) {
+      ({ context, page } = await neueSeite(browser, { breite, hoehe }));
+      const idp = await legeAn(page, baseUrl, { leer: true, felder: { messe: 'Probemesse 2027' } });
+      await oeffne(page, baseUrl, idp);
+      await imMenue(page, 'Alles zuklappen');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const folge = await page.evaluate(async () => {
+        const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const w = [];
+        for (let n = 0; n < 40; n++) { await frame(); w.push(`${document.querySelector('.p-nr').textContent}|${[...document.querySelectorAll('.fussleiste button')].filter((b) => !b.hidden).map((b) => b.id).join()}`); }
+        return w;
+      });
+      assert.equal(new Set(folge.slice(5)).size, 1, `Aktion am Seitenende flackert (${breite}): ${[...new Set(folge)].join(' / ')}`);
+      assert.ok(folge[39].startsWith('09|fuss-abschliessen'), `am Ende nicht 09 (${breite}): ${folge[39]}`);
+      await context.close();
+    }
+
+    // ==== (q) Schmale Breiten: die Leiste hat in allen Abschnitten dieselbe Höhe, an den Grenzen flackert nichts
+    for (const breite of [320, 340, 356]) {
+      ({ context, page } = await neueSeite(browser, { breite, hoehe: 640 }));
+      const idq2 = await legeAn(page, baseUrl);
+      await oeffne(page, baseUrl, idq2);
+      const hoehen2 = new Set();
+      for (const [, sid] of ABSCHNITTE) {
+        await zuAbschnitt(page, sid);
+        await page.waitForTimeout(60);
+        hoehen2.add(await page.evaluate(() => document.querySelector('.p-chrome').offsetHeight));
+      }
+      assert.equal(hoehen2.size, 1, `Höhe der Leiste wechselt bei ${breite} px: ${[...hoehen2]}`);
+      for (const sid of ['unterlagen', 'maengel']) {
+        const g = await grenzWechsel(page, sid);
+        assert.equal(g.wechsel, 2, `${breite} px, Grenze ${sid}: ${g.wechsel} Wechsel`);
+      }
+      await context.close();
+    }
+
+    // ==== (r) Hängt das Speichern, öffnet das nächste Protokoll trotzdem (kein leerer Bildschirm ohne Kopf)
+    ({ context, page } = await neueSeite(browser));
+    const idr1 = await legeAn(page, baseUrl, { id: 'haengt-1', leer: true, felder: { messe: 'Messe Eins' } });
+    const idr2 = await legeAn(page, baseUrl, { id: 'haengt-2', leer: true, felder: { messe: 'Messe Zwei' } });
+    await oeffne(page, baseUrl, idr1);
+    await page.evaluate(() => { window.__uebergabeTest.speichereHaengt = true; });
+    await page.getByLabel('Standnummer').fill('C 1');
+    await page.locator('.zurueck').click();
+    await page.locator('.liste-seite').waitFor();
+    await page.goto(`${baseUrl}#protokoll/${idr2}`);
+    await page.locator('.protokoll-kopf').waitFor({ timeout: 8000 });
+    assert.equal((await page.locator('.p-titel').textContent()).trim(), 'Messe Zwei');
+    await context.close();
+
+    // ==== (s) Fokus, Beschriftungen und Masse im Gewerk, Abschnittstitel als Tippziel
+    ({ context, page } = await neueSeite(browser));
+    const ids = await legeAn(page, baseUrl, { leer: true });
+    await oeffne(page, baseUrl, ids);
+    assert.ok((await box(page, 'section#standdaten > h2')).height >= 44, 'Abschnittstitel unter 44 px');
+    const titelA = page.locator('.gewerk[data-code="A"] h3 .titel');
+    await page.keyboard.press('Shift');
+    await titelA.focus();
+    assert.equal(await titelA.evaluate((e) => getComputedStyle(e).outlineColor), WEISS, 'Fokusring auf Schwarz nicht weiss');
+    assert.equal(await titelA.evaluate((e) => getComputedStyle(e).letterSpacing), '0.32px', 'Zeichenabstand des Gewerk-Titels');
+    assert.equal(await page.locator('.gewerk[data-code="A"] h3 .chev').evaluate((e) => e.getBoundingClientRect().width > 11 && e.getBoundingClientRect().width < 20), true, 'Pfeil nicht gross genug');
+    await context.close();
+
+    // ==== (t) Fokus: ein Feld unter der Fussleiste wird in den Blick geholt, bei Wahlfeldern die Beschriftung
+    ({ context, page } = await neueSeite(browser));
+    const idt2 = await legeAn(page, baseUrl, { leer: true });
+    await oeffne(page, baseUrl, idt2);
+    const imBlick = (sel, ref) => page.evaluate(([s, r]) => { const e = document.querySelector(r || s).getBoundingClientRect(); return { oben: e.top, unten: e.bottom, chrome: document.querySelector('.p-chrome').getBoundingClientRect().bottom, fuss: document.querySelector('.fussleiste').getBoundingClientRect().top }; }, [sel, ref]);
+    await page.evaluate(() => { const e = document.querySelector('#f-standnr'); window.scrollTo(0, window.scrollY + e.getBoundingClientRect().top - (innerHeight - 30)); });
+    await page.locator('#f-standnr').focus({ timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => { const e = document.querySelector('#f-standnr'); window.scrollTo(0, window.scrollY + e.getBoundingClientRect().top - (innerHeight - 30)); document.activeElement.blur(); e.focus({ preventScroll: true }); });
+    await page.waitForTimeout(700);
+    let lage = await imBlick('#f-standnr');
+    assert.ok(lage.oben >= lage.chrome - 1 && lage.unten <= lage.fuss + 1, `Feld unter der Fussleiste nicht in den Blick geholt: ${JSON.stringify(lage)}`);
+    await page.locator('.gewerk[data-code="A"] .titel').click();
+    await page.evaluate(() => {
+      const l = document.querySelector('.gewerk[data-code="A"] .seg label');
+      window.scrollTo(0, window.scrollY + l.getBoundingClientRect().top - (innerHeight - 25));
+      document.querySelector('.gewerk[data-code="A"] .seg input').focus({ preventScroll: true });
+    });
+    await page.waitForTimeout(700);
+    lage = await imBlick(null, '.gewerk[data-code="A"] .seg label');
+    assert.ok(lage.oben >= lage.chrome - 1 && lage.unten <= lage.fuss + 1, `Beschriftung des Wahlfelds nicht in den Blick geholt: ${JSON.stringify(lage)}`);
+    await context.close();
+
+    // ==== (u) Blatt: Fokus auf dem aktuellen Abschnitt, Masse, aria
+    ({ context, page } = await neueSeite(browser));
+    const idu = await legeAn(page, baseUrl);
+    await oeffne(page, baseUrl, idu);
+    assert.equal(await page.locator('.p-menue').getAttribute('aria-controls'), 'p-menue-liste');
+    assert.equal(await page.locator('#p-menue-liste').count(), 1);
+    assert.equal(await page.locator('.p-liste').getAttribute('aria-haspopup'), 'dialog');
+    await zuAbschnitt(page, 'maengel');
+    await warte(page, () => document.querySelector('.p-nr').textContent === '06');
+    await page.locator('.p-liste').click();
+    assert.match(await page.evaluate(() => document.activeElement.textContent), /Mängelliste/, 'Fokus im Blatt nicht auf dem aktuellen Abschnitt');
+    const klein2 = await page.locator('dialog.abschnitts-blatt button').evaluateAll((bs) => bs.map((b) => ({ t: b.textContent.trim().slice(0, 14), h: Math.round(b.getBoundingClientRect().height) })).filter((b) => b.h < 44));
+    assert.deepEqual(klein2, [], 'Einträge im Blatt unter 44 px');
+    await page.locator('.p-blatt-eintrag', { hasText: 'Einweisung' }).click();
+    await warte(page, () => document.querySelector('.p-nr').textContent === '05');
+    await page.locator('.p-liste').click();
+    assert.match(await page.locator('.p-blatt-eintrag[aria-current="true"]').textContent(), /05\s*Einweisung/, 'aria-current nach dem Sprung');
+    await page.keyboard.press('Escape');
+    await context.close();
+
+    // ==== (v) Haken in der Fussleiste nur bei gesichertem Stand; erzwungene Farben
+    ({ context, page } = await neueSeite(browser));
+    const idv = await legeAn(page, baseUrl, { leer: true });
+    await oeffne(page, baseUrl, idv);
+    assert.equal(await page.locator('.p-haken').isVisible(), true, 'Haken beim Start');
+    await page.getByLabel('Standnummer').fill('C 117');
+    await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+    assert.equal(await page.locator('.p-haken').isVisible(), true, 'Haken nach dem Speichern');
+    await page.evaluate(() => { window.__uebergabeTest.speichereHaengt = true; });
+    await page.getByLabel('Standnummer').fill('C 118');
+    await page.locator('#speicherstatus', { hasText: 'Speichern …' }).waitFor();
+    assert.equal(await page.locator('.p-haken').isVisible(), false, 'Haken während des Speicherns');
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.locator('.p-menue').click();
+    assert.ok(Number.parseFloat(await stil(page, '.p-menue-liste', 'borderTopWidth')) >= 1, 'Menü ohne Abgrenzung bei erzwungenen Farben');
+    await page.keyboard.press('Escape');
+    const balken = await page.evaluate(() => { const a = getComputedStyle(document.querySelector('.p-balken span.aktiv')).backgroundColor; const n = getComputedStyle(document.querySelector('.p-balken span:not(.aktiv)')).backgroundColor; return { a, n }; });
+    assert.notEqual(balken.a, balken.n, 'Fortschrittsbalken bei erzwungenen Farben nicht unterscheidbar');
+    await context.close();
+
+    // ==== (w) Fussleiste: Aktion rechts, kurzer Status, Leiste niedrig
+    for (const breite of [360, 390]) {
+      ({ context, page } = await neueSeite(browser, { breite, hoehe: 800 }));
+      const idw = await legeAn(page, baseUrl, { leer: true });
+      await oeffne(page, baseUrl, idw);
+      await page.getByLabel('Standnummer').fill('C 117');
+      await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
+      for (const sid of ['unterschriften', 'maengel']) {
+        await zuAbschnitt(page, sid);
+        await page.waitForTimeout(100);
+        const aktion = await page.evaluate(() => { const b = [...document.querySelectorAll('.fussleiste .p-fuss-zeile button')].find((x) => !x.hidden).getBoundingClientRect(); return { rechts: b.right, breite: innerWidth, hoehe: document.querySelector('.fussleiste').getBoundingClientRect().height }; });
+        assert.ok(aktion.rechts >= aktion.breite - 18 && aktion.rechts <= aktion.breite - 12, `${sid} ${breite} px: Aktion nicht rechts (${aktion.rechts} von ${aktion.breite})`);
+        assert.ok(aktion.hoehe <= 72, `${sid} ${breite} px: Fussleiste ${aktion.hoehe} px hoch`);
+      }
+      await context.close();
+    }
+
+    // ==== (x) Tablet drehen mit Fokus im Textfeld: die Fussleiste bleibt
+    ({ context, page } = await neueSeite(browser, { breite: 768, hoehe: 1024 }));
+    const idx = await legeAn(page, baseUrl, { leer: true });
+    await oeffne(page, baseUrl, idx);
+    await page.locator('#f-standnr').focus();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.fussleiste').evaluate((e) => e.classList.contains('p-tippt')), false, 'Fussleiste verschwindet beim Drehen');
+    await context.close();
+
+    // ==== (y) Marke «Abgeschlossen» lässt dem Titel genug Platz
+    for (const [breite, mindest] of [[360, 85], [375, 95]]) {
+      ({ context, page } = await neueSeite(browser, { breite }));
+      const idy = await legeAn(page, baseUrl, { abgeschlossen: true });
+      await oeffne(page, baseUrl, idy);
+      assert.ok((await box(page, '.p-kopf-text')).width >= mindest, `Titel bei ${breite} px nur ${(await box(page, '.p-kopf-text')).width} px breit`);
+      await context.close();
+    }
     await context.close();
   },
 };

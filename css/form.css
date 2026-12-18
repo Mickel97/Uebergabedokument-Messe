@@ -10,7 +10,7 @@
 /* Abschnitte im Stil «01 STANDDATEN» */
 .formular section{margin-top:var(--y-15); padding-top:0; border-top:0; min-width:0}
 .formular section.mit-karte > .inhalt,.karte{background:var(--papier); padding:15px}
-.formular section > h2{display:flex; align-items:center; gap:12px; margin-bottom:14px; font-size:21px; color:var(--schwarz); cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
+.formular section > h2{min-height:44px; display:flex; align-items:center; gap:12px; margin-bottom:14px; font-size:21px; color:var(--schwarz); cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
 .formular section > h2 .num{flex:none; color:var(--lila)}
 .formular h3{font-size:16px; color:var(--lila); letter-spacing:.05em}
 .chev{display:inline-block; flex:none; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); transition:transform .15s; margin:0 4px 4px}
@@ -54,11 +54,12 @@ table{width:100%; border-collapse:collapse}
 .gewerk{margin-top:10px; background:var(--papier); border:0}
 .gewerk h3{margin:0; min-height:54px; display:flex; align-items:stretch; background:var(--schwarz); color:var(--weiss); font-size:16px; line-height:1.2; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
 .gewerk h3 .code{flex:none; display:flex; align-items:center; justify-content:center; width:44px; background:var(--lila); color:var(--weiss); font-size:20px; letter-spacing:0}
-.gewerk h3 .titel{flex:1 1 140px; min-width:0; align-self:center; padding:8px 12px; line-height:1.2; text-align:left; font:inherit; background:transparent; color:inherit; border:0; text-transform:inherit; letter-spacing:inherit; word-spacing:inherit; -webkit-text-fill-color:inherit}
+.gewerk h3 .titel{flex:1 1 140px; min-width:0; align-self:center; padding:8px 12px; line-height:1.2; text-align:left; font:inherit; background:transparent; color:inherit; border:0; text-transform:inherit; letter-spacing:.02em; word-spacing:0; -webkit-text-fill-color:inherit}
+.gewerk h3 .titel:focus-visible{outline-color:var(--weiss); outline-offset:-2px} /* auf Schwarz ist der Umriss weiss (Lila hätte 2.0:1) */
 .gewerk h3 .cnt{display:block; margin-top:2px; font-family:Inter,sans-serif; font-weight:700; font-size:12.8px; line-height:1.2; color:var(--weiss); text-transform:none; letter-spacing:0; word-spacing:0}
 .gewerk h3 .actions{display:none; gap:10px; flex:none; align-self:center; padding:5px 0}
 .gewerk h3 .actions button{font-family:Inter,sans-serif; text-transform:none; letter-spacing:0; word-spacing:0}
-.gewerk h3 .chev{align-self:center; margin:0 16px 4px 12px}
+.gewerk h3 .chev{align-self:center; width:12px; height:12px; margin:0 16px 4px 12px}
 .alle-zeile{display:flex; gap:10px; padding:10px 15px}
 .gewerk:not(.open) .alle-zeile{display:none}
 @media (min-width:721px){.gewerk h3 .actions{display:flex} .alle-zeile{display:none}}
@@ -74,7 +75,7 @@ table{width:100%; border-collapse:collapse}
 .seg label.on-na{background:rgba(16,16,17,.10); border-color:var(--schwarz); color:var(--schwarz); -webkit-text-fill-color:var(--schwarz)}
 .seg label:focus-within{outline:2px solid var(--lila); outline-offset:1px}
 .item.extra .name{display:flex; gap:6px; align-items:center}
-.item.extra .name input{min-height:40px; padding:6px 8px}
+.item.extra .name input{min-height:44px; padding:6px 8px}
 .item.extra .name button{flex:none; width:44px; padding:0; font-size:18px; font-weight:400}
 .add-pos{padding:8px 15px; border-top:1px solid var(--linie)}
 .gewerk .note{padding:8px 15px 12px; border-top:1px solid var(--linie)}
@@ -180,7 +181,7 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .foto-bild img{display:block; max-width:100%; max-height:120px; width:auto; height:auto; object-fit:contain}
 .foto-fehlt{font-size:13px; color:var(--text-2); padding:8px; text-align:center}
 .bildtext-etikett{font-size:12.8px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2)}
-.fotoliste input.bildtext{padding:6px 8px; min-height:40px}
+.fotoliste input.bildtext{padding:6px 8px; min-height:44px}
 .fotoliste .foto-entfernen{align-self:flex-start}
 #fotos-gesamt{margin:8px 0 0; font-size:14px}
 #fotos-warnung[hidden]{display:none}
