@@ -47,6 +47,7 @@ module.exports = {
     await page.locator('#dlg-verantw').selectOption('Michael Leu, 079 333 21 16');
     await page.getByRole('button', { name: 'Mangel übernehmen' }).click();
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     await gespeichert(page);
     assert.equal(await page.locator('.mangel').count(), 1);
     const karte = page.locator('.mangel').first();
@@ -65,6 +66,7 @@ module.exports = {
     await dialog(page).waitFor();
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     assert.equal(await page.locator('.mangel').count(), 1, 'Abbrechen hat einen Mangel angelegt');
     assert.equal(await b.locator('[data-id="B02"] input[value="warn"]').isChecked(), true, 'Status ging verloren');
     const spaeter = b.locator('[data-id="B02"] .mangelmarke').getByRole('button', { name: 'Mangel erfassen' });
@@ -72,6 +74,7 @@ module.exports = {
     await dialog(page).waitFor();
     await page.keyboard.press('Escape');
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     assert.equal(await page.locator('.mangel').count(), 1, 'Esc hat einen Mangel angelegt');
     await spaeter.click();
     await dialog(page).waitFor();
@@ -81,6 +84,7 @@ module.exports = {
     await page.locator('#dlg-text').fill('Logo schief');
     await page.getByRole('button', { name: 'Mangel übernehmen', exact: true }).click();
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     await gespeichert(page);
     let stand = await maengelStand(page);
     assert.equal(stand.maengel.length, 2);
@@ -109,6 +113,7 @@ module.exports = {
     assert.equal(await page.locator('.mangel').count(), 2, 'Enter hat einen Mangel angelegt');
     await page.getByRole('button', { name: 'Mangel übernehmen', exact: true }).click();
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     await gespeichert(page);
     stand = await maengelStand(page);
     assert.equal(stand.maengel[2].gewerk, 'C');
@@ -122,6 +127,7 @@ module.exports = {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Mit Foto übernehmen' }).click()]);
     assert.equal(chooser.isMultiple(), false, 'Kamera statt Galerie erwartet');
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     assert.equal(await page.locator('.mangel').count(), 4);
 
     // ---- (f) Mangel aus der Mängelliste entfernen: die Position bietet wieder «Mangel erfassen» an
@@ -162,6 +168,7 @@ module.exports = {
     await page.locator('#dlg-text').fill('Leuchtmittel defekt');
     await page.getByRole('button', { name: 'Mangel übernehmen', exact: true }).click();
     await dialog(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     await gespeichert(page);
     assert.deepEqual(fragen, ['Eine Änderung löscht beide Unterschriften. Fortfahren?', 'Eine Änderung löscht beide Unterschriften. Fortfahren?'], `Rückfragen: ${fragen.length}`);
     stand = await maengelStand(page);

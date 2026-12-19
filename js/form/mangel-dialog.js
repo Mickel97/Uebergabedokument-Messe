@@ -9,40 +9,44 @@ import { auswahlMitHandeingabe, el, symbol } from './dom.js';
 export const dialogMoeglich = () => typeof HTMLDialogElement === 'function' && typeof document.createElement('dialog').showModal === 'function';
 
 // Hält das Blatt im sichtbaren Bereich, wenn eine Tastatur ihn verkleinert. Android Chrome verkleinert das Fenster selbst
-// (interactive-widget=resizes-content im Viewport-Meta), dort ändert sich nichts. iOS Safari verkleinert nur den sichtbaren
+// (interactive-widget=resizes-content im Viewport-Meta), dort ändert sich nur die Fensterhöhe. iOS Safari verkleinert nur den sichtbaren
 // Bereich (visualViewport): das Blatt sitzt dann mit seiner Unterkante über der Tastatur und ist höchstens so hoch wie der sichtbare Bereich.
-// Gibt eine Funktion zurück, die die Beobachter löst.
-const TASTATUR_MIN = 100; // px, ab denen der Unterschied zwischen Fenster und sichtbarem Bereich als Tastatur gilt
+// Das gilt auch beim Zoomen mit zwei Fingern (das Blatt bleibt im sichtbaren Bereich). Gibt eine Funktion zurück, die die Beobachter löst.
+const SICHT_MIN = 20; // px Unterschied zwischen Fenster und sichtbarem Bereich, ab denen das Blatt hineinrückt (auch eine Leiste über der Tastatur)
+const TASTATUR_MIN = 100; // px, ab denen die Tastatur als gross gilt (dann entfällt die Hinweisbox)
 function halteImSichtbaren(dialog) {
   const vv = window.visualViewport;
-  if (!vv) return () => {};
   let war = false;
+  // Das Feld mit dem Fokus muss bei jeder Änderung der Höhe im Blick bleiben (Vorschlagsleiste, Wechsel der Tastatur, Einblenden in Stufen)
+  const rolleNach = () => {
+    requestAnimationFrame(() => {
+      const fokus = document.activeElement;
+      if (dialog.isConnected && dialog.contains(fokus) && fokus.matches?.('input, textarea, select')) fokus.scrollIntoView({ block: 'nearest' });
+    });
+  };
   const setze = () => {
-    // Beim Zoomen mit zwei Fingern wird der sichtbare Bereich auch kleiner: das ist keine Tastatur
-    const tastatur = Math.abs(vv.scale - 1) < 0.01 && window.innerHeight - vv.height > TASTATUR_MIN;
-    dialog.classList.toggle('tastatur', tastatur);
-    if (tastatur) {
+    const unterschied = vv ? window.innerHeight - vv.height : 0;
+    const eng = unterschied > SICHT_MIN;
+    dialog.classList.toggle('tastatur', eng);
+    dialog.classList.toggle('tastatur-gross', unterschied > TASTATUR_MIN);
+    if (eng) {
       dialog.style.setProperty('--sicht-unten', `${Math.max(0, Math.round(window.innerHeight - vv.offsetTop - vv.height))}px`);
       dialog.style.setProperty('--sicht-hoehe', `${Math.round(vv.height)}px`);
     } else {
       dialog.style.removeProperty('--sicht-unten');
       dialog.style.removeProperty('--sicht-hoehe');
     }
-    // Das Feld mit dem Fokus muss nach dem Verkleinern im Blick bleiben
-    if (tastatur !== war) {
-      war = tastatur;
-      requestAnimationFrame(() => {
-        const fokus = document.activeElement;
-        if (dialog.contains(fokus) && fokus.scrollIntoView) fokus.scrollIntoView({ block: 'nearest' });
-      });
-    }
+    if (eng || war) rolleNach();
+    war = eng;
   };
-  vv.addEventListener('resize', setze);
-  vv.addEventListener('scroll', setze);
+  vv?.addEventListener('resize', setze);
+  vv?.addEventListener('scroll', setze);
+  window.addEventListener('resize', rolleNach); // Android: das Fenster selbst wird kleiner
   setze();
   return () => {
-    vv.removeEventListener('resize', setze);
-    vv.removeEventListener('scroll', setze);
+    vv?.removeEventListener('resize', setze);
+    vv?.removeEventListener('scroll', setze);
+    window.removeEventListener('resize', rolleNach);
   };
 }
 
@@ -57,13 +61,14 @@ export function oeffneMangelDialog(ctx, { code, positionsId, positionsText }) {
   const beschreibung = el('textarea', { id: 'dlg-text', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'enter', rows: '2' });
   const frist = el('input', { id: 'dlg-frist', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done' });
   // Priorität: drei Kacheln, darunter die Erklärung der gewählten. Jede Kachel ist ein echter Radio-Knopf (Pfeiltasten in der Gruppe,
-  // Screenreader sagen Wahl und Zustand an). Ohne Wahl steht keine Erklärung da und keine Priorität ist vorgewählt.
+  // Screenreader sagen Wahl, Zustand und Erklärung an: sie steht im Namen, deshalb hat der sichtbare Absatz keine Live-Region).
+  // Ohne Wahl steht keine Erklärung da und keine Priorität ist vorgewählt.
   const prio = el('div', { class: 'prio-kacheln', role: 'radiogroup', 'aria-labelledby': 'dlg-prio-etikett' });
-  const erklaerung = el('p', { class: 'prio-erklaerung', 'aria-live': 'polite' });
+  const erklaerung = el('p', { class: 'prio-erklaerung' });
   for (const p of PRIORITAETEN) {
     // Der Name enthält Ziffer und Text der Priorität (sichtbar ist nur die Ziffer, sie steht am Anfang des Namens)
     const radio = el('input', { type: 'radio', name: 'dlg_prio', value: p.nr, 'aria-label': `${p.nr}, ${p.text}` });
-    const kachel = el('label', { class: 'prio-kachel' }, radio, el('span', { class: 'nr', text: p.nr }));
+    const kachel = el('label', { class: 'prio-kachel' }, radio, el('span', { class: 'nr', 'aria-hidden': 'true', text: p.nr }));
     radio.addEventListener('change', () => {
       werte.prio = p.nr;
       erklaerung.textContent = p.text;
@@ -81,7 +86,10 @@ export function oeffneMangelDialog(ctx, { code, positionsId, positionsText }) {
     textAttribute: { autocapitalize: 'sentences' },
   });
 
+  let erledigt = false; // ein zweiter Tipp oder Klick (auch im selben Augenblick) legt keinen zweiten Mangel an
   const uebernehmen = (mitFoto) => () => {
+    if (erledigt) return;
+    erledigt = true;
     const m = fuegeMangelZurPositionHinzu(ctx.protokoll, {
       gewerk: code,
       position: positionsId,
@@ -97,6 +105,9 @@ export function oeffneMangelDialog(ctx, { code, positionsId, positionsText }) {
     if (gilt === false) return;
     ctx.zeichneMaengel();
     ctx.markenAktualisieren();
+    // Wurde das Blatt über den Knopf «Mangel erfassen» unter der Position geöffnet, ersetzt die Marke diesen Knopf (der Fokus fiel auf body):
+    // der Fokus geht dann an den Status der Position
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector(`.item[data-id="${positionsId}"] input[value="warn"]`)?.focus({ preventScroll: true });
     // Direkt aus dem Tipp heraus: Die Kamera öffnet sich nur, wenn sie aus der Nutzeraktion kommt
     if (mitFoto) document.querySelector(`.mangel[data-id="${m.id}"] .foto-aufnehmen`)?.click();
   };
@@ -141,6 +152,14 @@ export function oeffneMangelDialog(ctx, { code, positionsId, positionsText }) {
   dialog.addEventListener('close', () => {
     loese();
     dialog.remove();
+    // Ein zweiter Tipp kurz nach dem Schliessen träfe sonst das Element, das unter dem Blatt lag (eine andere Position würde «Mangel»,
+    // ein Knopf der Kopfzeile würde ausgelöst). Das Blatt schliesst im ersten Tipp, der zweite Tipp darf 400 ms lang nichts bewirken.
+    const schild = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener('click', schild, true);
+    setTimeout(() => document.removeEventListener('click', schild, true), 400);
   });
   document.body.append(dialog);
   // Die Bewegung des Einblendens gilt nur für das Öffnen: beim Drehen über die 600-px-Grenze bei offenem Blatt soll sie nicht neu starten

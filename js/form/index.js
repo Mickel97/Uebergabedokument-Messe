@@ -485,6 +485,7 @@ export async function mountFormular(host, opts = {}) {
   aufraeumen = async () => {
     rahmen.zerstoere(); // zuerst und ohne Warten: die Werte auf <html> dürfen nicht in die nächste Ansicht hineinreichen
     ctx.beendet = true;
+    document.querySelector('dialog.mangel-dialog')?.close(); // ein offenes Blatt «Mangel erfassen» bliebe sonst über der nächsten Ansicht stehen
     document.removeEventListener('visibilitychange', beiSichtbarkeit);
     window.removeEventListener('pagehide', beiVerlassen);
     window.removeEventListener('hashchange', beiVerlassen);

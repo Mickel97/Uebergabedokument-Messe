@@ -310,13 +310,14 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 .mangel-dialog[open]{display:flex; flex-direction:column}
 .mangel-dialog::backdrop{background:rgba(16,16,17,.55)}
 .mangel-dialog form{display:flex; flex-direction:column; flex:1 1 auto; min-height:0; margin:0}
-.dialog-inhalt{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:12px; padding:20px max(20px,env(safe-area-inset-right)) 15px max(20px,env(safe-area-inset-left))}
+.mangel-dialog{--dlg-unten:20px}
+.dialog-inhalt{flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:12px; padding:20px 20px 15px}
 .dialog-kopf{display:flex; align-items:center; justify-content:space-between; gap:10px}
 .mangel-dialog h2{margin:0; font-size:24px; line-height:1.2; letter-spacing:.02em; color:var(--schwarz)}
 .dialog-zu{flex:none}
 .dialog-kontexte{display:flex; flex-direction:column; gap:2px}
-.dialog-kontext{margin:0}
-.dialog-paar{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end}
+.dialog-kontext{margin:0; overflow-wrap:anywhere}
+.dialog-paar{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start}
 .dialog-hinweis{margin:0; font-size:12.8px; line-height:1.4}
 .f > .etikett{font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:12.8px; letter-spacing:.06em; word-spacing:.3em; text-transform:uppercase; color:var(--text-2)}
 /* Priorität: drei Kacheln mit der Erklärung der gewählten darunter */
@@ -325,26 +326,36 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 .prio-kachel.gewaehlt{background:var(--schwarz); border-color:var(--schwarz); color:var(--weiss)}
 .prio-kachel input{position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer}
 .prio-kachel:has(input:focus-visible){outline:2px solid var(--lila); outline-offset:2px}
-.prio-erklaerung{margin:0; min-height:calc(12.8px * 1.4); font-size:12.8px; line-height:1.4; color:var(--text-2)}
+.prio-erklaerung{margin:0; min-height:calc(12.8px * 1.4 * 2); font-size:12.8px; line-height:1.4; color:var(--text-2)} /* zwei Zeilen: die längste Erklärung (Priorität 3) braucht am Handy zwei */
 @media (forced-colors:active){.prio-kachel.gewaehlt{border-color:Highlight; outline:2px solid Highlight}}
 /* Knopfbereich: fest am unteren Rand des Blatts */
-.mangel-dialog .knopfzeile{flex:none; display:flex; flex-wrap:wrap; gap:10px; margin:0; padding:12px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); border-top:1px solid var(--linie); background:var(--papier)}
+.mangel-dialog .knopfzeile{flex:none; display:flex; flex-wrap:wrap; gap:10px; margin:0; padding:12px 20px var(--dlg-unten); border-top:1px solid var(--linie); background:var(--papier)}
 .mangel-dialog .knopfzeile button{flex:1 1 0; min-width:0; padding-left:8px; padding-right:8px}
 .mangel-dialog .mit-symbol{display:inline-flex; align-items:center; justify-content:center; gap:10px}
 .mangel-dialog .mit-symbol svg{flex:none}
 /* Tastatur: das Blatt sitzt über ihr und ist höchstens so hoch wie der sichtbare Bereich, ohne Hinweisbox (js: halteImSichtbaren) */
 .mangel-dialog.tastatur{top:auto; bottom:var(--sicht-unten,0px); margin-bottom:0; max-height:calc(var(--sicht-hoehe,100dvh) - 8px)}
-.mangel-dialog.tastatur .dialog-hinweis{display:none}
+.mangel-dialog.tastatur-gross .dialog-hinweis{display:none}
 @media (max-width:599px){
   .mangel-dialog{width:100%; margin:auto 0 0; border-width:2px 0 0}
   .mangel-dialog .knopfzeile{flex-direction:column; flex-wrap:nowrap}
   .mangel-dialog .knopfzeile button{flex:none; width:100%; min-height:50px}
+  .dialog-paar{grid-template-columns:minmax(0,1fr)} /* die Namen mit Mobilnummer passen sonst nicht in die halbe Breite */
+  /* Sicherer Rand nur am Blatt, das an der Fensterkante sitzt (nicht im mittigen Fenster, nicht über der Tastatur) */
+  .dialog-inhalt{padding-left:max(20px,env(safe-area-inset-left)); padding-right:max(20px,env(safe-area-inset-right))}
+  .mangel-dialog .knopfzeile{padding-left:max(20px,env(safe-area-inset-left)); padding-right:max(20px,env(safe-area-inset-right)); padding-bottom:calc(var(--dlg-unten) + env(safe-area-inset-bottom))}
+  .mangel-dialog.tastatur .knopfzeile{padding-bottom:var(--dlg-unten)}
 }
 /* Niedrige Fenster (Handy quer): enger, damit neben Kopf und Knöpfen noch Felder zu sehen sind */
 @media (max-height:480px){
+  .mangel-dialog{--dlg-unten:10px}
   .dialog-inhalt{gap:8px; padding-top:12px; padding-bottom:10px}
   .mangel-dialog h2{font-size:20px}
-  .mangel-dialog .knopfzeile{padding-top:8px; padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .mangel-dialog .knopfzeile{padding-top:8px}
+}
+@media (max-height:480px) and (max-width:599px){
+  .mangel-dialog .knopfzeile{flex-direction:row}
+  .mangel-dialog .knopfzeile button{flex:1 1 0; width:auto; min-height:44px}
 }
 @keyframes blatt-auf{from{transform:translateY(100%)}to{transform:none}}
 @media (max-width:599px) and (prefers-reduced-motion:no-preference){.mangel-dialog.neu[open]{animation:blatt-auf .18s ease-out}} /* nur beim Öffnen, js nimmt «neu» nach der Bewegung weg */

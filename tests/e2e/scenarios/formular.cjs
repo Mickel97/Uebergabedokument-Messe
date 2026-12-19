@@ -99,6 +99,7 @@ module.exports = {
     await b.locator('[data-id="B01"] label', { hasText: 'Mangel' }).click();
     await page.locator('dialog.mangel-dialog').waitFor(); // Pop-up «Mangel erfassen»: hier nur wegklicken, getestet in mangel-dialog
     await page.getByRole('button', { name: 'Abbrechen' }).click();
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp)
     assert.match(await b.locator('.cnt').textContent(), /1\/5, 1 Mangel/);
 
     // «Alle i.O.» lässt den erfassten Mangel stehen (Review Focus 4)

@@ -759,6 +759,7 @@ module.exports = {
     assert.deepEqual(Object.values(await farben(lab(1))), [SCHWARZ, SCHWARZ, WEISS], 'Mangel gewählt');
     await page.locator('#dlg-abbrechen').click();
     await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+    await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp)
     // (o) Marke unter der Position: kleine Hauptaktion mit Plus-Symbol
     const marke = z.locator('.mangelmarke button');
     assert.equal(await marke.count(), 1);

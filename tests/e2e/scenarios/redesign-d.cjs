@@ -6,7 +6,6 @@ const LILA = 'rgb(80, 54, 137)';
 const SCHWARZ = 'rgb(16, 16, 17)';
 const WEISS = 'rgb(231, 230, 230)';
 const TEXT2 = 'rgb(85, 84, 84)';
-const PRIO = ['vor Messebeginn zwingend zu beheben', 'Nachbesserung terminiert, Betrieb nicht behindert', null];
 
 async function neueSeite(browser, { breite = 390, hoehe = 844, touch = true, reducedMotion } = {}) {
   const context = await browser.newContext({ viewport: { width: breite, height: hoehe }, serviceWorkers: 'block', ...(reducedMotion ? { reducedMotion } : {}), ...(touch ? { hasTouch: true, isMobile: true } : {}) });
@@ -52,9 +51,29 @@ const fenster = async (page, breite, hoehe) => {
 const rect = (page, sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; });
 const stil = (page, sel, eig) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], eig);
 
+// Nachgebildeter sichtbarer Bereich (iOS: die Tastatur verkleinert ihn, das Fenster bleibt gleich) samt Zähler der Beobachter
+const vvNachbau = () => {
+  const vv = window.visualViewport;
+  window.__vv = { h: null, top: 0, scale: 1, zaehler: 0 };
+  Object.defineProperty(vv, 'height', { configurable: true, get: () => window.__vv.h ?? window.innerHeight });
+  Object.defineProperty(vv, 'offsetTop', { configurable: true, get: () => window.__vv.top });
+  Object.defineProperty(vv, 'scale', { configurable: true, get: () => window.__vv.scale });
+  const add = vv.addEventListener.bind(vv);
+  const rem = vv.removeEventListener.bind(vv);
+  vv.addEventListener = (t, f, o) => { window.__vv.zaehler++; return add(t, f, o); };
+  vv.removeEventListener = (t, f, o) => { window.__vv.zaehler--; return rem(t, f, o); };
+};
+const setzeVv = (page, h, top = 0, scale = 1, art = 'resize') => page.evaluate(([hh, tt, ss, aa]) => { window.__vv.h = hh; window.__vv.top = tt; window.__vv.scale = ss; window.visualViewport.dispatchEvent(new Event(aa)); }, [h, top, scale, art]);
+// Alle sichtbaren Felder des Blatts (ohne die versteckten Radio-Knöpfe der Kacheln): Schrift und Höhe
+const felder = (page) => page.evaluate(() => [...document.querySelectorAll('.mangel-dialog input:not([type=radio]), .mangel-dialog select, .mangel-dialog textarea')].filter((e) => e.getClientRects().length).map((e) => ({ id: e.id, fs: parseFloat(getComputedStyle(e).fontSize), h: e.getBoundingClientRect().height })));
+
 module.exports = {
   name: 'redesign-d',
-  async run({ browser, baseUrl }) {
+  async run({ browser, baseUrl, root }) {
+    // Die Texte der Prioritäten stehen nur im Schema (geschützt): der Test liest sie von dort
+    const { PRIORITAETEN } = await import(require('node:url').pathToFileURL(`${root}/js/schema.js`).href);
+    const PRIO = PRIORITAETEN.map((p) => p.text);
+    assert.equal(PRIO.length, 3);
     // ==== (a) Blatt am Handy (390 × 844): am unteren Rand, volle Breite, Aufbau nach Screen 03
     {
       const { context, page, fehler } = await neueSeite(browser);
@@ -82,10 +101,15 @@ module.exports = {
       assert.ok((await rect(page, '#dlg-text')).h >= 64);
       const ort = await rect(page, '#dlg-ort');
       assert.ok(Math.abs(ort.w - 350) <= 1 && Math.abs(ort.l - 20) <= 1, `Feld «Ort» ${ort.w} px breit bei ${ort.l}`);
-      // Frist und Verantwortlich nebeneinander, gleich breit, Unterkanten gleich
+      // Frist und Verantwortlich untereinander in voller Breite (die Namen mit Mobilnummer passen nicht in die halbe Breite)
       const fr = await rect(page, '#dlg-frist');
       const ve = await rect(page, '#dlg-verantw');
-      assert.ok(ve.l > fr.r && Math.abs(fr.w - ve.w) <= 2 && Math.abs(fr.b - ve.b) <= 1 && Math.abs(ve.l - fr.r - 10) <= 1, `Frist ${JSON.stringify(fr)} Verantwortlich ${JSON.stringify(ve)}`);
+      assert.ok(ve.t >= fr.b && Math.abs(fr.w - 350) <= 1 && Math.abs(ve.w - 350) <= 1 && Math.abs(fr.l - ve.l) <= 1, `Frist ${JSON.stringify(fr)} Verantwortlich ${JSON.stringify(ve)}`);
+      const lesbar = await page.evaluate(() => { const s = document.querySelector('#dlg-verantw'); return [...s.options].map((o) => o.text); });
+      assert.ok(lesbar.some((t) => /079/.test(t)), 'Namen mit Mobilnummer in der Auswahl');
+      // Alle Felder 16 px Schrift und mindestens 44 hoch
+      const ff = await felder(page);
+      assert.ok(ff.length >= 4 && ff.every((x) => x.fs >= 16 && x.h >= 44), `Felder: ${JSON.stringify(ff)}`);
       // Hinweisbox am Handy sichtbar, ohne Seitenrand
       const h = await page.locator('.dialog-hinweis').evaluate((e) => { const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return { sichtbar: r.height > 0, fs: s.fontSize, grund: s.backgroundColor, rand: s.borderLeftWidth, text: e.textContent }; });
       assert.deepEqual([h.sichtbar, h.fs, h.rand], [true, '12.8px', '0px']);
@@ -149,6 +173,14 @@ module.exports = {
       const a = await rect(page, '#dlg-uebernehmen');
       const b = await rect(page, '#dlg-uebernehmen-foto');
       assert.ok(Math.abs(a.t - b.t) <= 1 && b.l > a.r, `Knöpfe bei ${breite} px nicht nebeneinander`);
+      assert.ok(a.h >= 44 && b.h >= 44, `Knöpfe ${a.h} und ${b.h} px hoch bei ${breite} px`);
+      assert.ok((await rect(page, '#dlg-abbrechen')).h >= 44 && (await page.locator('.prio-kachel').evaluateAll((l) => l.every((e) => e.getBoundingClientRect().height >= 44))));
+      const ff = await felder(page);
+      assert.ok(ff.every((x) => x.fs >= 16 && x.h >= 44), `Felder bei ${breite} px: ${JSON.stringify(ff)}`);
+      // Frist und Verantwortlich nebeneinander, oben bündig
+      const fr = await rect(page, '#dlg-frist');
+      const ve = await rect(page, '#dlg-verantw');
+      if (breite >= 700 || hoehe <= 480) assert.ok(ve.l > fr.r && Math.abs(fr.t - ve.t) <= 1, `Frist ${JSON.stringify(fr)} Verantwortlich ${JSON.stringify(ve)} bei ${breite} px`);
       const k = await rect(page, '.mangel-dialog .knopfzeile');
       assert.ok(k.t >= d.t && k.b <= d.b + 0.5 && k.b <= hoehe, 'Knopfbereich ausserhalb');
       await context.close();
@@ -168,9 +200,10 @@ module.exports = {
       assert.equal(await page.locator('.prio-kachel input:checked').count(), 0);
       assert.ok(k.every((x) => x.bg === 'rgba(0, 0, 0, 0)' && x.farbe === TEXT2));
       assert.equal((await page.locator('.prio-erklaerung').textContent()).trim(), '');
-      assert.ok((await rect(page, '.prio-erklaerung')).h >= 17, 'Platz für die Erklärung nicht reserviert');
+      assert.ok((await rect(page, '.prio-erklaerung')).h >= 35, 'Platz für zwei Zeilen der Erklärung nicht reserviert');
       // Wahl per Tipp: Fläche Schwarz, Schrift Weiss, Erklärung aus PRIORITAETEN
       const ids = [];
+      const lage0 = [];
       for (const [i, text] of PRIO.entries()) {
         await page.locator('.prio-kachel').nth(i).tap();
         const z = await page.locator('.prio-kachel').evaluateAll((l) => l.map((e) => ({ bg: getComputedStyle(e).backgroundColor, farbe: getComputedStyle(e).color, an: e.querySelector('input').checked })));
@@ -180,16 +213,20 @@ module.exports = {
           assert.equal(x.farbe, j === i ? WEISS : TEXT2);
         });
         const erkl = (await page.locator('.prio-erklaerung').textContent()).trim();
-        if (text) assert.equal(erkl, text);
-        else assert.ok(erkl.length > 0, 'Erklärung zu Priorität 3 fehlt');
+        assert.equal(erkl, text, `Erklärung zu Priorität ${i + 1}`);
         ids.push(erkl);
+        // Die Kacheln springen nicht, auch nicht bei der längsten Erklärung (Priorität 3)
+        lage0.push(Math.round((await rect(page, '.prio-kachel')).t * 10) / 10, Math.round((await rect(page, '#dlg-frist')).t * 10) / 10);
       }
+      assert.ok(lage0.every((v, j) => v === lage0[j % 2]), `Kacheln oder Frist verschieben sich beim Wechsel der Priorität: ${lage0}`);
       assert.equal(new Set(ids).size, 3, 'Erklärungen unterscheiden sich');
       // Gruppe und Namen für Screenreader: Ziffer und Text der Priorität, die Erklärung wird angesagt
       assert.equal(await page.getByRole('radiogroup', { name: 'Priorität' }).count(), 1);
-      assert.equal(await page.getByRole('radio', { name: `1, ${PRIO[0]}` }).count(), 1);
-      assert.equal(await page.getByRole('radio', { name: `2, ${PRIO[1]}` }).count(), 1);
-      assert.equal(await page.locator('.prio-erklaerung').getAttribute('aria-live'), 'polite');
+      for (const [i, text] of PRIO.entries()) assert.equal(await page.getByRole('radio', { name: `${i + 1}, ${text}`, exact: true }).count(), 1, `Name der Kachel ${i + 1}`);
+      // Die Erklärung steht im Namen des Radio-Knopfs: der Absatz hat keine Live-Region (sonst würde sie doppelt angesagt), die Ziffer ist nicht noch einmal ein Halt
+      assert.equal(await page.locator('.prio-erklaerung').getAttribute('aria-live'), null);
+      assert.equal(await page.locator('.prio-kachel .nr[aria-hidden="true"]').count(), 3);
+      assert.equal(await page.getByRole('dialog', { name: 'Mangel erfassen' }).count(), 1);
       await context.close();
     }
     {
@@ -218,54 +255,59 @@ module.exports = {
     for (const [breite, hoehe] of [[390, 844], [820, 1180]]) {
       const { context, page, fehler } = await neueSeite(browser, { breite, hoehe });
       // Ein nachgebildeter sichtbarer Bereich: die Tastatur verkleinert ihn, das Fenster bleibt gleich (wie auf dem iPhone)
-      await page.addInitScript(() => {
-        const vv = window.visualViewport;
-        window.__vv = { h: null, top: 0, scale: 1, zaehler: 0 };
-        Object.defineProperty(vv, 'height', { configurable: true, get: () => window.__vv.h ?? window.innerHeight });
-        Object.defineProperty(vv, 'offsetTop', { configurable: true, get: () => window.__vv.top });
-        Object.defineProperty(vv, 'scale', { configurable: true, get: () => window.__vv.scale });
-        const add = vv.addEventListener.bind(vv);
-        const rem = vv.removeEventListener.bind(vv);
-        vv.addEventListener = (t, f, o) => { window.__vv.zaehler++; return add(t, f, o); };
-        vv.removeEventListener = (t, f, o) => { window.__vv.zaehler--; return rem(t, f, o); };
-      });
+      await page.addInitScript(vvNachbau);
       await oeffneBlatt(page, baseUrl);
-      const setzeVv = (h, top = 0, scale = 1) => page.evaluate(([hh, tt, ss]) => { window.__vv.h = hh; window.__vv.top = tt; window.__vv.scale = ss; window.visualViewport.dispatchEvent(new Event('resize')); }, [h, top, scale]);
-      const lage = () => page.evaluate(() => { const d = document.querySelector('dialog.mangel-dialog'); const r = d.getBoundingClientRect(); const k = document.querySelector('.mangel-dialog .knopfzeile').getBoundingClientRect(); const i = document.querySelector('.dialog-inhalt').getBoundingClientRect(); const f = document.activeElement.getBoundingClientRect(); const hb = document.querySelector('.dialog-hinweis'); return { klasse: d.classList.contains('tastatur'), t: r.top, b: r.bottom, h: r.height, kb: k.bottom, kt: k.top, hinweis: getComputedStyle(hb).display, fokusOben: f.top >= i.top - 0.5, fokusUnten: f.bottom <= i.bottom + 0.5, zaehler: window.__vv.zaehler }; });
+      await page.locator('#dlg-frist').focus(); // ein Feld weiter unten: es muss bei jeder Höhe der Tastatur im Blick bleiben
+      const lageSofort = () => page.evaluate(() => { const d = document.querySelector('dialog.mangel-dialog'); const r = d.getBoundingClientRect(); const k = document.querySelector('.mangel-dialog .knopfzeile').getBoundingClientRect(); const i = document.querySelector('.dialog-inhalt').getBoundingClientRect(); const f = document.activeElement.getBoundingClientRect(); const hb = document.querySelector('.dialog-hinweis'); return { klasse: d.classList.contains('tastatur'), gross: d.classList.contains('tastatur-gross'), t: r.top, b: r.bottom, h: r.height, kb: k.bottom, kt: k.top, hinweis: getComputedStyle(hb).display, fokusOben: f.top >= i.top - 0.5, fokusUnten: f.bottom <= i.bottom + 0.5, zaehler: window.__vv.zaehler }; });
+      const lage = async () => { await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); return lageSofort(); }; // das Nachrollen des Felds läuft im nächsten Bild
       let l = await lage();
       assert.equal(l.klasse, false, 'Klasse «tastatur» ohne Tastatur');
-      assert.equal(Math.round(l.b), hoehe === 844 ? 844 : Math.round(l.b));
       const zaehlerOffen = l.zaehler;
       assert.ok(zaehlerOffen >= 2, 'Beobachter des sichtbaren Bereichs nicht gesetzt');
       // Tastatur auf: sichtbarer Bereich 500 hoch
-      await setzeVv(500);
+      await setzeVv(page, 500);
       l = await lage();
       assert.equal(l.klasse, true, `Klasse fehlt bei ${breite} × ${hoehe}`);
+      assert.equal(l.gross, true);
       assert.ok(Math.abs(l.b - 500) <= 1, `Unterkante ${l.b} statt 500 (Tastatur)`);
       assert.ok(l.t >= 0 && l.h <= 492 + 0.5, `Blatt ${l.h} px hoch, oben bei ${l.t}`);
       assert.ok(l.kb <= 500.5 && l.kt >= 0, 'Knopfbereich unter der Tastatur');
       assert.equal(l.hinweis, 'none', 'Hinweisbox bei offener Tastatur');
       assert.ok(l.fokusOben && l.fokusUnten, 'Feld mit Fokus nicht im Blick');
+      // Die Tastatur wird noch höher (Wechsel der Tastatur, Vorschlagsleiste): das Feld bleibt im Blick, nicht nur beim ersten Mal
+      await setzeVv(page, 400);
+      l = await lage();
+      assert.ok(l.fokusOben && l.fokusUnten, `Feld bei zweiter Stufe nicht im Blick: ${JSON.stringify(l)}`);
+      await setzeVv(page, 500);
       // Versatz (die Seite wurde unter der Tastatur nach oben geschoben): Unterkante folgt
-      await setzeVv(400, 100);
+      await setzeVv(page, 400, 100, 1, 'scroll'); // das Ereignis «scroll» des sichtbaren Bereichs (die Seite wurde verschoben)
       l = await lage();
       assert.ok(Math.abs(l.b - 500) <= 1 && l.t >= 100 - 0.5 && l.h <= 392 + 0.5, `mit Versatz: ${JSON.stringify(l)}`);
-      // Zoomen mit zwei Fingern ist keine Tastatur
-      await setzeVv(422, 0, 2);
+      // Leichter Zoom bei offener Tastatur: das Blatt bleibt im sichtbaren Bereich (kein Zurückfallen hinter die Tastatur)
+      await setzeVv(page, 476, 0, 1.05);
       l = await lage();
-      assert.equal(l.klasse, false, 'Zoom als Tastatur gewertet');
+      assert.ok(l.klasse && Math.abs(l.b - 476) <= 1 && l.kb <= 476.5, `leichter Zoom: ${JSON.stringify(l)}`);
+      // Zoomen mit zwei Fingern ohne Tastatur: das Blatt bleibt im sichtbaren Bereich
+      await setzeVv(page, hoehe / 2, 0, 2);
+      l = await lage();
+      assert.ok(l.klasse && Math.abs(l.b - hoehe / 2) <= 1, `Zoom: ${JSON.stringify(l)}`);
+      // Eine Leiste über der Tastatur (nur 55 px): das Blatt rückt hinein, die Hinweisbox bleibt
+      await setzeVv(page, hoehe - 55);
+      l = await lage();
+      assert.ok(l.klasse && !l.gross && l.hinweis === 'block' && Math.abs(l.b - (hoehe - 55)) <= 1 && l.kb <= hoehe - 55 + 0.5, `kleine Leiste: ${JSON.stringify(l)}`);
       // Tastatur zu: wieder wie vorher
-      await setzeVv(hoehe);
+      await setzeVv(page, hoehe);
       l = await lage();
       assert.equal(l.klasse, false);
+      assert.equal(l.gross, false);
       assert.equal(l.hinweis, 'block');
       if (hoehe === 844) assert.equal(Math.round(l.b), 844);
       // Schliessen löst die Beobachter
-      await setzeVv(500);
+      await setzeVv(page, 500);
       await page.locator('#dlg-abbrechen').click();
       await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
       assert.equal(await page.evaluate(() => window.__vv.zaehler), zaehlerOffen - 2, 'Beobachter (resize, scroll) nach dem Schliessen noch gesetzt');
-      await setzeVv(hoehe);
+      await setzeVv(page, hoehe);
       assert.equal(fehler.length, 0, fehler.join('; '));
       await context.close();
     }
@@ -273,11 +315,12 @@ module.exports = {
       // Android: das Fenster selbst wird kleiner (resizes-content), das Blatt steigt mit
       const { context, page } = await neueSeite(browser);
       await oeffneBlatt(page, baseUrl);
-      await page.locator('#dlg-text').focus();
+      await page.locator('#dlg-frist').focus();
       await fenster(page, 390, 480);
       const m = await page.evaluate(() => { const d = document.querySelector('dialog.mangel-dialog').getBoundingClientRect(); const k = document.querySelector('.mangel-dialog .knopfzeile').getBoundingClientRect(); const f = document.activeElement.getBoundingClientRect(); return { b: d.bottom, t: d.top, kb: k.bottom, kt: k.top, ft: f.top, fb: f.bottom, h: innerHeight }; });
       assert.ok(Math.round(m.b) === 480 && m.t >= 0 && m.kt >= 0 && m.kb <= 480.5, `Blatt bei verkleinertem Fenster: ${JSON.stringify(m)}`);
-      assert.ok(m.h === 480);
+      const imBlick = await page.evaluate(() => { const i = document.querySelector('.dialog-inhalt').getBoundingClientRect(); const f = document.activeElement.getBoundingClientRect(); return f.top >= i.top - 0.5 && f.bottom <= i.bottom + 0.5; });
+      assert.ok(imBlick, 'Feld mit Fokus bei verkleinertem Fenster nicht im Blick');
       // Fenster wieder gross, Eingaben sind noch da
       await page.locator('#dlg-text').fill('Kratzer im Lack');
       await fenster(page, 390, 844);
@@ -309,6 +352,189 @@ module.exports = {
       assert.equal(await page.locator('.mangel').count(), 1);
       assert.equal(await page.locator('.mangel').first().locator('input[type=radio][value="3"]').isChecked(), true);
       assert.equal(await page.locator('.mangel').first().locator('[data-feld="ort"]').inputValue(), 'Rückwand');
+      await context.close();
+    }
+
+    // ==== (g) Zweiter Tipp kurz nach dem Schliessen trifft nicht, was unter dem Blatt liegt (Doppeltipp)
+    for (const abstand of [150, 350]) {
+      const { context, page } = await neueSeite(browser);
+      await oeffneBlatt(page, baseUrl);
+      const k = await rect(page, '#dlg-uebernehmen');
+      const x = Math.round((k.l + k.r) / 2);
+      const y = Math.round((k.t + k.b) / 2);
+      // Das «Mangel» einer anderen Position (A02) so rollen, dass es genau unter dem Knopf liegt
+      const ziel = await page.evaluate(([px, py]) => {
+        const l = document.querySelector('.item[data-id="A02"] label:has(input[value="warn"])');
+        const r = l.getBoundingClientRect();
+        window.scrollBy(0, r.top + r.height / 2 - py);
+        const n = l.getBoundingClientRect();
+        return { l: n.left, r: n.right, t: n.top, b: n.bottom };
+      }, [x, y]);
+      assert.ok(ziel.l <= x && x <= ziel.r && ziel.t <= y && y <= ziel.b, `Aufbau: A02 «Mangel» liegt nicht unter dem Knopf ${JSON.stringify(ziel)} (${x}, ${y})`);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(abstand);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('dialog.mangel-dialog').count(), 0, `zweites Blatt nach Doppeltipp (${abstand} ms)`);
+      assert.equal(await page.locator('.mangel').count(), 1, `Mängel nach Doppeltipp (${abstand} ms)`);
+      assert.equal(await page.locator('.item[data-id="A02"] input[value="warn"]').isChecked(), false, `A02 wurde durch den zweiten Tipp «Mangel» (${abstand} ms)`);
+      // Danach gilt ein Tipp wieder: das Schild ist weg
+      await page.touchscreen.tap(x, y);
+      await page.locator('dialog.mangel-dialog').waitFor();
+      assert.equal(await page.locator('.item[data-id="A02"] input[value="warn"]').isChecked(), true, 'Tipp nach 600 ms wird verschluckt');
+      await context.close();
+    }
+    {
+      // Zwei Klicks im selben Augenblick (Skript, Tastatur) legen nur einen Mangel an
+      const { context, page } = await neueSeite(browser);
+      await oeffneBlatt(page, baseUrl);
+      await page.evaluate(() => { const b = document.querySelector('#dlg-uebernehmen'); b.click(); b.click(); });
+      await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+      await page.waitForTimeout(200);
+      assert.equal(await page.locator('.mangel').count(), 1, 'zwei Mängel durch zwei Klicks');
+      await context.close();
+    }
+    {
+      // Doppeltipp auf das Schliessen-Symbol löst nichts in der Kopfzeile aus (360 × 640: dort liegt «Alle Abschnitte» darunter)
+      const { context, page } = await neueSeite(browser, { breite: 360, hoehe: 640 });
+      await oeffneBlatt(page, baseUrl);
+      const z = await rect(page, '#dlg-abbrechen');
+      const x = Math.round((z.l + z.r) / 2);
+      const y = Math.round((z.t + z.b) / 2);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(150);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('dialog.mangel-dialog').count(), 0);
+      assert.equal(await page.locator('dialog.abschnitts-blatt[open]').count(), 0, 'Doppeltipp auf das Kreuz öffnet «Alle Abschnitte»');
+      assert.equal(await page.locator('.mangel').count(), 0);
+      await context.close();
+    }
+
+    // ==== (h) Fokus nach «Mangel übernehmen», wenn das Blatt über den Knopf «Mangel erfassen» unter der Position geöffnet wurde
+    {
+      const { context, page } = await neueSeite(browser, { breite: 700, hoehe: 900, touch: false });
+      await oeffneBlatt(page, baseUrl);
+      await page.keyboard.press('Escape');
+      await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+      assert.equal(await page.evaluate(() => document.activeElement?.matches('.item[data-id="A01"] input[value="warn"]')), true, 'Fokus nach Esc nicht beim Status der Position');
+      await page.waitForTimeout(450); // das Schild gegen den zweiten Tipp ist weg
+      await page.locator('.item[data-id="A01"] .mangelmarke button').click();
+      await page.locator('dialog.mangel-dialog[open]').waitFor();
+      await page.locator('#dlg-text').fill('Kratzer');
+      await page.locator('#dlg-uebernehmen').click();
+      await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('.mangel').count(), 1);
+      assert.equal(await page.evaluate(() => document.activeElement === document.body), false, 'Fokus fällt nach «Mangel übernehmen» auf body');
+      assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('.item[data-id="A01"]'))), true, 'Fokus nicht in der Zeile der Position');
+      await context.close();
+    }
+
+    // ==== (i) Reihenfolge der Tabulatortaste im Blatt, der Fokus verlässt das Blatt nie in die Seite dahinter
+    {
+      const { context, page } = await neueSeite(browser, { breite: 700, hoehe: 900, touch: false });
+      await oeffneBlatt(page, baseUrl);
+      await page.locator('#dlg-abbrechen').focus();
+      const folge = [];
+      for (let i = 0; i < 9; i++) {
+        await page.keyboard.press('Tab');
+        folge.push(await page.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : `${a.closest('dialog.mangel-dialog') ? '' : 'AUSSERHALB:'}${a.id || a.getAttribute('name')}`; }));
+      }
+      assert.deepEqual(folge.slice(0, 7), ['dlg-ort', 'dlg-text', 'dlg_prio', 'dlg-frist', 'dlg-verantw', 'dlg-uebernehmen', 'dlg-uebernehmen-foto'], `Tab-Reihenfolge: ${folge}`);
+      assert.ok(folge.every((x) => !x.startsWith('AUSSERHALB')), `Fokus verlässt das Blatt: ${folge}`);
+      await page.locator('#dlg-abbrechen').focus();
+      await page.keyboard.press('Shift+Tab');
+      const zurueck = await page.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : (a.closest('dialog.mangel-dialog') ? a.id : 'AUSSERHALB'); });
+      assert.notEqual(zurueck, 'AUSSERHALB');
+      await context.close();
+    }
+
+    // ==== (j) Erzwungene Farben: die gewählte Kachel bleibt erkennbar
+    {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', forcedColors: 'active', hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      await oeffneBlatt(page, baseUrl);
+      await page.locator('.prio-kachel').nth(1).tap();
+      const u = await page.locator('.prio-kachel').evaluateAll((l) => l.map((e) => getComputedStyle(e).outlineStyle));
+      assert.deepEqual(u, ['none', 'solid', 'none'], `Gewählte Kachel bei erzwungenen Farben: ${u}`);
+      await context.close();
+    }
+
+    // ==== (k) Verlassen des Protokolls schliesst ein offenes Blatt (Zurück-Wischen auf dem iPhone)
+    {
+      const { context, page } = await neueSeite(browser);
+      await oeffneBlatt(page, baseUrl);
+      await page.evaluate(() => { location.hash = '#protokolle'; });
+      await page.locator('.liste-seite').waitFor();
+      assert.equal(await page.locator('dialog.mangel-dialog').count(), 0, 'Blatt steht über der Liste');
+      assert.equal(await page.locator('.mangel').count(), 0);
+      await context.close();
+    }
+
+    // ==== (l) Eigene Position mit sehr langem Wort: der Inhalt rollt nicht seitwärts
+    for (const breite of [320, 390, 700]) {
+      const { context, page } = await neueSeite(browser, { breite, hoehe: 800 });
+      await page.goto(baseUrl);
+      const id = await page.evaluate(async () => { const { createDb } = await import('./js/db.js'); const fx = await import('./tests/fixtures/beispiel.js'); const db = createDb(); const p = fx.leeresProtokoll(new Date(2026, 11, 17, 9, 30)); await db.speichere(p); db.schliesse(); return p.id; });
+      await page.goto(`${baseUrl}#protokoll/${id}`);
+      await page.locator('#standdaten').waitFor();
+      const g = page.locator('.gewerk[data-code="C"]');
+      await g.locator('h3 .titel').click();
+      await g.getByRole('button', { name: '+ Position' }).click();
+      await g.getByPlaceholder('Eigene Position beschreiben').fill('Spezialvitrine'.repeat(9));
+      await g.locator('.item.extra label', { hasText: 'Mangel' }).click();
+      await page.locator('dialog.mangel-dialog[open]').waitFor();
+      const m = await page.locator('.dialog-inhalt').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+      assert.ok(m.sw <= m.cw, `Inhalt rollt seitwärts bei ${breite} px: ${m.sw} > ${m.cw}`);
+      await context.close();
+    }
+
+    // ==== (m) Handy quer unter 600 px mit Tastatur: die Knöpfe stehen nebeneinander und bleiben im Blatt
+    {
+      const { context, page } = await neueSeite(browser, { breite: 568, hoehe: 320 });
+      await page.addInitScript(vvNachbau);
+      await oeffneBlatt(page, baseUrl);
+      await setzeVv(page, 320);
+      await setzeVv(page, 120);
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      const m = await page.evaluate(() => { const d = document.querySelector('dialog.mangel-dialog').getBoundingClientRect(); const k = document.querySelector('.mangel-dialog .knopfzeile').getBoundingClientRect(); const a = document.querySelector('#dlg-uebernehmen').getBoundingClientRect(); const b = document.querySelector('#dlg-uebernehmen-foto').getBoundingClientRect(); const i = document.querySelector('.dialog-inhalt').getBoundingClientRect(); const f = document.activeElement.getBoundingClientRect(); return { db: d.bottom, dt: d.top, kb: k.bottom, kt: k.top, nebeneinander: Math.abs(a.top - b.top) <= 1 && b.left > a.right, ih: i.height, ft: f.top, fb: f.bottom, it: i.top, ib: i.bottom }; });
+      assert.ok(m.nebeneinander, 'Knöpfe im niedrigen Querformat nicht nebeneinander');
+      assert.ok(m.kb <= m.db + 0.5 && m.db <= 120.5 && m.dt >= 0, `Knopfbereich ragt aus dem Blatt: ${JSON.stringify(m)}`);
+      assert.ok(m.ih >= 40, `Inhalt nur ${m.ih} px hoch`);
+      assert.ok(m.ft >= m.it - 0.5 && m.fb <= m.ib + 0.5, `Feld mit Fokus nicht im Blick: ${JSON.stringify(m)}`);
+      await context.close();
+    }
+
+    // ==== (n) Sicherer Rand: nur am Blatt an der Fensterkante, nicht im mittigen Fenster und nicht über der Tastatur
+    {
+      const { context, page } = await neueSeite(browser);
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 0, right: 0, top: 47, bottom: 34 } });
+      await page.addInitScript(vvNachbau);
+      await oeffneBlatt(page, baseUrl);
+      const pad = () => page.locator('.mangel-dialog .knopfzeile').evaluate((e) => getComputedStyle(e).paddingBottom);
+      assert.equal(await pad(), '54px', 'Blatt am Handy: unten 20 px plus sicherer Rand 34 px');
+      await setzeVv(page, 500);
+      assert.equal(await pad(), '20px', 'über der Tastatur gibt es keinen sicheren Rand');
+      await context.close();
+    }
+    {
+      const { context, page } = await neueSeite(browser, { breite: 844, hoehe: 390 });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, top: 0, bottom: 21 } });
+      await oeffneBlatt(page, baseUrl);
+      const m = await page.evaluate(() => { const k = getComputedStyle(document.querySelector('.mangel-dialog .knopfzeile')); const i = getComputedStyle(document.querySelector('.dialog-inhalt')); return { kl: k.paddingLeft, kb: k.paddingBottom, il: i.paddingLeft, ir: i.paddingRight }; });
+      assert.deepEqual(m, { kl: '20px', kb: '10px', il: '20px', ir: '20px' }, `mittiges Fenster mit sicherem Rand: ${JSON.stringify(m)}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await neueSeite(browser, { breite: 568, hoehe: 320 });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 44, right: 44, top: 0, bottom: 21 } });
+      await oeffneBlatt(page, baseUrl);
+      const m = await page.evaluate(() => { const k = getComputedStyle(document.querySelector('.mangel-dialog .knopfzeile')); const i = getComputedStyle(document.querySelector('.dialog-inhalt')); return { kl: k.paddingLeft, il: i.paddingLeft, ir: i.paddingRight }; });
+      assert.deepEqual(m, { kl: '44px', il: '44px', ir: '44px' }, `Blatt quer unter 600 px: ${JSON.stringify(m)}`);
       await context.close();
     }
   },
