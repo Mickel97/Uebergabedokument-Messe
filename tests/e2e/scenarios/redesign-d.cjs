@@ -244,9 +244,19 @@ module.exports = {
       await page.keyboard.press('ArrowLeft');
       assert.equal(await page.locator('.prio-kachel').nth(0).locator('input').isChecked(), true);
       assert.equal((await page.locator('.prio-erklaerung').textContent()).trim(), PRIO[0]);
-      // Esc schliesst und legt nichts an, der Fokus geht nicht verloren
+      // Sind Werte geändert, fängt das erste Esc das Schliessen ab (der Fokus geht auf «Mangel übernehmen»), erst das zweite verwirft
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('dialog.mangel-dialog[open]').count(), 1, 'Esc verwirft geänderte Werte beim ersten Mal');
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'dlg-uebernehmen');
+      // Eine weitere Änderung stellt den Schutz wieder her
+      await page.locator('.prio-kachel').nth(2).locator('input').focus();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('dialog.mangel-dialog[open]').count(), 1, 'Esc verwirft nach erneuter Änderung beim ersten Mal');
       await page.keyboard.press('Escape');
       await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('html[data-blatt-schild]').count(), 1, 'Klick-Schild nach dem Schliessen nicht sichtbar');
+      await page.waitForFunction(() => !document.documentElement.dataset.blattSchild);
       assert.equal(await page.locator('.mangel').count(), 0);
       assert.equal(await page.evaluate(() => document.activeElement === document.body), false, 'Fokus nach dem Schliessen auf body');
       await context.close();

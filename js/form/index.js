@@ -7,6 +7,7 @@ import { aktualisiereZeit, fotoUebersicht, hatUnterschrift, inhaltsAbdruck, loes
 import { erwerbeSperre } from '../sperre.js';
 import { ABSCHNITTE, APP_TEXTE, TEXTE } from '../schema.js';
 import { baueAbnahme, baueNachbestellungen } from './abnahme.js';
+import { schliesseOffenesBlatt } from './blatt.js';
 import { baueCheckliste, gewerkeAufUndZu } from './checkliste.js';
 import { el } from './dom.js';
 import { baueEinweisung } from './einweisung.js';
@@ -291,6 +292,7 @@ export async function mountFormular(host, opts = {}) {
     if (titelHinweise) titelHinweise.textContent = pruefHinweise(ctx.protokoll).join(' ');
   };
   function zeichneAlles() {
+    schliesseOffenesBlatt(); // ein offenes Blatt hielte sonst Verweise auf Karten, die es nicht mehr gibt
     ctx.neuzeichnen = true;
     try {
       zeichneAllesInnen();
@@ -485,7 +487,7 @@ export async function mountFormular(host, opts = {}) {
   aufraeumen = async () => {
     rahmen.zerstoere(); // zuerst und ohne Warten: die Werte auf <html> dürfen nicht in die nächste Ansicht hineinreichen
     ctx.beendet = true;
-    document.querySelector('dialog.mangel-dialog')?.close(); // ein offenes Blatt «Mangel erfassen» bliebe sonst über der nächsten Ansicht stehen
+    schliesseOffenesBlatt(); // ein offenes Blatt bliebe sonst über der nächsten Ansicht stehen
     document.removeEventListener('visibilitychange', beiSichtbarkeit);
     window.removeEventListener('pagehide', beiVerlassen);
     window.removeEventListener('hashchange', beiVerlassen);
