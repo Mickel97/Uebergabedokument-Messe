@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { leseMangel, neuerMangel } = require('../lib/maengel.cjs');
 
 const ANDERE = 'Andere, von Hand eintragen';
 
@@ -31,37 +32,38 @@ module.exports = {
     let { context, page } = await neueSeite(browser);
     await page.goto(`${baseUrl}#neu`);
     await page.locator('#standdaten').waitFor();
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    const mangel = page.locator('.mangel').first();
     const standtyp = page.locator('#f-standtyp');
-    const gewerk = mangel.locator('select[data-feld="gewerk"]');
-    const verantw = mangel.locator('select[data-feld="verantw"]');
-    for (const sel of [standtyp, gewerk, verantw]) {
-      assert.equal(await sel.locator('option').last().textContent(), ANDERE, 'letzte Option');
-      assert.equal(await sel.locator('xpath=following-sibling::input').isVisible(), false, 'Textfeld vor der Wahl sichtbar');
-    }
+    assert.equal(await standtyp.locator('option').last().textContent(), ANDERE, 'letzte Option');
+    assert.equal(await standtyp.locator('xpath=following-sibling::input').isVisible(), false, 'Textfeld vor der Wahl sichtbar');
     await standtyp.selectOption({ label: ANDERE });
     await page.locator('#f-standtyp-text').fill('Doppelstock');
-    await gewerk.selectOption({ label: ANDERE });
-    await mangel.locator('[data-feld="gewerk-text"]').fill('Sonstiges (Teppich)');
-    await verantw.selectOption({ label: ANDERE });
-    await mangel.locator('[data-feld="verantw-text"]').fill('Hallenmeister Messe');
-    await mangel.locator('[data-feld="text"]').fill('Teppichkante');
+    await neuerMangel(page, async (f, wurzel) => {
+      for (const sel of [f('gewerk'), f('verantw')]) {
+        assert.equal(await sel.locator('option').last().textContent(), ANDERE, 'letzte Option');
+        assert.equal(await sel.locator('xpath=following-sibling::input').isVisible(), false, 'Textfeld vor der Wahl sichtbar');
+      }
+      await f('gewerk').selectOption({ label: ANDERE });
+      await f('gewerk-text').fill('Sonstiges (Teppich)');
+      await f('verantw').selectOption({ label: ANDERE });
+      await f('verantw-text').fill('Hallenmeister Messe');
+      await f('text').fill('Teppichkante');
+      // Zugänglichkeit: das Textfeld nennt sein Feld
+      assert.equal(await f('verantw-text').getAttribute('aria-label'), 'Verantwortlich, von Hand eintragen');
+      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false, 'Person-Hinweis bei Handeingabe');
+    });
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     assert.deepEqual(await entwurf(page), { standtyp: 'Doppelstock', gewerk: 'Sonstiges (Teppich)', verantw: 'Hallenmeister Messe' });
     // Zugänglichkeit: das Textfeld nennt sein Feld
     assert.equal(await page.locator('#f-standtyp-text').getAttribute('aria-label'), 'Standtyp, von Hand eintragen');
-    assert.equal(await mangel.locator('[data-feld="verantw-text"]').getAttribute('aria-label'), 'Verantwortlich, von Hand eintragen');
-    assert.equal(await mangel.locator('.verantw-pdf').isVisible(), false, 'Person-Hinweis bei Handeingabe');
 
     await page.reload();
     await page.locator('#standdaten').waitFor();
     assert.equal(await page.locator('#f-standtyp').inputValue(), '__andere__');
     assert.equal(await page.locator('#f-standtyp-text').inputValue(), 'Doppelstock');
     assert.equal(await page.locator('#f-standtyp-text').isVisible(), true);
-    const m2 = page.locator('.mangel').first();
-    assert.equal(await m2.locator('[data-feld="gewerk-text"]').inputValue(), 'Sonstiges (Teppich)');
-    assert.equal(await m2.locator('[data-feld="verantw-text"]').inputValue(), 'Hallenmeister Messe');
+    const m2 = await leseMangel(page, 0);
+    assert.equal(m2.gewerk, 'Sonstiges (Teppich)');
+    assert.equal(m2.verantw, 'Hallenmeister Messe');
     assert.deepEqual(await entwurf(page), { standtyp: 'Doppelstock', gewerk: 'Sonstiges (Teppich)', verantw: 'Hallenmeister Messe' }, 'Laden hat Werte verändert');
 
     await page.locator('#pdf-erstellen').click();
@@ -110,15 +112,17 @@ module.exports = {
     await page.goto(`${baseUrl}#protokoll/${ids.liste}`);
     await page.locator('#standdaten').waitFor();
     assert.equal(await page.locator('#f-standtyp').inputValue(), 'Reihenstand');
-    assert.equal(await page.locator('.mangel select[data-feld="gewerk"]').inputValue(), 'B');
-    assert.equal(await page.locator('.mangel select[data-feld="verantw"]').inputValue(), 'Messeplatz');
-    for (const s of ['#f-standtyp-text', '[data-feld="gewerk-text"]', '[data-feld="verantw-text"]']) assert.equal(await page.locator(s).isVisible(), false, s);
+    const liste = await leseMangel(page, 0);
+    assert.equal(liste.gewerk, 'B');
+    assert.equal(liste.verantw, 'Messeplatz');
+    assert.equal(await page.locator('#f-standtyp-text').isVisible(), false, 'Textfeld bei einem Wert der Liste sichtbar');
     await page.goto(`${baseUrl}#protokoll/${ids.eigen}`);
     await page.locator('#standdaten').waitFor();
     assert.equal(await page.locator('#f-standtyp').inputValue(), '__andere__');
     assert.equal(await page.locator('#f-standtyp-text').inputValue(), 'Eigener Typ');
-    assert.equal(await page.locator('[data-feld="gewerk-text"]').inputValue(), 'Sonstiges');
-    assert.equal(await page.locator('[data-feld="verantw-text"]').inputValue(), 'Messe Muster AG');
+    const eigenM = await leseMangel(page, 0);
+    assert.equal(eigenM.gewerk, 'Sonstiges');
+    assert.equal(eigenM.verantw, 'Messe Muster AG');
     await context.close();
 
     // ---- (d) Unterschriften-Regel: eine Änderung über «Andere» fragt nach, «Abbrechen» stellt den Wert wieder her

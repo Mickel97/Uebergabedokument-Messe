@@ -1,6 +1,7 @@
 // CI-Redesign Phase D: Blatt «Mangel erfassen» (Spec 5.9): unter 600 px am unteren Rand verankert, ab 600 px mittig, Prioritäts-Kacheln,
 // Knöpfe untereinander, Verhalten bei offener Tastatur. Gemessen wird am gerenderten Dokument. Alle Daten sind erfunden.
 const assert = require('node:assert/strict');
+const { leseMangel } = require('../lib/maengel.cjs');
 
 const LILA = 'rgb(80, 54, 137)';
 const SCHWARZ = 'rgb(16, 16, 17)';
@@ -350,8 +351,9 @@ module.exports = {
       await page.locator('dialog.mangel-dialog').waitFor({ state: 'detached' });
       await page.locator('.mangel').first().waitFor();
       assert.equal(await page.locator('.mangel').count(), 1);
-      assert.equal(await page.locator('.mangel').first().locator('input[type=radio][value="3"]').isChecked(), true);
-      assert.equal(await page.locator('.mangel').first().locator('[data-feld="ort"]').inputValue(), 'Rückwand');
+      const angelegt = await leseMangel(page, 0);
+      assert.equal(angelegt.prio, '3');
+      assert.equal(angelegt.ort, 'Rückwand');
       await context.close();
     }
 

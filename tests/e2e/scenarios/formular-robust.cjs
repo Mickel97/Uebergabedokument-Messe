@@ -1,6 +1,7 @@
 // Typische Fehler von Formular-PWAs auf Handy und Tablet (Recherche 17.12.2026): Dunkelmodus, Tastatur, Zoom, Tippziele,
 // schmale Bildschirme, Cursor, Datumsfelder, Drehen. Alles, was sich in Chromium emulieren lässt.
 const assert = require('node:assert/strict');
+const { neuerMangel } = require('../lib/maengel.cjs');
 // Aktionen des Protokolls (Jetzt speichern, Alles zuklappen) stehen im Menü des Protokoll-Kopfes
 const imMenue = async (page, name) => {
   if (await page.locator('.p-menue-liste').isHidden()) await page.locator('.p-menue').click();
@@ -58,7 +59,7 @@ module.exports = {
     page.setDefaultTimeout(15000);
     await oeffne(page, baseUrl);
     await alleAufklappen(page);
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
+    await neuerMangel(page);
     const zuKlein = await page.evaluate(() =>
       [...document.querySelectorAll('#protokoll-formular input:not([type=radio]):not([type=checkbox]), #protokoll-formular select, #protokoll-formular textarea')]
         .filter((e) => e.offsetParent !== null)
@@ -142,9 +143,8 @@ module.exports = {
       page.setDefaultTimeout(15000);
       await oeffne(page, baseUrl);
       await alleAufklappen(page);
-      await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
+      await neuerMangel(page, (f) => f('text').fill('W'.repeat(200)));
       await page.getByRole('button', { name: '+ Person' }).click();
-      await page.locator('.mangel').first().locator('[data-feld="text"]').fill('W'.repeat(200));
       await page.locator('#kontakte tbody tr').first().locator('[data-feld="name"]').fill('M'.repeat(120));
       await page.locator('#nachbestellungen tbody tr').first().locator('[data-feld="was"]').fill('N'.repeat(150));
       await page.getByLabel('Messe / Veranstaltung').fill('H'.repeat(250));

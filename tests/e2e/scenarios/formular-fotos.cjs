@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { bearbeiteMangel, entferneMangel, karte: mangelKarte, neuerMangel } = require('../lib/maengel.cjs');
 
 const EXIF = path.resolve(__dirname, '../../fixtures/exif6_4000x3000.jpg');
 
@@ -41,8 +42,8 @@ const datei = async (page, breite, hoehe, name) => {
 };
 
 const mangelAnlegen = async (page) => {
-  await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-  return page.locator('.mangel').first();
+  await neuerMangel(page);
+  return mangelKarte(page, 0);
 };
 
 const speicher = (page) =>
@@ -89,7 +90,7 @@ module.exports = {
     assert.equal(galerieDialog.isMultiple(), true);
 
     // ---- (b) Autosave läuft vor dem Öffnen des Dateidialogs (Entwurf steht im Speicher, bevor ein Foto gewählt ist)
-    await karte.locator('[data-feld="ort"]').fill('Rückwand links');
+    await bearbeiteMangel(page, 0, (f) => f('ort').fill('Rückwand links'));
     assert.notEqual((await speicher(page)).orte[0], 'Rückwand links', 'Testaufbau: die Eingabe darf vor dem Tipp noch nicht gespeichert sein');
     const [dialog3] = await Promise.all([page.waitForEvent('filechooser'), karte.locator('.foto-aufnehmen').click()]);
     void dialog3;
@@ -148,11 +149,11 @@ module.exports = {
     // ---- (g) Mangel mit Fotos entfernen: erst fragen, bei «Abbrechen» bleibt alles, danach löschen samt Bildern
     let frage = null;
     page.once('dialog', (d) => { frage = d.message(); d.dismiss(); });
-    await page.locator('.mangel').first().getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await entferneMangel(page, 0);
     assert.equal(frage, 'Dieser Mangel hat Fotos. Mangel samt Fotos entfernen?');
     assert.equal((await speicher(page)).ids.length, 3, 'Abbrechen hat Bilder gelöscht');
     page.once('dialog', (d) => d.accept());
-    await page.locator('.mangel').first().getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await entferneMangel(page, 0);
     s = await warteSpeicher(page, (x) => x.maengel === 0 && x.ids.length === 0, 'Bilder des entfernten Mangels bleiben liegen');
     await context.close();
 
@@ -163,7 +164,7 @@ module.exports = {
     await page.locator('.mangel .foto-status', { hasText: 'Das Foto konnte nicht gespeichert werden. Die Datei ist kein Bild.' }).waitFor();
     s = await speicher(page);
     assert.deepEqual([s.fotos.length, s.ids.length], [0, 0]);
-    await karte.locator('[data-feld="ort"]').fill('geht noch');
+    await bearbeiteMangel(page, 0, (f) => f('ort').fill('geht noch'));
     // danach funktioniert ein gültiges Foto
     await karte.locator('input[type=file]:not([capture])').setInputFiles(await datei(page, 1200, 800, 'ok.jpg'));
     await page.locator('.mangel .fotoliste li').first().waitFor();
@@ -185,7 +186,7 @@ module.exports = {
     // ---- (j) Verwaistes Bild (ohne Verweis) wird beim Öffnen gelöscht, Bilder anderer Protokolle bleiben
     ({ context, page } = await neueSeite(browser));
     karte = await mangelAnlegen(page);
-    await karte.locator('[data-feld="ort"]').fill('x');
+    await bearbeiteMangel(page, 0, (f) => f('ort').fill('x'));
     const protokollId = (await warteSpeicher(page, (x) => x.maengel === 1, 'kein Entwurf')).protokollId;
     await page.evaluate(async (pid) => {
       const { createDb } = await import('./js/db.js');
@@ -248,7 +249,7 @@ module.exports = {
     // ---- (n) Ansicht wechseln mitten in einer Serie: nach der Rückkehr stimmen Anzeige, Verweise und Bilder überein
     ({ context, page } = await neueSeite(browser));
     karte = await mangelAnlegen(page);
-    await karte.locator('[data-feld="ort"]').fill('Wand A');
+    await bearbeiteMangel(page, 0, (f) => f('ort').fill('Wand A'));
     const serie = [];
     for (let i = 0; i < 6; i++) serie.push(await datei(page, 3000 + i * 100, 2000, `serie${i}.jpg`));
     await page.evaluate(() => { window.__uebergabeTest.fotoVerzoegerungMs = 500; }); // die Serie dauert, der Wechsel geschieht mittendrin
@@ -267,7 +268,7 @@ module.exports = {
     assert.ok(s.fotos.length >= 2 && s.fotos.length < 6, `erwartet: bis zum Wechsel gespeicherte Fotos, nicht alle (${s.fotos.length})`);
     assert.deepEqual(s.orte, ['Wand A']);
     // eine weitere Eingabe überschreibt nichts: Verweise bleiben, Bilder bleiben
-    await page.locator('.mangel [data-feld="ort"]').fill('Wand B');
+    await bearbeiteMangel(page, 0, (f) => f('ort').fill('Wand B'));
     s = await warteSpeicher(page, (x) => x.orte[0] === 'Wand B', 'Eingabe nicht gespeichert');
     assert.equal(s.fotos.length, angezeigt);
     assert.equal(s.ids.length, angezeigt);
@@ -280,7 +281,7 @@ module.exports = {
     for (let i = 0; i < 5; i++) serie2.push(await datei(page, 3000, 2000 + i * 100, `mehr${i}.jpg`));
     await karte.locator('input[type=file]:not([capture])').setInputFiles(serie2);
     await page.locator('.mangel .fotoliste li').first().waitFor();
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
+    await neuerMangel(page);
     await warteSpeicher(page, (x) => x.fotos.length === 5 && x.ids.length === 5, 'Serie nicht vollständig gespeichert');
     await page.waitForFunction(() => document.querySelectorAll('.mangel')[0].querySelectorAll('.fotoliste li').length === 5);
     assert.equal(await page.locator('.mangel').first().locator('.foto-status').innerText(), '', 'Fortschritt bleibt stehen');
@@ -328,7 +329,7 @@ module.exports = {
     assert.equal(s.ids.length, 2, 'Bild wurde gelöscht, obwohl das Protokoll nicht gespeichert ist');
     // Mangel entfernen: dasselbe
     page.once('dialog', (d) => d.accept());
-    await page.locator('.mangel').first().getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await entferneMangel(page, 0);
     await page.waitForTimeout(800);
     s = await speicher(page);
     assert.equal(s.ids.length, 2, 'Bilder des Mangels wurden gelöscht, obwohl das Protokoll nicht gespeichert ist');

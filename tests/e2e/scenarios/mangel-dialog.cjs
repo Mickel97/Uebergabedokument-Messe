@@ -1,6 +1,7 @@
 // Pop-up «Mangel erfassen»: Wird bei einer Position der Checkliste «Mangel» gewählt, öffnet sich ein Fenster, das Gewerk ist
 // vorgewählt, «Mangel übernehmen» legt einen Eintrag in der Mängelliste an.
 const assert = require('node:assert/strict');
+const { entferneMangel, leseMangel } = require('../lib/maengel.cjs');
 
 async function neueSeite(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -50,13 +51,7 @@ module.exports = {
     await page.waitForTimeout(450); // 400 ms lang verschluckt die App einen zweiten Tipp (Doppeltipp), danach gilt wieder jeder Klick
     await gespeichert(page);
     assert.equal(await page.locator('.mangel').count(), 1);
-    const karte = page.locator('.mangel').first();
-    assert.equal(await karte.locator('select[data-feld="gewerk"]').inputValue(), 'B', 'Gewerk nicht vorgewählt');
-    assert.equal(await karte.locator('[data-feld="ort"]').inputValue(), 'Rückwand');
-    assert.equal(await karte.locator('[data-feld="text"]').inputValue(), 'Blasen im Druck');
-    assert.equal(await karte.locator('input[type=radio][value="2"]').isChecked(), true);
-    assert.equal(await karte.locator('[data-feld="frist"]').inputValue(), '9.1.2027');
-    assert.equal(await karte.locator('select[data-feld="verantw"]').inputValue(), 'Michael Leu, 079 333 21 16');
+    assert.deepEqual(await leseMangel(page, 0), { gewerk: 'B', ort: 'Rückwand', text: 'Blasen im Druck', prio: '2', frist: '9.1.2027', verantw: 'Michael Leu, 079 333 21 16', erledigt: '', visum: '' });
     assert.deepEqual((await maengelStand(page)).maengel, [{ gewerk: 'B', position: 'B01', ort: 'Rückwand', text: 'Blasen im Druck', prio: '2', frist: '9.1.2027', verantw: 'Michael Leu, 079 333 21 16' }]);
     assert.equal(await b.locator('[data-id="B01"] .mangelmarke').textContent(), 'Mangel erfasst');
     assert.match(await b.locator('.cnt').textContent(), /1 Mangel/);
@@ -131,7 +126,7 @@ module.exports = {
     assert.equal(await page.locator('.mangel').count(), 4);
 
     // ---- (f) Mangel aus der Mängelliste entfernen: die Position bietet wieder «Mangel erfassen» an
-    await page.locator('.mangel').nth(3).getByRole('button', { name: 'Entfernen' }).click();
+    await entferneMangel(page, 3);
     await page.waitForFunction(() => document.querySelectorAll('.mangel').length === 3);
     assert.equal(await d.locator('[data-id="D01"] .mangelmarke').getByRole('button', { name: 'Mangel erfassen' }).count(), 1);
     await context.close();

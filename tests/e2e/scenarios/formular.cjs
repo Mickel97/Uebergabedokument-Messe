@@ -6,6 +6,7 @@ const imMenue = async (page, name) => {
 };
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { leseMangel, neuerMangel } = require('../lib/maengel.cjs');
 
 const lang = (n, z = 'x') => z.repeat(n);
 
@@ -114,14 +115,14 @@ module.exports = {
     await a.getByPlaceholder(/Bemerkung zu/).fill('Wand links nachbessern');
 
     // Mangel erfassen: keine Priorität vorgewählt, Verantwortlich EVENOMENT AG
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    const mangel = page.locator('.mangel').first();
-    assert.equal(await mangel.locator('input[type=radio]:checked').count(), 0, 'Priorität ist vorgewählt');
-    assert.equal(await mangel.locator('select[data-feld="verantw"]').inputValue(), 'EVENOMENT AG');
-    await mangel.locator('[data-feld="ort"]').fill('Rückwand links');
-    await mangel.locator('[data-feld="text"]').fill('Kratzer im Lack');
-    await mangel.locator('input[type=radio][value="2"]').check();
-    await mangel.locator('[data-feld="frist"]').fill('9.1.2027');
+    await neuerMangel(page, async (f, wurzel) => {
+      assert.equal(await wurzel.locator('input[type=radio]:checked').count(), 0, 'Priorität ist vorgewählt');
+      assert.equal(await f('verantw').inputValue(), 'EVENOMENT AG');
+      await f('ort').fill('Rückwand links');
+      await f('text').fill('Kratzer im Lack');
+      await f.prio('2').check();
+      await f('frist').fill('9.1.2027');
+    });
 
     // Nachbestellung
     await page.locator('#nachbestellungen tbody tr').first().locator('[data-feld="was"]').fill('2 Stühle');
@@ -155,9 +156,9 @@ module.exports = {
       assert.equal(await ga.getByPlaceholder(/Bemerkung zu/).inputValue(), 'Wand links nachbessern');
       const gb = await gewerkOeffnen(page, 'B');
       assert.match(await gb.locator('.cnt').textContent(), /5\/5, 1 Mangel/);
-      const m = page.locator('.mangel').first();
-      assert.equal(await m.locator('[data-feld="text"]').inputValue(), 'Kratzer im Lack');
-      assert.equal(await m.locator('input[type=radio][value="2"]').isChecked(), true);
+      const m = await leseMangel(page, 0);
+      assert.equal(m.text, 'Kratzer im Lack');
+      assert.equal(m.prio, '2');
       assert.equal(await page.locator('#nachbestellungen tbody tr').first().locator('[data-feld="was"]').inputValue(), '2 Stühle');
       assert.equal(await page.locator('input[name="entscheid"][value="zurueckgestellt"]').isChecked(), true);
       assert.equal(await page.locator('[data-k="neuer_termin"]').inputValue(), '8.1.2027 09:00');
@@ -232,8 +233,7 @@ module.exports = {
     await page.getByLabel('Messe / Veranstaltung').fill(lang(300));
     await page.getByLabel('Standname / Aussteller').fill('Привет Łukasz 😀');
     await page.locator('[data-k="vereinbarungen"]').fill(lang(400, 'ä'));
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    await page.locator('.mangel').first().locator('[data-feld="text"]').fill(lang(500, 'M'));
+    await neuerMangel(page, (f) => f('text').fill(lang(500, 'M')));
     await page.getByRole('button', { name: '+ Person' }).click();
     await page.locator('#kontakte tbody tr').first().locator('[data-feld="name"]').fill(lang(200, 'W'));
     await warteGespeichert(page);

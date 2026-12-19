@@ -2,6 +2,7 @@
 // beschädigtes PDF, «Formular leeren» und der Abbruch der Unterschriften-Rückfrage.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { neuerMangel } = require('../lib/maengel.cjs');
 
 const FOTO = path.resolve(__dirname, '../../fixtures/exif6_4000x3000.jpg');
 const STUB_PDF = "new Blob([new TextEncoder().encode('%PDF-1.4\\nstub')], { type: 'application/pdf' })";
@@ -269,7 +270,7 @@ module.exports = {
     const vorher = await page.locator('.mangel').count();
     let modus = 'dismiss';
     page.on('dialog', (d) => d[modus]());
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
+    await neuerMangel(page, null, { abgelehnt: true });
     await page.waitForTimeout(500);
     assert.equal(await page.locator('.mangel').count(), vorher, 'Mangel trotz Abbruch hinzugefügt');
     modus = 'accept';

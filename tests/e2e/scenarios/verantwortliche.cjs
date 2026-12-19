@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { bearbeiteMangel, karte, leseMangel, neuerMangel } = require('../lib/maengel.cjs');
 
 const ERWARTET = [
   '', 'EVENOMENT AG',
@@ -25,20 +26,21 @@ module.exports = {
     await page.locator('#standdaten').waitFor();
 
     // Auswahl: Altformular unverändert, die neun Personen direkt nach «EVENOMENT AG», Standard bleibt «EVENOMENT AG»
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    const karten = page.locator('.mangel');
-    const auswahl = karten.nth(0).locator('select[data-feld="verantw"]');
-    assert.deepEqual(await auswahl.locator('option').evaluateAll((os) => os.map((o) => o.value)), ERWARTET);
-    assert.equal(await auswahl.inputValue(), 'EVENOMENT AG');
-    assert.equal(await karten.nth(0).locator('.verantw-pdf').isVisible(), false, 'Hinweis ohne Person sichtbar');
+    await neuerMangel(page, async (f, wurzel) => {
+      const auswahl = f('verantw');
+      assert.deepEqual(await auswahl.locator('option').evaluateAll((os) => os.map((o) => o.value)), ERWARTET);
+      assert.equal(await auswahl.inputValue(), 'EVENOMENT AG');
+      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false, 'Hinweis ohne Person sichtbar');
 
-    // Wählen: Name und Nummer werden im Protokoll gespeichert
-    await auswahl.selectOption('Dominic Zajmalowski, 079 887 00 61');
-    assert.equal(await karten.nth(0).locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
-    await karten.nth(0).locator('[data-feld="text"]').fill('Kante beschädigt');
-    await karten.nth(1).locator('select[data-feld="verantw"]').selectOption('Stefan Rutishauser');
-    await karten.nth(1).locator('[data-feld="text"]').fill('Kabel liegt offen');
+      // Wählen: Name und Nummer werden im Protokoll gespeichert
+      await auswahl.selectOption('Dominic Zajmalowski, 079 887 00 61');
+      assert.equal(await wurzel.locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
+      await f('text').fill('Kante beschädigt');
+    });
+    await neuerMangel(page, async (f) => {
+      await f('verantw').selectOption('Stefan Rutishauser');
+      await f('text').fill('Kabel liegt offen');
+    });
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     const gespeichert = await page.evaluate(async () => {
       const { createDb } = await import('./js/db.js');
@@ -50,14 +52,16 @@ module.exports = {
     // Nach dem Neuladen steht die Auswahl noch da
     await page.reload();
     await page.locator('#standdaten').waitFor();
-    assert.equal(await page.locator('.mangel').nth(0).locator('select[data-feld="verantw"]').inputValue(), 'Dominic Zajmalowski, 079 887 00 61');
-    assert.equal(await page.locator('.mangel').nth(1).locator('select[data-feld="verantw"]').inputValue(), 'Stefan Rutishauser');
-    assert.equal(await page.locator('.mangel').nth(0).locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
-    assert.equal(await page.locator('.mangel').nth(1).locator('.verantw-pdf').textContent(), 'Im PDF steht: Stefan Rutishauser');
+    assert.equal((await leseMangel(page, 0)).verantw, 'Dominic Zajmalowski, 079 887 00 61');
+    assert.equal((await leseMangel(page, 1)).verantw, 'Stefan Rutishauser');
+    assert.equal(await karte(page, 0).locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
+    assert.equal(await karte(page, 1).locator('.verantw-pdf').textContent(), 'Im PDF steht: Stefan Rutishauser');
     // wieder «EVENOMENT AG»: der Hinweis verschwindet
-    await page.locator('.mangel').nth(1).locator('select[data-feld="verantw"]').selectOption('EVENOMENT AG');
-    assert.equal(await page.locator('.mangel').nth(1).locator('.verantw-pdf').isVisible(), false);
-    await page.locator('.mangel').nth(1).locator('select[data-feld="verantw"]').selectOption('Stefan Rutishauser');
+    await bearbeiteMangel(page, 1, async (f, wurzel) => {
+      await f('verantw').selectOption('EVENOMENT AG');
+      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false);
+    });
+    await bearbeiteMangel(page, 1, (f) => f('verantw').selectOption('Stefan Rutishauser'));
 
     // PDF: Name und Nummer, die Nummer bleibt zusammen, Stefan Rutishauser nur mit Namen
     await page.locator('#pdf-erstellen').click();

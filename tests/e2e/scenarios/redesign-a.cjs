@@ -1,6 +1,7 @@
 // CI-Redesign Phase A: dunkler Kopf mit weissem Logo und Bogen, Titel je Ansicht, Variablen, Knöpfe, Felder, Hinweisbox,
 // Karten ohne Seitenrand, Liste mit Gruppen. Gemessen wird am gerenderten Dokument, nicht am Quelltext.
 const assert = require('node:assert/strict');
+const { karte: mangelKarte, neuerMangel } = require('../lib/maengel.cjs');
 
 const stil = (page, sel, eig) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], eig);
 // Kontrast nach WCAG aus zwei «rgb(r, g, b)»-Werten
@@ -195,8 +196,8 @@ module.exports = {
     assert.ok(Number.parseFloat(await feld.evaluate((e) => getComputedStyle(e).fontSize)) >= 16, 'Schrift im Feld unter 16 px');
     assert.equal(await stil(page, '.f > label', 'fontSize'), '12.8px');
     // Mängelkarte ohne farbigen Seitenrand: links dieselbe Farbe und Dicke wie oben
-    await page.getByRole('button', { name: '+ Mangel erfassen' }).click();
-    const mangel = page.locator('.mangel').first();
+    await neuerMangel(page);
+    const mangel = mangelKarte(page, 0);
     const seiten = await mangel.evaluate((e) => { const s = getComputedStyle(e); return { links: [s.borderLeftWidth, s.borderLeftColor], oben: [s.borderTopWidth, s.borderTopColor] }; });
     assert.deepEqual(seiten.links, seiten.oben, 'Mängelkarte mit farbigem Seitenrand');
     // Status-Wahl: nicht gewählte Knöpfe mit dunklerem Rahmen
