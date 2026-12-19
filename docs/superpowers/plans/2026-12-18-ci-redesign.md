@@ -332,9 +332,71 @@ Gebaut wie im Detailplan, mit diesen Abweichungen und Entscheiden:
 - **Abweichungen vom Screen 03** (gemessen, vertretbar): Beschriftungen haben Zeilenhöhe 1.4 statt 1.2 (gilt app-weit, Blatt 9.5 px höher), Frist und Verantwortlich untereinander am Handy (siehe Entscheid 5), Reserve für zwei Zeilen Erklärung.
 - **Nicht prüfbar in der Sandbox** (Testanleitung für Michi): echte Tastatur auf iPhone und S23 Ultra (Blatt bleibt bedienbar, Feld im Blick, Knöpfe über der Tastatur), Verhalten beim Drehen mit offenem Blatt, Doppeltipp auf dem Gerät, Kamera nach «Mit Foto übernehmen».
 
-## Phase E: nach Entscheid
+## Phase E: Mängelliste als Lesekarten
 
-Mängelliste als Lesekarten nur bei Ja zu Entscheid 1. Das Aktionsmenü in der Liste (Entscheid 2) ist schon in Phase C gebaut.
+Stand 19.12.2026, Detailplan. Entscheid 1 der Spec ist gefallen: **Ja, volle Lesekarten wie Screen 04** (Michi, 19.12.2026). Spec: 5.11 (Mängelkarte), 5.9 (Blatt), 7 Nr. 6. Referenz: Screen 04 (`docs/design/ci-redesign/screens/04-handy-maengelliste.html`). Das Aktionsmenü in der Liste (Entscheid 2) ist schon in Phase C gebaut.
+
+**Ziel:** Die Karten der Mängelliste (Abschnitt 06) zeigen nur noch den Inhalt. Bearbeitet wird in einem Blatt (dem Blatt «Mangel erfassen» aus Phase D, jetzt auch zum Bearbeiten). «+ Mangel erfassen» in der Liste, in der Fussleiste und in der Seitenleiste öffnet ebenfalls das Blatt. Die Fotos stehen dreispaltig als Kacheln (4:3), Bildunterschrift und «Foto entfernen» liegen in einem Foto-Blatt. Daten, PDF, Dateiformat und Abläufe (Autosave, Unterschriften-Regel, Sperre) bleiben, die Beschriftungen sind unverändert.
+
+**Dateien:** neu `js/form/blatt.js` (gemeinsame Grundlage der Blätter, herausgelöst aus Phase D), `tests/e2e/lib/maengel.cjs` (Helfer für die Tests), `tests/e2e/scenarios/redesign-e.cjs`. Geändert `js/form/mangel-dialog.js`, `js/form/maengel.js`, `js/form/fotos.js`, `js/form/dom.js` (Symbole «stift», «galerie»), `js/form/index.js` (`ctx`), `js/protokoll.js` (`fuegeMangelHinzu`), `js/schema.js` (nur `APP_TEXTE`, zwei neue Texte), `css/form.css`, die Szenarien `formular-fotos`, `mangel-dialog`, `formular`, `formular-abschliessen-grenzen`, `formular-robust`, `handeingabe`, `verantwortliche`, `redesign-a`, `redesign-b`, `redesign-d`, `liste`, `db`, `pdf-protokoll`, `README.md`.
+
+### Entscheide und Annahmen (in der Phasenabgabe an Michi nennen)
+
+1. **Bearbeiten im Blatt, Übernehmen schreibt.** Das Blatt arbeitet auf einer Kopie der Werte. «Mangel übernehmen» schreibt alle geänderten Felder auf einmal (eine Rückfrage zu den Unterschriften, nicht eine je Feld), das Schliessen-Symbol und Esc verwerfen die Änderungen wie beim Erfassen. Nichts wird beim Tippen gespeichert. Eine Rückfrage, ob verworfen werden soll, gibt es nicht (sie bräuchte einen neuen Text).
+2. **Das Blatt hat drei Modi:** *aus der Checkliste* (wie Phase D: Gewerk und Position als Text), *neu aus der Mängelliste* (ohne Position: Gewerk als Auswahl mit «Andere, von Hand eintragen», wie bisher in der Karte) und *bearbeiten* (Felder mit den Werten des Mangels, dazu «Erledigt am» und «Sichtvermerk (Kürzel)» nebeneinander, am Ende «Entfernen»). Hat der Mangel eine Position, bleibt das Gewerk im Modus «bearbeiten» Text (die Position würde sonst nicht mehr zum Gewerk passen). Titel: «Mangel erfassen» (neu), «Mangel {n}» im Modus «bearbeiten» (die Karte zeigt denselben Titel, kein neuer Text). Die Knöpfe bleiben «Mangel übernehmen» und «Mit Foto übernehmen» (öffnet nach dem Übernehmen die Kamera dieses Mangels).
+3. **Karte (Screen 04):** Kopf mit Prioritäts-Feld 32 × 32 (Schwarz, Ziffer Reem Kufi 18 in Weiss; ohne Priorität ein leeres Feld mit gestricheltem Rahmen), Titel «Mangel {n}» in Reem Kufi 16 Lila, rechts Stift-Knopf 44 × 44 (Rahmen 2 px). Darunter «Gewerk, Ort» in 12.8 px `--text-2`, die Beschreibung in 16 px, dann Zeilen «Frist (Datum / Zeit): …», «Verantwortlich: …», «Erledigt am: …», «Sichtvermerk (Kürzel): …» in 12.8 px mit fettem Etikett (Beschriftungen aus `MANGEL_FELDER`, unverändert, der Screen kürzt «Frist»). **Leere Angaben entfallen** (ausser Verantwortlich, es hat eine Vorgabe). Die Legende der Prioritäten bleibt über der Liste.
+4. **Neue Texte** (Spec 8.1, Freigabe durch Michi): «Mangel {n} bearbeiten» (Name des Stift-Knopfs) und «Priorität {n}» (Name des Prioritäts-Felds). Sonst nur bestehende Texte: «Foto aufnehmen», «Foto wählen», «Foto entfernen», «Bildunterschrift», «Fotos», «Entfernen», die Rückfrage zu Mängeln mit Fotos.
+5. **Fotos:** `ul.fotoliste` mit drei Spalten, Abstand 10, Kacheln 4:3 (Bild füllt die Kachel). Als letzte Kacheln zwei gestrichelte (2 px Lila) Knöpfe: **«Foto aufnehmen»** (Kamera-Symbol, `.foto-aufnehmen`) und **«Foto wählen»** (Bild-Symbol, `.foto-waehlen`, im Screen nicht vorgesehen, ohne sie gäbe es keinen Weg zur Galerie und zu mehreren Bildern auf einmal). Der Hinweis «Bitte keine Personen fotografieren.» steht wie im Screen neben den Aufnahme-Kacheln, solange der Mangel kein Foto hat, danach im Foto-Blatt und im Blatt «Mangel erfassen» nicht (Annahme: der Hinweis genügt beim ersten Foto, vorschlagen, ihn immer zu zeigen). Ein Tipp auf eine Foto-Kachel öffnet das **Foto-Blatt**: grosses Bild, «Bildunterschrift» (Eingabe, speichert beim Tippen wie bisher), «Foto entfernen», Schliessen-Symbol. Eine vorhandene Bildunterschrift steht klein unter der Kachel.
+6. **Entfernen** wandert ins Blatt (Modus «bearbeiten»): gleiche Rückfrage wie bisher bei Mängeln mit Fotos, Fotos werden erst nach dem Sichern gelöscht. Danach schliesst das Blatt, der Fokus geht an den Stift der nächsten Karte oder an «+ Mangel erfassen».
+7. **Gemeinsame Grundlage `blatt.js`:** Dialog mit Kopf, Inhalt, Knopfbereich, `halteImSichtbaren` (visualViewport), Klick-Schild, Bewegung nur beim Öffnen und genau ein offenes Blatt gleichzeitig (Klasse `mangel-dialog` bleibt für das Aussehen, die Foto-Blätter tragen zusätzlich `foto-dialog`). Verhalten aus Phase D unverändert (die Szenarien `redesign-d` und `mangel-dialog` laufen ohne Änderung der Zusicherungen).
+8. **Rückfall ohne `<dialog>`** (sehr alte Geräte): die bisherige bearbeitbare Karte bleibt als Funktion `karteBearbeitbar` erhalten und wird nur gezeichnet, wenn `dialogMoeglich()` falsch ist. Sonst liessen sich Mängel dort gar nicht mehr bearbeiten.
+9. **Fokus:** Nach «Mangel übernehmen» und «Entfernen» steht der Fokus am Stift der betroffenen Karte (die Liste wird neu gezeichnet, der Knopf wird über `data-id` gesucht). Nach dem Schliessen des Foto-Blatts auf der Kachel (oder auf «Foto aufnehmen», wenn das Foto entfernt wurde).
+10. **Nicht in dieser Phase:** Änderung am PDF, am Dateiformat, an Beschriftungen, an den Rechtstexten.
+
+### Task E1: Plan, Planprüfung
+
+- [ ] Detailplan schreiben (dieser Abschnitt), unabhängige Prüfung (Fable: Datenfluss und Robustheit, Tests und Aufwand, Spec und Bedienung), Funde einarbeiten.
+
+### Task E2: Grundlage `blatt.js`
+
+**Files:** neu `js/form/blatt.js`, geändert `js/form/mangel-dialog.js`.
+
+- [ ] `oeffneBlatt({ klasse, titelId, kopf, inhalt, fuss, beimSchliessen })` gibt `{ dialog, schliesse }` zurück oder `null` (kein `<dialog>`, schon ein Blatt offen). Enthält `halteImSichtbaren`, Klasse `neu`, Klick-Schild, `showModal`. `mangel-dialog.js` baut darauf. Szenarien `redesign-d` und `mangel-dialog` laufen unverändert.
+
+### Task E3: Lesekarte, Bearbeiten, Erfassen aus der Liste
+
+**Files:** `js/form/mangel-dialog.js`, `js/form/maengel.js`, `js/protokoll.js`, `js/schema.js`, `js/form/dom.js`, `js/form/index.js`, `css/form.css`.
+
+- [ ] **Step 1: Tests `redesign-e.cjs` Teil (a) bis (d):** Karte bei 390 × 844: Prioritäts-Feld 32 × 32 mit Ziffer, Titel «Mangel 1» Lila, Stift-Knopf 44 × 44 mit Namen «Mangel 1 bearbeiten», Zeilen mit fettem Etikett, leere Angaben fehlen, keine Eingabefelder in der Karte; Stift öffnet das Blatt mit den Werten, «Mangel übernehmen» schreibt (Karte, Datenbank, Zähler in der Checkliste), Schliessen und Esc verwerfen; «Erledigt am» und «Sichtvermerk» nur im Modus «bearbeiten»; «+ Mangel erfassen» (Knopf in der Liste, Fussleiste, Seitenleiste) öffnet das Blatt ohne Position mit Gewerk-Auswahl, legt erst beim Übernehmen etwas an; Entfernen mit Rückfrage bei Fotos; Unterschriften-Regel: eine einzige Rückfrage, abgebrochen: nichts ändert sich; Rückfall ohne `<dialog>` zeigt die bearbeitbare Karte.
+- [ ] **Step 2: Umsetzen** nach den Entscheiden 1 bis 4, 6, 8 und 9.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task E4: Fotos als Kacheln
+
+**Files:** `js/form/fotos.js`, `js/form/dom.js`, `css/form.css`.
+
+- [ ] **Step 1: Tests `redesign-e.cjs` Teil (e) und (f):** drei Spalten, Abstand 10, Kacheln 4:3, zwei gestrichelte Kacheln am Ende mit Symbol, Hinweis nur ohne Foto; Tipp auf eine Kachel öffnet das Foto-Blatt (Bild, Bildunterschrift, «Foto entfernen»), Bildunterschrift speichert, Entfernen räumt Bild und Verweis auf, Rückfrage zu den Unterschriften; Verarbeitung läuft weiter, wenn die Liste neu gezeichnet wird (bestehende Fälle aus `formular-fotos`).
+- [ ] **Step 2: Umsetzen** nach Entscheid 5.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task E5: Tests migrieren
+
+- [ ] Helfer `tests/e2e/lib/maengel.cjs` (Mangel über das Blatt erfassen und bearbeiten, Werte der Karte lesen, Foto-Kachel öffnen). Die zwölf Szenarien, die Felder in der Karte bedienen oder lesen, auf die Helfer umstellen. Mutationsprüfung der neuen Tests.
+
+### Task E6: Zusammenführen, Gegenprüfung, Ausrollen
+
+- [ ] `python3 tools/build_sw.py --label 5`, `check_texte.py`, Unit, E2E, pytest, README (Mängel erfassen und bearbeiten, Fotos), Plan «Stand Phase E», Spec 2026-12-16 Nachtrag.
+- [ ] Sichtvergleich bei 390 × 844 mit Screen 04, bei 360 × 640, 820 × 1180, 1180 × 820 und 1440 × 900, Abweichungen benennen.
+- [ ] Unabhängige Gegenprüfung (Fable: Geräteverhalten und Datenfluss, Barrierefreiheit und Tests, Spezifikation und Optik), berechtigte Funde beheben, pushen, Live-Test (offline, byte-gleich, keine fremden Anfragen).
+- [ ] Testanleitung für Michi: drei Mängel erfassen, einen bearbeiten (Priorität, «Erledigt am», «Sichtvermerk»), Foto aufnehmen, wählen, Bildunterschrift, Foto entfernen, Mangel entfernen, Unterschrift danach ändern (Rückfrage), PDF prüfen (alle Angaben unverändert), Entwurf neu öffnen.
+
+### Review Focus Phase E
+
+1. **Datenverlust und Datenfluss:** Schreiben beim Übernehmen (alle Felder, genau einmal), Verwerfen beim Schliessen, Mangel in der Zwischenzeit entfernt oder Formular neu gezeichnet (Rückfrage zu den Unterschriften abgebrochen), zwei Fenster, Autosave und Sperre (nur lesen: kein Stift, kein Entfernen, keine Foto-Kacheln zum Aufnehmen).
+2. **Fotos:** Verarbeitung während das Blatt offen ist, Liste neu gezeichnet, Foto entfernt, Bild fehlt, Kacheln bei 5, 10 und 20 Fotos (Leistung der Vorschau), Speicher voll.
+3. **Bedienung am Gerät:** Tastatur im Blatt mit mehr Feldern (Erledigt am, Sichtvermerk), Fokus nach dem Schliessen, Doppeltipp auf Stift und Kachel, Drehen mit offenem Blatt, lange Texte in der Karte.
+4. **Vollständigkeit der Anzeige:** Jede Angabe des Mangels (Gewerk, Ort, Beschreibung, Priorität, Frist, Verantwortlich, Erledigt am, Sichtvermerk, Bildunterschriften, Fotos) lässt sich in der Karte sehen oder im Blatt bearbeiten und steht im PDF, auch bei freien Eingaben (Handeingabe in Gewerk und Verantwortlich).
+5. **Tests:** Keine Zusicherung der bisherigen Szenarien geht verloren (Photo-Szenarien, Unterschriften-Regel, Handeingabe, Verantwortliche).
 
 ## Review Focus (alle Phasen)
 
