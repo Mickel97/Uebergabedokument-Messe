@@ -257,6 +257,13 @@ module.exports = {
       // Ein Mangel ohne jede Eingabe lässt sich ebenfalls anlegen (wie bisher die leere Karte)
       await neuerMangel(page);
       assert.equal(await karten(page).count(), 5);
+      // Zwei Klicks im selben Augenblick legen nur einen Mangel an
+      await klickeNeuerMangel(page);
+      await blatt(page).waitFor();
+      await page.evaluate(() => { const k = document.querySelector('#dlg-uebernehmen'); k.click(); k.click(); });
+      await blatt(page).waitFor({ state: 'detached' });
+      await schildWeg(page);
+      assert.equal(await karten(page).count(), 6, 'zwei Mängel durch zwei Klicks');
       await context.close();
     }
 

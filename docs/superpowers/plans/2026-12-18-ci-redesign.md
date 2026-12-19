@@ -391,6 +391,20 @@ Stand 19.12.2026, Detailplan, nach der Planprüfung (Fable, drei Blickwinkel plu
 4. **Vollständigkeit der Anzeige:** Jede Angabe des Mangels lässt sich in der Karte sehen oder im Blatt bearbeiten und steht im PDF, auch bei freien Eingaben (Handeingabe in Gewerk und Verantwortlich), Verantwortlich mit Mobilnummer vollständig lesbar.
 5. **Tests:** Die Tabelle «alte Zusicherung → neue Stelle» liegt vor und ist vollständig (`formular-fotos` (a) bis (r), `verantwortliche`, `handeingabe`, `redesign-b` 300 bis 325 und 634 bis 648). Die Sammelprüfungen (16 px, `autocomplete`, Tippflächen, Fokus unter den Leisten) gelten auch im Blatt und im Foto-Blatt. Die Mutationsprüfung von `redesign-e` und der Helfer liegt vor.
 
+### Stand Phase E, Auslieferung 1 (19.12.2026)
+
+Gebaut wie im Detailplan, mit diesen Abweichungen und Entscheiden:
+
+- **Aufbau:** `blatt.js` (Grundlage: Blatt, Tastatur, Klick-Schild, Abfangen des ersten Esc), `mangel-dialog.js` (drei Modi), `maengel.js` (Lesekarte, `ctx.neuerMangel`, `ctx.entferneMangel`, `ctx.fokusMangel`), `gewerkName` in `anzeige.js` (Karte und PDF), `fuegeMangelHinzu` in `protokoll.js`. Die Test-Helfer (`tests/e2e/lib/maengel.cjs`) kamen zuerst (verhaltensneutral), danach änderte sich nur ihr Inneres.
+- **Foto-Block bleibt in der Karte** (Auslieferung 2): «Foto aufnehmen», «Foto wählen», Liste mit Bildunterschrift und «Foto entfernen», Hinweis, Statusmeldungen.
+- **Esc fängt geänderte Werte ab:** Das erste Esc (und die Zurück-Geste von Android) schliesst das Blatt nicht, wenn Werte geändert sind. Der Fokus geht auf «Mangel übernehmen», erst das zweite Esc verwirft. Das Schliessen-Symbol verwirft sofort. Gilt für alle Modi, ändert die Zusicherung «Esc legt nichts an» in `redesign-d` und `mangel-dialog`.
+- **Verantwortlich in eigener Zeile** in allen Breiten und Modi (Phase D hatte es ab 600 px nebeneinander, die Auswahl war zu schmal), «Frist» steht allein in der Zeile. Der Hinweis «Im PDF steht: …» entfällt, die Karte zeigt den vollen Wert. Der Text `verantwortlichImPdf` in `schema.js` bleibt ungenutzt stehen.
+- **Hinweisbox** nur im Modus «aus der Checkliste». Der zweite Satz («Dort lassen sich Angaben später ergänzen.») stimmt nach Phase E sinngemäss (Stift), nicht mehr wörtlich: Textänderung nur mit Freigabe von Michi.
+- **Kein Rückfall ohne `<dialog>`:** ohne `<dialog>` zeigt die Liste die Lesekarten ohne Stift und ohne «+ Mangel erfassen».
+- **Fokus:** nach «Mangel übernehmen» auf den Stift der Karte, nach abgebrochener Rückfrage zum Knopf, der das Blatt geöffnet hat, sonst zum Stift, nach «Entfernen» auf die Karte an derselben Stelle, sonst die vorherige, sonst «+ Mangel erfassen».
+- **Tests:** `redesign-e.cjs` neu (a bis i, 25 Mutationen an Code und CSS: 21 erkannt, 4 gleichwertig oder von `redesign-b` und `redesign-d` erkannt). Zehn Szenarien über die Helfer, `redesign-b` (Fussleiste und abgebrochene Rückfrage) neu geschrieben, `verantwortliche` auf die Zeile der Karte.
+- **Nicht prüfbar in der Sandbox** (Testanleitung für Michi): Zurück-Geste und Tastatur am S23 Ultra und iPhone, Bedienung der Karten mit dem Finger, Foto aufnehmen und Kamera nach «Mit Foto übernehmen».
+
 ## Review Focus (alle Phasen)
 
 1. Gleiche Breite, gleicher Anblick: Vergleich mit den Referenz-Screens, Abweichungen benannt.
