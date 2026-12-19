@@ -26,15 +26,12 @@ module.exports = {
     await page.locator('#standdaten').waitFor();
 
     // Auswahl: Altformular unverändert, die neun Personen direkt nach «EVENOMENT AG», Standard bleibt «EVENOMENT AG»
-    await neuerMangel(page, async (f, wurzel) => {
+    await neuerMangel(page, async (f) => {
       const auswahl = f('verantw');
       assert.deepEqual(await auswahl.locator('option').evaluateAll((os) => os.map((o) => o.value)), ERWARTET);
       assert.equal(await auswahl.inputValue(), 'EVENOMENT AG');
-      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false, 'Hinweis ohne Person sichtbar');
-
       // Wählen: Name und Nummer werden im Protokoll gespeichert
       await auswahl.selectOption('Dominic Zajmalowski, 079 887 00 61');
-      assert.equal(await wurzel.locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
       await f('text').fill('Kante beschädigt');
     });
     await neuerMangel(page, async (f) => {
@@ -54,13 +51,13 @@ module.exports = {
     await page.locator('#standdaten').waitFor();
     assert.equal((await leseMangel(page, 0)).verantw, 'Dominic Zajmalowski, 079 887 00 61');
     assert.equal((await leseMangel(page, 1)).verantw, 'Stefan Rutishauser');
-    assert.equal(await karte(page, 0).locator('.verantw-pdf').textContent(), 'Im PDF steht: Dominic Zajmalowski, 079 887 00 61');
-    assert.equal(await karte(page, 1).locator('.verantw-pdf').textContent(), 'Im PDF steht: Stefan Rutishauser');
-    // wieder «EVENOMENT AG»: der Hinweis verschwindet
-    await bearbeiteMangel(page, 1, async (f, wurzel) => {
-      await f('verantw').selectOption('EVENOMENT AG');
-      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false);
-    });
+    // Die Karte zeigt den vollen Wert, wie er im PDF steht (kein Abschneiden in einer Auswahl)
+    const zeile = (nr) => karte(page, nr).locator('.m-angabe', { hasText: 'Verantwortlich' }).textContent();
+    assert.equal(await zeile(0), 'Verantwortlich: Dominic Zajmalowski, 079 887 00 61');
+    assert.equal(await zeile(1), 'Verantwortlich: Stefan Rutishauser');
+    // wieder «EVENOMENT AG»: die Karte folgt
+    await bearbeiteMangel(page, 1, (f) => f('verantw').selectOption('EVENOMENT AG'));
+    assert.equal(await zeile(1), 'Verantwortlich: EVENOMENT AG');
     await bearbeiteMangel(page, 1, (f) => f('verantw').selectOption('Stefan Rutishauser'));
 
     // PDF: Name und Nummer, die Nummer bleibt zusammen, Stefan Rutishauser nur mit Namen

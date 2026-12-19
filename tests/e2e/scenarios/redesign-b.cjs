@@ -1,6 +1,7 @@
 // CI-Redesign Phase B: Protokoll-Kopf, Abschnitts-Leiste mit Blatt, Menü, Fussleiste, Gewerk und Status-Wahl, graue Arbeitsfläche.
 // Gemessen wird am gerenderten Dokument (Handy mit Touch), nicht am Quelltext. Alle Daten sind erfunden.
 const assert = require('node:assert/strict');
+const { blatt: mangelBlatt, klickeNeuerMangel, neuerMangel, schildWeg, uebernehmen } = require('../lib/maengel.cjs');
 
 const ABSCHNITTE = [
   ['01', 'standdaten', 'Standdaten'],
@@ -297,21 +298,26 @@ module.exports = {
     await warte(page, () => document.activeElement?.id === 'pdf-erstellen');
     const pdfOben = await page.evaluate(() => ({ v: document.querySelector('#versand').getBoundingClientRect().top, c: document.querySelector('.p-chrome').getBoundingClientRect().bottom }));
     assert.ok(pdfOben.v >= pdfOben.c - 1, 'Block «PDF und Versand» liegt unter der Leiste');
-    // 06: «+ Mangel erfassen» legt einen Mangel an (Fussleiste und Knopf im Inhalt tun dasselbe)
+    // 06: «+ Mangel erfassen» öffnet das Blatt, erst «Mangel übernehmen» legt einen Mangel an (Fussleiste und Knopf im Inhalt tun dasselbe)
     await zuAbschnitt(page, 'maengel');
     await warte(page, () => !document.getElementById('fuss-mangel').hidden);
     assert.deepEqual(await sichtbareFussKnoepfe(page), ['fuss-mangel']);
     assert.equal((await page.locator('#fuss-mangel').textContent()).trim(), '+ Mangel erfassen');
     assert.equal(await page.locator('#maengelliste .mangel').count(), 0);
-    await page.locator('#fuss-mangel').click();
+    await klickeNeuerMangel(page, 'fuss');
+    await mangelBlatt(page).waitFor();
+    assert.equal(await page.locator('#maengelliste .mangel').count(), 0, 'Mangel entsteht schon beim Öffnen des Blatts');
+    await uebernehmen(page);
     assert.equal(await page.locator('#maengelliste .mangel').count(), 1);
-    await warte(page, () => document.activeElement?.dataset?.feld === 'ort');
-    await page.locator('#maengel').getByRole('button', { name: '+ Mangel erfassen' }).click();
+    await warte(page, () => document.activeElement?.classList.contains('m-bearbeiten'));
+    await neuerMangel(page);
     assert.equal(await page.locator('#maengelliste .mangel').count(), 2);
     // Zugeklappter Abschnitt 06: der neue Mangel erscheint trotzdem sichtbar
     await page.locator('section#maengel > h2').click();
     assert.equal(await page.evaluate(() => document.querySelector('section#maengel').classList.contains('collapsed')), true);
     await page.evaluate(() => document.getElementById('fuss-mangel').click()); // nach dem Zuklappen wechselt der aktuelle Abschnitt, der Knopf kann weg sein
+    await mangelBlatt(page).waitFor();
+    await uebernehmen(page);
     assert.equal(await page.locator('#maengelliste .mangel').count(), 3);
     assert.equal(await page.locator('#maengelliste .mangel').last().isVisible(), true, 'neuer Mangel unsichtbar im zugeklappten Abschnitt');
     // Nach «Formular leeren» arbeitet der Knopf mit der neuen Liste
@@ -320,7 +326,8 @@ module.exports = {
     await warte(page, () => document.querySelector('.p-titel').textContent === 'Ohne Angaben');
     await zuAbschnitt(page, 'maengel');
     await warte(page, () => !document.getElementById('fuss-mangel').hidden);
-    await page.locator('#fuss-mangel').click();
+    await klickeNeuerMangel(page, 'fuss');
+    await uebernehmen(page);
     assert.equal(await page.locator('#maengelliste .mangel').count(), 1);
     assert.equal(await page.locator('#maengelliste .mangel').first().isVisible(), true);
     // 09: «Protokoll abschliessen» öffnet die Rückfrage, abgelehnt bleibt es ein Entwurf
@@ -577,7 +584,7 @@ module.exports = {
     await page.locator('#zum-pdf').focus();
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => Math.round(scrollY)), Math.round(y4), 'Fokus auf einen Knopf der Leisten verschiebt die Seite');
-    for (const sel of ['[data-k="sig_k_ort"]', '#maengelliste [data-feld="ort"]', '[data-k="k_mail"]']) {
+    for (const sel of ['[data-k="sig_k_ort"]', '#maengelliste .m-bearbeiten', '[data-k="k_mail"]']) {
       assert.ok(await page.locator(sel).count(), `Feld ${sel} fehlt im Test`);
       await page.locator(sel).first().focus();
       await page.waitForTimeout(500);
@@ -634,8 +641,8 @@ module.exports = {
     assert.deepEqual(await sichtbareFussKnoepfe(page), ['fuss-mangel']);
     const vorher = await page.locator('#maengelliste .mangel').count();
     page.once('dialog', (d) => d.dismiss());
-    await page.locator('#fuss-mangel').click();
-    await page.waitForTimeout(400);
+    await klickeNeuerMangel(page, 'fuss');
+    await uebernehmen(page); // die Rückfrage kommt beim Übernehmen, abgelehnt schliesst das neu gezeichnete Formular das Blatt
     assert.equal(await page.locator('#maengelliste .mangel').count(), vorher, 'abgelehnte Änderung wurde übernommen');
     assert.equal((await leiste()).nr, '06', 'Leiste nach abgebrochener Rückfrage');
     assert.deepEqual(await sichtbareFussKnoepfe(page), ['fuss-mangel']);
@@ -643,7 +650,8 @@ module.exports = {
     assert.equal(await page.evaluate(() => document.querySelector('section#unterlagen').classList.contains('collapsed')), true, 'Zuklappen ging verloren');
     // Angenommene Rückfrage: Unterschriften sind gelöscht, der Mangel ist da und sichtbar
     page.once('dialog', (d) => d.accept());
-    await page.locator('#fuss-mangel').click();
+    await klickeNeuerMangel(page, 'fuss');
+    await uebernehmen(page);
     await warte(page, (n) => document.querySelectorAll('#maengelliste .mangel').length === n + 1, vorher);
     assert.equal(await page.locator('#maengelliste .mangel').last().isVisible(), true);
     assert.equal(await page.locator('#unterschriften-hinweis').isVisible(), true, 'Hinweis zu gelöschten Unterschriften fehlt');

@@ -39,3 +39,11 @@ test('kopfZeilen: ohne Angaben «Ohne Angaben» und keine zweite Zeile', () => {
   assert.deepEqual(kopfZeilen({}), { titel: APP_TEXTE.listeOhneTitel, stand: '' });
   assert.deepEqual(kopfZeilen(undefined), { titel: APP_TEXTE.listeOhneTitel, stand: '' });
 });
+
+test('gewerkName: Kennbuchstabe und Titel, ein freier Text bleibt, leer bleibt leer', async () => {
+  const { gewerkName } = await import('../../js/anzeige.js');
+  assert.equal(gewerkName('B'), 'B Grafik und Beschriftung');
+  assert.equal(gewerkName('Sonstiges (Teppich)'), 'Sonstiges (Teppich)');
+  assert.equal(gewerkName(''), '');
+  assert.equal(gewerkName(undefined), '');
+});

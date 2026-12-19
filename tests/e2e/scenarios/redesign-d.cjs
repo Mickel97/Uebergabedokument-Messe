@@ -178,10 +178,10 @@ module.exports = {
       assert.ok((await rect(page, '#dlg-abbrechen')).h >= 44 && (await page.locator('.prio-kachel').evaluateAll((l) => l.every((e) => e.getBoundingClientRect().height >= 44))));
       const ff = await felder(page);
       assert.ok(ff.every((x) => x.fs >= 16 && x.h >= 44), `Felder bei ${breite} px: ${JSON.stringify(ff)}`);
-      // Frist und Verantwortlich nebeneinander, oben bündig
+      // Frist und Verantwortlich untereinander in voller Breite (Namen mit Mobilnummer passen nicht in die halbe Breite, Phase E)
       const fr = await rect(page, '#dlg-frist');
       const ve = await rect(page, '#dlg-verantw');
-      if (breite >= 700 || hoehe <= 480) assert.ok(ve.l > fr.r && Math.abs(fr.t - ve.t) <= 1, `Frist ${JSON.stringify(fr)} Verantwortlich ${JSON.stringify(ve)} bei ${breite} px`);
+      assert.ok(ve.t >= fr.b && Math.abs(ve.w - fr.w) <= 1 && Math.abs(ve.l - fr.l) <= 1, `Frist ${JSON.stringify(fr)} Verantwortlich ${JSON.stringify(ve)} bei ${breite} px`);
       const k = await rect(page, '.mangel-dialog .knopfzeile');
       assert.ok(k.t >= d.t && k.b <= d.b + 0.5 && k.b <= hoehe, 'Knopfbereich ausserhalb');
       await context.close();

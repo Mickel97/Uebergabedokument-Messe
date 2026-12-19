@@ -1,11 +1,14 @@
-// Abschnitt 06 Mängelliste: Karten mit Gewerk, Ort, Beschreibung, Priorität, Frist, Verantwortlich, erledigt, Visum.
-// Fotos je Mangel: js/form/fotos.js.
-import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PERSONEN_EVENOMENT, PRIORITAETEN, TEXTE, personAnzeige, verantwortlichOptionen } from '../schema.js';
+// Abschnitt 06 Mängelliste: Lesekarten mit Priorität, Gewerk, Ort, Beschreibung, Frist, Verantwortlich, erledigt am und Sichtvermerk
+// (Spec 5.11). Erfasst und bearbeitet wird im Blatt «Mangel erfassen» (mangel-dialog.js). Fotos je Mangel: js/form/fotos.js.
+import { gewerkName } from '../anzeige.js';
+import { APP_TEXTE, MANGEL_FELDER, PRIORITAETEN, TEXTE } from '../schema.js';
 import { PDF_WARNUNG_BYTES } from '../foto.js';
 import { formatBytes } from '../format.js';
-import { entferneZeile, fotoUebersicht, fuegeZeileHinzu, setzeZeile } from '../protokoll.js';
-import { auswahlMitHandeingabe, bindeEingabe, el } from './dom.js';
+import { entferneZeile, fotoUebersicht } from '../protokoll.js';
+import { schliesseOffenesBlatt } from './blatt.js';
+import { el, symbol } from './dom.js';
 import { baueFotos, gibFotoUrlsFrei } from './fotos.js';
+import { dialogMoeglich, oeffneMangelDialog } from './mangel-dialog.js';
 
 function legende() {
   return el(
@@ -16,84 +19,26 @@ function legende() {
   );
 }
 
-function feld(ctx, m, schluessel, spanne, art) {
-  const id = `m-${m.id}-${schluessel}`;
-  const etikett = el('label', { for: id, text: MANGEL_FELDER[schluessel] });
-  const schreibe = (wert) => setzeZeile(ctx.protokoll, 'maengel', m.id, schluessel, wert);
-  if (art === 'select') {
-    // Auswahl, die sich auch von Hand ausfüllen lässt (Gewerk, Verantwortlich)
-    const optionen = schluessel === 'gewerk' ? [['', ''], ...GEWERKE.map((g) => [g.code, `${g.code} ${g.titel}`])] : verantwortlichOptionen().map((v) => [v, v]);
-    const { wurzel, auswahl } = auswahlMitHandeingabe(ctx, {
-      id,
-      optionen,
-      aktuell: m[schluessel] ?? '',
-      beschriftung: MANGEL_FELDER[schluessel],
-      schreibe,
-      auswahlAttribute: { 'data-feld': schluessel },
-      textAttribute: { 'data-feld': `${schluessel}-text`, autocapitalize: 'sentences' },
-    });
-    if (schluessel !== 'verantw') return el('div', { class: `f c${spanne}` }, etikett, wurzel);
-    // Eine Person mit Mobilnummer: Das schmale Auswahlfeld zeigt die Nummer auf dem Telefon nicht immer ganz, darum steht
-    // der Wert, der ins PDF kommt, darunter.
-    const imPdf = el('p', { class: 'status verantw-pdf', role: 'status' });
-    const zeigeImPdf = () => {
-      const person = PERSONEN_EVENOMENT.map(personAnzeige).includes(m.verantw);
-      imPdf.textContent = person ? APP_TEXTE.verantwortlichImPdf.replace('{wert}', m.verantw) : '';
-      imPdf.hidden = !person;
-    };
-    auswahl.addEventListener('change', zeigeImPdf);
-    zeigeImPdf();
-    return el('div', { class: `f c${spanne}` }, etikett, wurzel, imPdf);
-  }
-  let eingabe;
-  if (art === 'textarea') {
-    eingabe = el('textarea', { id, 'data-feld': schluessel, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'enter' });
-  } else {
-    eingabe = el('input', { id, type: 'text', 'data-feld': schluessel, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'next' });
-  }
-  eingabe.value = m[schluessel] ?? '';
-  bindeEingabe(ctx, eingabe, schreibe);
-  return el('div', { class: `f c${spanne}` }, etikett, eingabe);
-}
+// Eine Zeile «Etikett: Wert» der Karte. Leere Angaben entfallen.
+const angabe = (schluessel, wert) => (String(wert ?? '').trim() ? el('p', { class: 'm-angabe' }, el('b', { text: `${MANGEL_FELDER[schluessel]}: ` }), wert) : null);
 
-function karte(ctx, m, nummer, neuZeichnen) {
-  const entfernen = el('button', { type: 'button', class: 'small ghost', text: TEXTE.knopfEntfernen });
-  entfernen.addEventListener('click', async () => {
-    const fotoIds = (m.fotos ?? []).map((f) => f.id);
-    if (fotoIds.length && !window.confirm(APP_TEXTE.rueckfrageMangelMitFotos)) return;
-    entferneZeile(ctx.protokoll, 'maengel', m.id);
-    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: Mangel und Fotos bleiben
-    neuZeichnen();
-    ctx.markenAktualisieren(); // die Position in der Checkliste zeigt wieder «Mangel erfassen»
-    // Die Bilder erst löschen, wenn das Protokoll ohne den Mangel gesichert ist
-    if (fotoIds.length && (await ctx.flush()) === 'fertig') for (const id of fotoIds) await ctx.db.loescheFoto(id).catch(() => {});
-  });
-  const prio = el('div', { class: 'prio', role: 'radiogroup' });
-  for (const p of PRIORITAETEN) {
-    const eingabe = el('input', { type: 'radio', name: `p_${m.id}`, value: p.nr, checked: m.prio === p.nr });
-    eingabe.addEventListener('change', () => {
-      setzeZeile(ctx.protokoll, 'maengel', m.id, 'prio', p.nr);
-      ctx.aenderung();
-    });
-    prio.append(el('label', {}, eingabe, p.nr));
-  }
+function karte(ctx, m, nummer) {
+  const titelId = `mangel-titel-${m.id}`;
+  // Prioritäts-Feld: ohne Priorität ein leeres Feld (nur zur Ausrichtung, für Screenreader nicht da)
+  const prio = m.prio
+    ? el('span', { class: 'm-prio', role: 'img', 'aria-label': APP_TEXTE.prioNummer.replace('{n}', m.prio), text: m.prio })
+    : el('span', { class: 'm-prio leer', 'aria-hidden': 'true' });
+  // Nur im Entwurf lässt sich bearbeiten (abgeschlossen oder in einem zweiten Fenster: nur lesen)
+  const bearbeiten = ctx.nurLesen || !dialogMoeglich() ? null : el('button', { type: 'button', class: 'symbol m-bearbeiten', 'aria-label': APP_TEXTE.mangelBearbeiten.replace('{n}', String(nummer)) }, symbol('stift'));
+  bearbeiten?.addEventListener('click', () => oeffneMangelDialog(ctx, { mangelId: m.id }));
+  const ort = [gewerkName(m.gewerk), String(m.ort ?? '').trim()].filter(Boolean).join(', ');
   return el(
-    'div',
-    { class: 'mangel', dataset: { id: m.id } },
-    el('div', { class: 'head' }, el('b', { text: `Mangel ${nummer}` }), el('span', {}, entfernen)),
-    el(
-      'div',
-      { class: 'grid' },
-      feld(ctx, m, 'gewerk', 4, 'select'),
-      feld(ctx, m, 'ort', 8),
-      feld(ctx, m, 'text', 12, 'textarea'),
-      el('div', { class: 'f c4' }, el('label', { text: MANGEL_FELDER.prio }), prio),
-      feld(ctx, m, 'frist', 8),
-      // eigene Zeile: «Name, Mobilnummer» passt sonst auf Tablet und Computer nicht in die Auswahl
-      feld(ctx, m, 'verantw', 12, 'select'),
-      feld(ctx, m, 'erledigt', 6),
-      feld(ctx, m, 'visum', 6),
-    ),
+    'article',
+    { class: 'mangel', dataset: { id: m.id }, 'aria-labelledby': titelId },
+    el('div', { class: 'm-kopf' }, prio, el('h3', { class: 'm-titel', id: titelId, text: `Mangel ${nummer}` }), bearbeiten),
+    ort ? el('p', { class: 'm-ort', text: ort }) : null,
+    String(m.text ?? '').trim() ? el('p', { class: 'm-text', text: m.text }) : null,
+    el('div', { class: 'm-angaben' }, angabe('frist', m.frist), angabe('verantw', m.verantw), angabe('erledigt', m.erledigt), angabe('visum', m.visum)),
     baueFotos(ctx, m),
   );
 }
@@ -109,21 +54,54 @@ export function baueMaengel(ctx) {
     gesamt.textContent = u.anzahl ? APP_TEXTE.fotosGesamt.replace('{n}', String(u.anzahl)).replace('{gr}', formatBytes(u.bytes)) : '';
     warnung.hidden = u.bytes <= PDF_WARNUNG_BYTES;
   };
-  ctx.zeichneMaengel = (fokusId) => zeichne(fokusId);
-  const zeichne = (fokusId) => {
+  const zeichne = () => {
     gibFotoUrlsFrei(ctx);
-    liste.replaceChildren(...ctx.protokoll.maengel.map((m, i) => karte(ctx, m, i + 1, zeichne)));
-    if (fokusId) liste.querySelector(`.mangel[data-id="${fokusId}"] [data-feld="ort"]`)?.focus();
+    liste.replaceChildren(...ctx.protokoll.maengel.map((m, i) => karte(ctx, m, i + 1)));
     ctx.fotoSummeAktualisieren();
   };
-  const hinzufuegen = el('button', { type: 'button', class: 'small zeilenknopf', text: TEXTE.knopfMangel });
+  ctx.zeichneMaengel = zeichne;
+  // Fokus auf den Stift der Karte (nach dem Schliessen eines Blatts), die Karte kommt dabei in den Blick
+  ctx.fokusMangel = (id) => liste.querySelector(`.mangel[data-id="${id}"] .m-bearbeiten`)?.focus();
+  const hinzufuegen = ctx.nurLesen || !dialogMoeglich() ? null : el('button', { type: 'button', id: 'knopf-neuer-mangel', class: 'small zeilenknopf', text: TEXTE.knopfMangel });
+  // «+ Mangel erfassen» (Liste und Fussleiste): das Blatt ohne Position. Erst «Mangel übernehmen» legt etwas an.
   const neuerMangel = () => {
-    const m = fuegeZeileHinzu(ctx.protokoll, 'maengel');
-    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: das Formular ist neu gezeichnet
-    zeichne(m.id);
+    oeffneMangelDialog(ctx, { neu: true });
   };
-  hinzufuegen.addEventListener('click', neuerMangel);
-  ctx.neuerMangel = neuerMangel; // auch die Fussleiste legt so einen Mangel an
+  hinzufuegen?.addEventListener('click', neuerMangel);
+  ctx.neuerMangel = neuerMangel; // auch die Fussleiste öffnet so das Blatt
+
+  // Mangel entfernen (aus dem Blatt). Liest die Foto-Kennungen erst jetzt aus dem Protokoll. Gibt 'abgelehnt' (Rückfrage zu Fotos mit
+  // «Abbrechen» beantwortet, das Blatt bleibt offen), 'zurueck' (Rückfrage zu den Unterschriften abgebrochen) oder 'ok' zurück.
+  ctx.entferneMangel = async (id) => {
+    const m = ctx.protokoll.maengel.find((x) => x.id === id);
+    if (!m) {
+      schliesseOffenesBlatt();
+      return 'ok';
+    }
+    const stelle = ctx.protokoll.maengel.indexOf(m);
+    const fotoIds = (m.fotos ?? []).map((f) => f.id);
+    if (fotoIds.length && !window.confirm(APP_TEXTE.rueckfrageMangelMitFotos)) return 'abgelehnt';
+    entferneZeile(ctx.protokoll, 'maengel', id);
+    const gilt = ctx.aenderung(); // bei abgebrochener Rückfrage ist der Stand zurück und das Formular neu gezeichnet (das Blatt schliesst dabei)
+    schliesseOffenesBlatt();
+    if (!gilt) {
+      ctx.fokusMangel(id);
+      return 'zurueck';
+    }
+    zeichne();
+    ctx.markenAktualisieren(); // die Position in der Checkliste zeigt wieder «Mangel erfassen»
+    // Fokus: der Stift der Karte an derselben Stelle, sonst der vorherigen, sonst «+ Mangel erfassen»
+    const karten = [...liste.querySelectorAll('.mangel')];
+    const ziel = karten[Math.min(stelle, karten.length - 1)]?.querySelector('.m-bearbeiten') ?? document.getElementById('knopf-neuer-mangel');
+    ziel?.focus();
+    // Die Bilder erst löschen, wenn das Protokoll ohne den Mangel gesichert ist
+    try {
+      if (fotoIds.length && (await ctx.flush()) === 'fertig') for (const fid of fotoIds) await ctx.db.loescheFoto(fid).catch(() => {});
+    } catch {
+      /* ein liegengebliebenes Bild räumt das Öffnen später auf */
+    }
+    return 'ok';
+  };
   zeichne();
   return [legende(), liste, hinzufuegen, gesamt, warnung];
 }

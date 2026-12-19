@@ -166,6 +166,15 @@ export function fuegeMangelZurPositionHinzu(p, { gewerk, position, ort = '', tex
   return m;
 }
 
+// Mangel aus der Mängelliste (ohne Position): ein Eintrag mit den Werten aus dem Blatt «Mangel erfassen». Das Gewerk darf ein Code oder
+// ein von Hand eingetragener Text sein, auch leer.
+export function fuegeMangelHinzu(p, { gewerk = '', ort = '', text = '', prio = '', frist = '', verantw } = {}) {
+  const m = fuegeZeileHinzu(p, 'maengel');
+  Object.assign(m, { gewerk, ort, text, prio, frist });
+  if (typeof verantw === 'string') m.verantw = verantw;
+  return m;
+}
+
 // Gibt es zu dieser Position (Kennung einer Position oder einer eigenen Position) schon einen Mangel?
 export const hatMangelZurPosition = (p, positionsId) => (p.maengel ?? []).some((m) => m.position === positionsId);
 

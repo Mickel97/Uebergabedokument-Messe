@@ -187,7 +187,9 @@ export async function mountFormular(host, opts = {}) {
     leert: false, // gesetzt, solange «Formular leeren» arbeitet (dann lässt sich nicht abschliessen)
     beendet: false, // gesetzt beim Verlassen: die Foto-Verarbeitung hört nach dem laufenden Foto auf
     fotoSummeAktualisieren: () => {},
-    zeichneMaengel: () => {}, // von der Mängelliste gesetzt: Liste neu zeichnen (Pop-up «Mangel erfassen»)
+    zeichneMaengel: () => {}, // von der Mängelliste gesetzt: Liste neu zeichnen (Blatt «Mangel erfassen»)
+    fokusMangel: () => {}, // von der Mängelliste gesetzt: Fokus auf den Stift einer Karte
+    entferneMangel: async () => 'ok', // von der Mängelliste gesetzt: Mangel entfernen (aus dem Blatt)
     markenAktualisieren: () => {}, // von der Checkliste gesetzt: «Mangel erfassen» / «Mangel erfasst» unter den Positionen
     protokoll,
     gewerkOffen: new Set(),

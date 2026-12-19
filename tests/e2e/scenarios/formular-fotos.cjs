@@ -236,7 +236,8 @@ module.exports = {
     await page.evaluate(() => {
       window.__uebergabeTest.nachFotoGespeichert = () => {
         window.__uebergabeTest.nachFotoGespeichert = null;
-        document.querySelector('.mangel button.small.ghost').click(); // «Entfernen» des Mangels
+        document.querySelector('.mangel .m-bearbeiten').click(); // Blatt öffnen und «Entfernen» drücken (das Foto hat noch keinen Verweis: keine Rückfrage)
+        document.querySelector('#dlg-entfernen').click();
       };
     });
     await karte.locator('input[type=file]:not([capture])').setInputFiles(await datei(page, 1600, 1200, 'weg.jpg'));

@@ -101,7 +101,7 @@ export function oeffneBlatt({ titelId, kopf, inhalt = [], fuss = [], fokus, geae
     e.preventDefault();
     hauptKnopf?.focus();
   });
-  for (const ereignis of ['input', 'change']) dialog.addEventListener(ereignis, () => { abgefangen = false; });
+  dialog.addEventListener('input', () => { abgefangen = false; }); // «change» zählt nicht: es kommt beim Verlassen eines Felds auch ohne neue Eingabe
   dialog.addEventListener('close', () => {
     loese();
     dialog.remove();

@@ -10,6 +10,7 @@ import {
   ohneRahmenLayout, prioMarke, raster, schreibfeld, zeilenabstand, zwischentitel,
 } from './bausteine.js';
 import { ABSTAND, DECKKRAFT, FARBE, FOTO, INHALT, LOGO, PT, RAND, SEITE, VORLAGE, px } from './masse.js';
+import { gewerkName } from '../anzeige.js';
 import { formatDatum, formatZeit } from '../format.js';
 import { gross, nummernZusammen, textSammler } from './text.js';
 
@@ -174,11 +175,6 @@ function prioLegende() {
     ],
     margin: [0, px(2), 0, px(4)],
   };
-}
-
-function gewerkName(code) {
-  const g = GEWERKE.find((x) => x.code === code);
-  return g ? `${g.code} ${g.titel}` : code;
 }
 
 // Fotos des Mangels unter den Feldern, in Zeilen zu höchstens FOTO.proZeile. bild(id): Schlüssel in images oder null.

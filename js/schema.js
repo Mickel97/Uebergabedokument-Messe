@@ -914,6 +914,8 @@ export const APP_TEXTE = {
   "knopfAbbrechen": "Abbrechen",
   "knopfMangelZurPosition": "Mangel erfassen",
   "mangelZurPositionErfasst": "Mangel erfasst",
+  "mangelBearbeiten": "Mangel {n} bearbeiten",
+  "prioNummer": "Priorität {n}",
   "mangelDialogHinweis": "Der Mangel kommt in die Mängelliste (Abschnitt 06). Dort lassen sich Angaben später ergänzen.",
   "handEingabeFuer": "{feld}, von Hand eintragen",
   "abschnittVon": "Abschnitt {n} von {m}",

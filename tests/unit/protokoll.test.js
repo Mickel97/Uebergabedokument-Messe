@@ -350,3 +350,15 @@ test('fuegeMangelZurPositionHinzu: Mangel mit vorgewähltem Gewerk und Position,
   p.maengel.push({ id: 'hand', gewerk: 'D', fotos: [] });
   assert.equal(hatMangelZurPosition(p, 'D01'), false);
 });
+
+test('fuegeMangelHinzu: Mangel ohne Position mit Code oder freiem Text als Gewerk', async () => {
+  const { fuegeMangelHinzu, hatMangelZurPosition, neuesProtokoll } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll({ erzeugeId: () => 'p1' });
+  const leer = fuegeMangelHinzu(p, {});
+  assert.deepEqual([leer.gewerk, leer.ort, leer.text, leer.prio, leer.frist, leer.verantw, leer.position], ['', '', '', '', '', 'EVENOMENT AG', undefined]);
+  const m = fuegeMangelHinzu(p, { gewerk: 'Sonstiges (Teppich)', ort: 'Eingang', text: 'Kante', prio: '3', frist: '9.1.2027', verantw: 'Kunde' });
+  assert.equal(p.maengel.length, 2);
+  assert.deepEqual([m.gewerk, m.ort, m.text, m.prio, m.frist, m.verantw], ['Sonstiges (Teppich)', 'Eingang', 'Kante', '3', '9.1.2027', 'Kunde']);
+  assert.equal(hatMangelZurPosition(p, 'A01'), false, 'kein Bezug zu einer Position');
+  assert.ok(m.id && m.id !== leer.id);
+});
