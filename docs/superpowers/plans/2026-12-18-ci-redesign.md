@@ -263,7 +263,63 @@ Gebaut wie im Detailplan, mit diesen Abweichungen und Entscheiden:
 
 ## Phase D: Mangel erfassen
 
-Blatt von unten, Prioritäts-Kacheln, Knöpfe untereinander (5.9). Detailplan vor Beginn der Phase.
+Stand 19.12.2026, Detailplan. Spec: 5.8, 5.9, 6.3. Referenz: Screen 03 (`docs/design/ci-redesign/screens/03-handy-mangel-erfassen.html`).
+
+**Ziel:** Das Fenster «Mangel erfassen» (`dialog.mangel-dialog`, `js/form/mangel-dialog.js`) wird unter 600 px ein Blatt, das am unteren Rand verankert ist, ab 600 px bleibt es mittig. Die Priorität wählt man mit drei Kacheln, darunter steht die Erklärung der gewählten Priorität. Die zwei Knöpfe stehen am Handy untereinander. Das Blatt bleibt bei offener Tastatur bedienbar. Daten, Abläufe und Texte bleiben, das PDF ist unverändert.
+
+**Dateien:** geändert `js/form/mangel-dialog.js`, `js/form/dom.js` (Symbole «schliessen» und «kamera»), `css/form.css`, `tests/e2e/scenarios/mangel-dialog.cjs` (nur wo sich die Bedienung ändert), `tests/e2e/scenarios/redesign-b.cjs` (nur falls ein Selektor bricht), `README.md`. Neu `tests/e2e/scenarios/redesign-d.cjs`. Keine neuen Texte.
+
+### Entscheide und Annahmen (in der Phasenabgabe an Michi nennen)
+
+1. **Echte Radio-Knöpfe in den Kacheln** (Label mit verstecktem `input[type=radio]`, gewählt: `:has(input:checked)`). Der Screen zeigt `aria-pressed`-Knöpfe, Radio-Knöpfe sind für Screenreader und Tastatur (Pfeiltasten in der Gruppe) besser und lassen die bestehenden Tests (`input[name="dlg_prio"]`) unverändert. Fokus: 2 px Lila um die Kachel.
+2. **Erklärung unter den Kacheln** aus `PRIORITAETEN` (12.8 px, `--text-2`), `aria-live="polite"`. Ohne Wahl leer, die Höhe einer Zeile bleibt reserviert, damit nichts springt. Jede Kachel hat für Screenreader zusätzlich den Text ihrer Priorität (versteckt, bestehender Wortlaut aus `PRIORITAETEN`), sichtbar bleibt nur die Ziffer.
+3. **Schliessen-Symbol** statt Text-Knopf «Abbrechen» (`#dlg-abbrechen` bleibt, `aria-label` «Abbrechen», 44 × 44, Rahmen 2 px). Neues Symbol «schliessen», dazu «kamera» für «Mit Foto übernehmen» (Spec 5.9).
+4. **Aufbau:** `form` > `div.dialog-inhalt` (rollt, Innenabstand 20 / 20 / 15, Abstand 12) und `div.knopfzeile` (fest am unteren Rand des Blatts, nicht mehr `position: sticky`, so verschwindet sie nie). Der Titel ist schwarz, Reem Kufi 24 (heute Lila 21), wie im Screen.
+5. **Frist und Verantwortlich zweispaltig auch am Handy** (Spec 5.8). Die Hinweisbox gilt auch unter 600 px (heute ausgeblendet), bei offener Tastatur wird sie ausgeblendet.
+6. **Tastatur:** Der Viewport-Meta hat `interactive-widget=resizes-content` (Android Chrome verkleinert das Fenster, ein unten verankertes Blatt steigt mit). iOS Safari verkleinert nur das sichtbare Fenster (`visualViewport`). Das Blatt liest deshalb `visualViewport` (Grösse und Versatz) und hält seinen Unterrand und seine Höchsthöhe darin (`--sicht-unten`, `--sicht-hoehe`), in beiden Breiten. Ohne `visualViewport` gilt `max-height: 92dvh`. Das lässt sich nur auf dem Gerät ganz prüfen (Testanleitung).
+7. **Einblenden von unten** 180 ms `ease-out` nur unter 600 px und nur ohne `prefers-reduced-motion: reduce`. Kein Ausblenden mit Bewegung.
+8. **Sicherer Rand:** Das Blatt reicht bis an die Fensterkante, der Knopfbereich hat unten `env(safe-area-inset-bottom)`, seitlich `env(safe-area-inset-left/right)` im Innenabstand.
+9. **Fokus beim Öffnen** bleibt im ersten Feld («Ort am Stand», bestehende Regel und Test). Am Handy öffnet das die Tastatur sofort, das Blatt passt sich an (Entscheid 6).
+10. **Nicht in dieser Phase:** Priorität in den Karten der Mängelliste (Radio-Knöpfe, Legende bleibt), Lesekarten (Phase E, Entscheid 1).
+
+### Task D1: Blatt, Kacheln, Knöpfe
+
+**Files:** `js/form/mangel-dialog.js`, `js/form/dom.js`, `css/form.css`.
+
+- [ ] **Step 1: Test `redesign-d.cjs` Teil (a)** bei 390 × 844 (Touch): Blatt reicht links und rechts bis an den Rand, Unterkante gleich Fensterunterkante, oben 2 px Schwarz, sonst kein Rand, Fläche Weiss; Titel Reem Kufi 24 in Grossbuchstaben, schwarz, rechts ein Knopf 44 × 44 mit Rahmen 2 px, `aria-label` «Abbrechen», `#dlg-abbrechen`; «Gewerk:» und «Position:» mit fettem Etikett; Felder mit Beschriftung 12.8 px; Beschreibung mindestens 64 hoch; Frist und Verantwortlich in einer Zeile; Hinweisbox sichtbar (Fläche `--beige-hell`, 12.8 px, ohne Seitenrand); Knopfbereich mit 1 px `--linie` oben, die zwei Knöpfe untereinander, je mindestens 50 hoch, Abstand 10, der zweite mit Kamera-Symbol; bei 390 × 500 rollt der Inhalt, der Knopfbereich bleibt sichtbar. Ab 600 px (700 × 900): mittig, Breite `min(94vw, 560px)`, Knöpfe nebeneinander, keine Verankerung am Rand.
+- [ ] **Step 2: Umsetzen** nach den Entscheiden 3 bis 5, 7 und 8.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task D2: Prioritäts-Kacheln
+
+**Files:** `js/form/mangel-dialog.js`, `css/form.css`.
+
+- [ ] **Step 1: Test `redesign-d.cjs` Teil (b):** drei Kacheln nebeneinander mit Abstand 5, Höhe 44, Ziffer Reem Kufi 20; ohne Wahl keine gewählt und die Erklärung leer; Wahl per Tipp, per Tastatur (Pfeiltasten) und über die Ziffer: gewählte Kachel Fläche `--schwarz`, Schrift `--weiss`, die anderen ohne Fläche; Erklärung gleich dem Text aus `PRIORITAETEN` (alle drei Fälle); die Wahl landet im Mangel (`prio`) wie bisher; Fokusrahmen 2 px Lila um die Kachel; der Name des Radio-Knopfs enthält Ziffer und Text der Priorität.
+- [ ] **Step 2: Umsetzen** nach den Entscheiden 1 und 2.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task D3: Tastatur und Bewegung
+
+**Files:** `js/form/mangel-dialog.js`, `css/form.css`.
+
+- [ ] **Step 1: Test `redesign-d.cjs` Teil (c):** Mit einem nachgebildeten `visualViewport` (Höhe 500 bei Fenster 844, später Versatz) liegt das Blatt ganz im sichtbaren Bereich, der Knopfbereich steht über der Tastatur, die Hinweisbox ist weg, der Inhalt rollt; ohne Tastatur wieder wie vorher; beim Schliessen werden die Beobachter gelöst (keine Meldungen nach dem Schliessen). Fensterverkleinerung (Android) ebenso. Bewegung: unter 600 px hat das Blatt beim Öffnen eine Animation von 180 ms, mit `prefers-reduced-motion: reduce` keine. Drehen auf Querformat: Blatt höchstens 92 Prozent der Höhe, Knöpfe sichtbar.
+- [ ] **Step 2: Umsetzen** nach den Entscheiden 6 und 7.
+- [ ] **Step 3: Gesamtlauf, Commit.**
+
+### Task D4: Zusammenführen, Gegenprüfung, Ausrollen
+
+- [ ] `python3 tools/build_sw.py --label 5`, `check_texte.py`, Unit, E2E, pytest. README (Abschnitt zum Mangel erfassen), Plan «Stand Phase D», Spec 2026-12-16 Nachtrag.
+- [ ] Sichtvergleich bei 390 × 844 mit Screen 03 (Blatt, Kacheln, Knöpfe), bei 360 × 640, 700 × 900, 1180 × 820 und Querformat 844 × 390, Abweichungen benennen.
+- [ ] Mutationsprüfung der neuen Tests, unabhängige Gegenprüfung (Fable: Geräteverhalten und Tastatur, Barrierefreiheit und Tests, Spezifikation und Optik), berechtigte Funde beheben, pushen, Live-Test (offline, byte-gleich, keine fremden Anfragen).
+- [ ] Testanleitung für Michi: am Handy aus der Checkliste drei Mängel erfassen, einen mit Foto. Blatt bei offener Tastatur bedienbar (S23 Ultra und iPhone), Drehen mit offenem Blatt, Prioritäts-Kacheln, Schliessen-Symbol und Esc.
+
+### Review Focus Phase D
+
+1. **Tastatur auf iOS und Android:** Kein Feld und kein Knopf liegt unter der Tastatur, die Knöpfe bleiben erreichbar, das Blatt springt nicht.
+2. **Drehen und Fenstergrösse bei offenem Blatt:** Wechsel unter und über 600 px, Querformat (Höhe 390 px), geteilter Bildschirm.
+3. **Datenverlust:** Eingaben im Blatt bleiben bei Drehen und Tastatur erhalten, «Abbrechen», Esc und das Schliessen-Symbol legen nichts an, «Mangel übernehmen» genau einmal.
+4. **Barrierefreiheit:** Radiogruppe mit Pfeiltasten, Namen der Kacheln, Ansage der Erklärung, Fokus beim Öffnen und nach dem Schliessen, Fokus bleibt im Blatt (modal).
+5. **Rückfrage zu den Unterschriften** (`aenderung()` liefert `false`): Blatt schliesst, nichts wird angelegt (bestehender Test).
 
 ## Phase E: nach Entscheid
 

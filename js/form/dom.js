@@ -25,6 +25,8 @@ const SYMBOLE = {
   haken: { box: 16, pfad: 'M2 8.5l4 4 8-9' },
   plus: { box: 18, pfad: 'M9 2v14M2 9h14' },
   mehr: { box: 20, pfad: 'M4 10h.01M10 10h.01M16 10h.01', strich: 3.6, kappe: 'round' }, // drei Punkte
+  schliessen: { box: 18, pfad: 'M3 3l12 12M15 3L3 15' },
+  kamera: { box: 20, pfad: 'M2 6h4l1.5-2h5L14 6h4v10H2z M7 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0' },
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
