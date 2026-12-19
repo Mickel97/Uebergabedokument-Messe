@@ -5,7 +5,7 @@
 // «Mangel übernehmen» schreibt alles auf einmal (eine Rückfrage zu den Unterschriften), das Schliessen-Symbol und Esc verwerfen.
 // Das Blatt hält nur Kennungen (Mangel-ID), nie Verweise auf Karten: es wird geschlossen, wenn das Formular neu gezeichnet wird.
 // Wo das Browser-Element <dialog> fehlt (sehr alte Geräte), gibt es kein Blatt (die Checkliste bleibt beim Status, die Liste ohne Stift).
-import { fuegeMangelHinzu, fuegeMangelZurPositionHinzu, setzeZeile } from '../protokoll.js';
+import { fuegeMangelHinzu, fuegeMangelZurPositionHinzu, setzeMangelFelder } from '../protokoll.js';
 import { APP_TEXTE, GEWERKE, MANGEL_FELDER, PRIORITAETEN, TEXTE, verantwortlichOptionen } from '../schema.js';
 import { auswahlMitHandeingabe, el, symbol } from './dom.js';
 import { dialogMoeglich, oeffneBlatt } from './blatt.js';
@@ -39,7 +39,7 @@ export function oeffneMangelDialog(ctx, opts) {
     text: mangel?.text ?? '',
     prio: mangel?.prio ?? '',
     frist: mangel?.frist ?? '',
-    verantw: mangel?.verantw ?? 'EVENOMENT AG',
+    verantw: mangel ? (mangel.verantw ?? '') : 'EVENOMENT AG', // ein Mangel aus einer fremden Datei kann es nicht haben: leer lassen, nichts erfinden
     erledigt: mangel?.erledigt ?? '',
     visum: mangel?.visum ?? '',
   };
@@ -102,20 +102,19 @@ export function oeffneMangelDialog(ctx, opts) {
     let id = mangelId;
     let gilt = true;
     if (modus === 'bearbeiten') {
-      // Auf den frisch gesuchten Mangel schreiben, nur die geänderten Felder (ein inzwischen angekommenes Foto bleibt)
-      const m = ctx.protokoll.maengel.find((x) => x.id === mangelId);
-      if (!m) {
+      // Auf den frisch gesuchten Mangel schreiben, nur die geänderten Felder (ein inzwischen angekommenes Foto bleibt). Was von Hand eingetragen
+      // wurde, verliert Leerzeichen am Rand (nicht die Beschreibung: ihre Zeilenumbrüche gehören dazu).
+      if (!ctx.protokoll.maengel.some((x) => x.id === mangelId)) {
         blatt.schliesse();
         return;
       }
-      let geaendert = false;
+      const neu = {};
       for (const k of FELDER_BEARBEITEN) {
         if (gewerkFest && k === 'gewerk') continue;
-        if ((m[k] ?? '') === werte[k]) continue;
-        setzeZeile(ctx.protokoll, 'maengel', mangelId, k, werte[k]);
-        geaendert = true;
+        if ((anfang[k] ?? '') === werte[k]) continue; // im Blatt nicht geändert
+        neu[k] = k === 'text' ? werte[k] : werte[k].trim();
       }
-      if (geaendert) gilt = ctx.aenderung();
+      if (setzeMangelFelder(ctx.protokoll, mangelId, neu)) gilt = ctx.aenderung();
     } else {
       const m = modus === 'checkliste'
         ? fuegeMangelZurPositionHinzu(ctx.protokoll, { gewerk: code, position, ort: werte.ort, text: werte.text, prio: werte.prio, frist: werte.frist, verantw: werte.verantw })

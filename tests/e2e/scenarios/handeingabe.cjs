@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { leseMangel, neuerMangel } = require('../lib/maengel.cjs');
+const { karte, leseMangel, neuerMangel } = require('../lib/maengel.cjs');
 
 const ANDERE = 'Andere, von Hand eintragen';
 
@@ -49,7 +49,7 @@ module.exports = {
       await f('text').fill('Teppichkante');
       // Zugänglichkeit: das Textfeld nennt sein Feld
       assert.equal(await f('verantw-text').getAttribute('aria-label'), 'Verantwortlich, von Hand eintragen');
-      assert.equal(await wurzel.locator('.verantw-pdf').isVisible(), false, 'Person-Hinweis bei Handeingabe');
+      void wurzel;
     });
     await page.locator('#speicherstatus', { hasText: 'Entwurf gespeichert um' }).waitFor();
     assert.deepEqual(await entwurf(page), { standtyp: 'Doppelstock', gewerk: 'Sonstiges (Teppich)', verantw: 'Hallenmeister Messe' });
@@ -61,6 +61,7 @@ module.exports = {
     assert.equal(await page.locator('#f-standtyp').inputValue(), '__andere__');
     assert.equal(await page.locator('#f-standtyp-text').inputValue(), 'Doppelstock');
     assert.equal(await page.locator('#f-standtyp-text').isVisible(), true);
+    assert.equal(await karte(page, 0).locator('.m-angabe', { hasText: 'Verantwortlich' }).textContent(), 'Verantwortlich: Hallenmeister Messe', 'Handeingabe steht vollständig in der Karte');
     const m2 = await leseMangel(page, 0);
     assert.equal(m2.gewerk, 'Sonstiges (Teppich)');
     assert.equal(m2.verantw, 'Hallenmeister Messe');

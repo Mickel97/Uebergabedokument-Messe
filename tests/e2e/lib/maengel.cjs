@@ -89,12 +89,18 @@ async function leseMangel(page, nr) {
 }
 
 // Entfernt einen Mangel über das Blatt (die Rückfrage bei Fotos beantwortet das Szenario mit page.once('dialog')). Ist das Blatt schon
-// offen (Rückfrage zuvor abgelehnt), wird nur noch «Entfernen» gedrückt.
-async function entferneMangel(page, nr) {
+// offen (Rückfrage zuvor abgelehnt), wird nur noch «Entfernen» gedrückt. bleibtOffen: Das Szenario lehnt die Rückfrage ab und erwartet,
+// dass das Blatt offen bleibt, sonst muss es sich schliessen.
+async function entferneMangel(page, nr, { bleibtOffen = false } = {}) {
   if (!(await blatt(page).count())) await oeffneBearbeiten(page, nr);
   await blatt(page).locator('#dlg-entfernen').click();
-  await blatt(page).waitFor({ state: 'detached', timeout: 1500 }).catch(() => {});
-  if (!(await blatt(page).count())) await schildWeg(page);
+  if (bleibtOffen) {
+    await page.waitForTimeout(300);
+    if (!(await blatt(page).count())) throw new Error('Das Blatt hat sich geschlossen, obwohl die Rückfrage abgelehnt wurde');
+    return;
+  }
+  await blatt(page).waitFor({ state: 'detached' });
+  await schildWeg(page);
 }
 
 module.exports = { ANDERE, karten, karte, blatt, feldZugriff, klickeNeuerMangel, neuerMangel, oeffneBearbeiten, bearbeiteMangel, uebernehmen, verwirfBlatt, leseMangel, entferneMangel, schildWeg };

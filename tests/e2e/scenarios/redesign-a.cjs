@@ -262,6 +262,7 @@ module.exports = {
     ({ context, page } = await neueSeite(browser, 1200, 900));
     await page.goto(`${baseUrl}#protokolle`);
     await page.getByRole('heading', { name: 'Meine Protokolle' }).waitFor();
+    await page.locator('.liste-vorlage').waitFor();
     assert.equal(await page.locator('.liste-vorlage').isVisible(), true);
     assert.equal(await stil(page, '.seitenleiste', 'backgroundColor'), 'rgb(16, 16, 17)'); // ab 900 px trägt die Seitenleiste das Schwarz (Phase C)
     assert.equal(await page.locator('.bogen').isVisible(), false, 'Bogen schwebt im breiten Kopf (ab 900 px gibt es die Seitenleiste)');

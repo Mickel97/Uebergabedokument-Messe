@@ -93,7 +93,9 @@ export function oeffneBlatt({ titelId, kopf, inhalt = [], fuss = [], fokus, geae
   const dialog = el('dialog', { class: 'mangel-dialog', 'aria-labelledby': titelId }, form);
   const loese = halteImSichtbaren(dialog);
   // Esc und Zurück-Geste: Sind Werte geändert, bleibt das Blatt beim ersten Mal offen (der Fokus geht auf den Hauptknopf), erst das
-  // zweite verwirft. Ein erneutes Ändern der Werte stellt den Schutz wieder her. Das Schliessen-Symbol verwirft sofort.
+  // zweite verwirft. Ein erneutes Ändern der Werte stellt den Schutz wieder her, aber Chromium macht das dritte «cancel» in Folge nicht
+  // mehr abbrechbar (Absicht des Browsers: Esc und Zurück-Geste sollen nie gefangen werden): der Schutz hält höchstens zweimal.
+  // Das Schliessen-Symbol verwirft sofort.
   let abgefangen = false;
   dialog.addEventListener('cancel', (e) => {
     if (abgefangen || !geaendert?.()) return;
@@ -109,6 +111,10 @@ export function oeffneBlatt({ titelId, kopf, inhalt = [], fuss = [], fokus, geae
     beimSchliessen?.();
   });
   document.body.append(dialog);
+  // Die Knöpfe unten reagieren erst 400 ms nach dem Öffnen: Ein zweiter Tipp an dieselbe Stelle (der Knopf «+ Mangel erfassen» in der
+  // Fussleiste liegt dort, wo im Blatt «Mit Foto übernehmen» steht) soll das frisch geöffnete Blatt nicht sofort bestätigen.
+  dialog.classList.add('schutz');
+  setTimeout(() => dialog.classList.remove('schutz'), SCHILD_MS);
   // Die Bewegung des Einblendens gilt nur für das Öffnen: beim Drehen über die 600-px-Grenze bei offenem Blatt soll sie nicht neu starten
   dialog.classList.add('neu');
   const ruhig = () => dialog.classList.remove('neu');

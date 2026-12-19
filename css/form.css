@@ -90,7 +90,8 @@ table{width:100%; border-collapse:collapse}
 .m-kopf{display:flex; align-items:center; gap:10px}
 .m-prio{flex:none; width:32px; height:32px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; background:var(--schwarz); color:var(--weiss); -webkit-text-fill-color:var(--weiss); font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:18px; line-height:1}
 .m-prio.leer{background:transparent; border:2px dashed var(--linie-feld)}
-.m-titel{flex:1 1 auto; min-width:0; margin:0; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:16px; line-height:1.2; letter-spacing:.04em; text-transform:uppercase; color:var(--lila)}
+.mangel .m-titel{flex:1 1 auto; min-width:0; margin:0; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; font-size:16px; line-height:1.2; letter-spacing:.04em; word-spacing:normal; text-transform:uppercase; color:var(--lila)} /* mit .mangel: sonst gilt «.formular h3» */
+.m-inhalt{display:flex; flex-direction:column; gap:4px}
 .m-bearbeiten{flex:none}
 .m-ort{margin:0; font-size:12.8px; line-height:1.2; color:var(--text-2); overflow-wrap:anywhere}
 .m-text{margin:0; white-space:pre-wrap; overflow-wrap:anywhere}
@@ -190,10 +191,8 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .pdfkarte[hidden],.versand p[hidden],.vorlage p[hidden]{display:none}
 .vorlage .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
 .vorlage .status{margin:6px 0; font-size:14px; min-height:0}
-.verantw-pdf{margin:4px 0 0; font-size:13px; min-height:0}
 .handwahl .handeingabe{margin-top:6px}
 .handwahl .handeingabe[hidden]{display:none}
-.verantw-pdf[hidden]{display:none}
 .pdfkarte[data-veraltet="true"]{border-color:var(--schwarz)}
 .pdfkarte[data-veraltet="true"] #pdf-info,.pdfkarte[data-veraltet="true"] #pdf-name{opacity:.55}
 .pruefhinweise{margin:8px 0; padding-left:20px; font-size:14px}
@@ -337,6 +336,7 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 .prio-kachel:has(input:focus-visible){outline:2px solid var(--lila); outline-offset:2px}
 .prio-erklaerung{margin:0; min-height:calc(12.8px * 1.4 * 2); font-size:12.8px; line-height:1.4; color:var(--text-2)} /* zwei Zeilen: die längste Erklärung (Priorität 3) braucht am Handy zwei */
 @media (forced-colors:active){.prio-kachel.gewaehlt{border-color:Highlight; outline:2px solid Highlight}}
+@media (forced-colors:active){.m-prio{border:2px solid CanvasText}}
 /* Knopfbereich: fest am unteren Rand des Blatts */
 .mangel-dialog .knopfzeile{flex:none; display:flex; flex-wrap:wrap; gap:10px; margin:0; padding:12px 20px var(--dlg-unten); border-top:1px solid var(--linie); background:var(--papier)}
 .mangel-dialog .knopfzeile button{flex:1 1 0; min-width:0; padding-left:8px; padding-right:8px}
@@ -345,6 +345,7 @@ fieldset.sektionen:disabled .seg label,fieldset.sektionen:disabled .choice label
 /* Tastatur: das Blatt sitzt über ihr und ist höchstens so hoch wie der sichtbare Bereich, ohne Hinweisbox (js: halteImSichtbaren) */
 .mangel-dialog.tastatur{top:auto; bottom:var(--sicht-unten,0px); margin-bottom:0; max-height:calc(var(--sicht-hoehe,100dvh) - 8px)}
 .mangel-dialog.tastatur-gross .dialog-hinweis{display:none}
+.mangel-dialog.schutz .knopfzeile,.mangel-dialog.schutz .dialog-entfernen{pointer-events:none} /* die ersten 400 ms nach dem Öffnen (blatt.js) */
 @media (max-width:599px){
   .mangel-dialog{width:100%; margin:auto 0 0; border-width:2px 0 0}
   .mangel-dialog .knopfzeile{flex-direction:column; flex-wrap:nowrap}

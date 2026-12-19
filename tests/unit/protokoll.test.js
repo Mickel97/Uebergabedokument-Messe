@@ -362,3 +362,22 @@ test('fuegeMangelHinzu: Mangel ohne Position mit Code oder freiem Text als Gewer
   assert.equal(hatMangelZurPosition(p, 'A01'), false, 'kein Bezug zu einer Position');
   assert.ok(m.id && m.id !== leer.id);
 });
+
+test('setzeMangelFelder: nur geänderte und bekannte Schlüssel, fehlende Schlüssel werden angelegt, Fotos bleiben', async () => {
+  const { fuegeMangelHinzu, neuesProtokoll, setzeMangelFelder } = await import('../../js/protokoll.js');
+  const p = neuesProtokoll({ erzeugeId: () => 'p1' });
+  const m = fuegeMangelHinzu(p, { gewerk: 'A', ort: 'Wand', text: 'Kratzer' });
+  m.fotos = [{ id: 'f1', bytes: 1, breite: 1, hoehe: 1 }];
+  assert.equal(setzeMangelFelder(p, m.id, { ort: 'Wand' }), false, 'gleicher Wert ist keine Änderung');
+  assert.equal(setzeMangelFelder(p, m.id, { ort: 'Eingang', prio: '2', unbekannt: 'x', id: 'neu' }), true);
+  assert.deepEqual([m.ort, m.prio, m.id, 'unbekannt' in m], ['Eingang', '2', m.id, false]);
+  assert.equal(m.fotos.length, 1, 'Fotos bleiben');
+  // Ein Mangel aus einer fremden Datei ohne die Schlüssel verantw, erledigt, visum
+  delete m.verantw;
+  delete m.erledigt;
+  delete m.visum;
+  assert.equal(setzeMangelFelder(p, m.id, { verantw: '' }), false, 'fehlend gilt als leer');
+  assert.equal(setzeMangelFelder(p, m.id, { erledigt: '12.1.2027', visum: 'ML' }), true);
+  assert.deepEqual([m.erledigt, m.visum], ['12.1.2027', 'ML']);
+  assert.equal(setzeMangelFelder(p, 'gibt-es-nicht', { ort: 'x' }), false);
+});

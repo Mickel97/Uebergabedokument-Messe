@@ -149,7 +149,7 @@ module.exports = {
     // ---- (g) Mangel mit Fotos entfernen: erst fragen, bei «Abbrechen» bleibt alles, danach löschen samt Bildern
     let frage = null;
     page.once('dialog', (d) => { frage = d.message(); d.dismiss(); });
-    await entferneMangel(page, 0);
+    await entferneMangel(page, 0, { bleibtOffen: true });
     assert.equal(frage, 'Dieser Mangel hat Fotos. Mangel samt Fotos entfernen?');
     assert.equal((await speicher(page)).ids.length, 3, 'Abbrechen hat Bilder gelöscht');
     page.once('dialog', (d) => d.accept());

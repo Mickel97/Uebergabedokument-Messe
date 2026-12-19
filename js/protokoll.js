@@ -175,6 +175,21 @@ export function fuegeMangelHinzu(p, { gewerk = '', ort = '', text = '', prio = '
   return m;
 }
 
+// Schreibt die Felder eines Mangels aus dem Blatt «Mangel erfassen» (nur die geänderten, nur die bekannten Schlüssel). Ein Mangel aus einer
+// fremden Datei kann Schlüssel nicht haben: sie werden angelegt. Gibt zurück, ob etwas geändert wurde (false auch ohne den Mangel).
+const MANGEL_SCHLUESSEL = ['gewerk', 'ort', 'text', 'prio', 'frist', 'verantw', 'erledigt', 'visum'];
+export function setzeMangelFelder(p, id, werte) {
+  const m = (p.maengel ?? []).find((x) => x.id === id);
+  if (!m) return false;
+  let geaendert = false;
+  for (const k of MANGEL_SCHLUESSEL) {
+    if (!(k in werte) || (m[k] ?? '') === werte[k]) continue;
+    m[k] = werte[k];
+    geaendert = true;
+  }
+  return geaendert;
+}
+
 // Gibt es zu dieser Position (Kennung einer Position oder einer eigenen Position) schon einen Mangel?
 export const hatMangelZurPosition = (p, positionsId) => (p.maengel ?? []).some((m) => m.position === positionsId);
 

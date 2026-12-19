@@ -20,7 +20,7 @@ async function neueSeite(browser, { breite = 390, hoehe = 844, touch = true, tes
 }
 
 // Legt ein Protokoll mit drei Mängeln an (alle Werte erfunden) und gibt die ID zurück
-async function seed(page, baseUrl, { unterschrieben = false, abgeschlossen = false, fotos = false } = {}) {
+async function seed(page, baseUrl, { unterschrieben = false, abgeschlossen = false, fotos = false, unvollstaendig = false } = {}) {
   await page.goto(baseUrl);
   return page.evaluate(async (o) => {
     const { createDb } = await import('./js/db.js');
@@ -36,7 +36,15 @@ async function seed(page, baseUrl, { unterschrieben = false, abgeschlossen = fal
     setzeZeile(p, 'maengel', m2.id, 'erledigt', '12.1.2027');
     setzeZeile(p, 'maengel', m2.id, 'visum', 'ML');
     fuegeMangelHinzu(p, {});
-    if (o.fotos) p.maengel[2].fotos = [{ id: 'foto-1', bytes: 1000, breite: 400, hoehe: 300 }];
+    if (o.fotos) p.maengel[2].fotos = [{ id: 'foto-1', bytes: 3, breite: 400, hoehe: 300 }];
+    // Ein Mangel aus einer fremden Datei: ohne die Schlüssel verantw, erledigt, visum, mit Leerzeichen im Gewerk
+    if (o.unvollstaendig) {
+      delete p.maengel[2].verantw;
+      delete p.maengel[2].erledigt;
+      delete p.maengel[2].visum;
+      p.maengel[2].gewerk = '   ';
+      p.maengel[2].ort = 'Halle 3';
+    }
     if (!o.unterschrieben) loescheUnterschriften(p);
     else {
       const f2 = fx.beispielProtokoll(new Date(2026, 11, 17, 9, 30));
@@ -51,9 +59,10 @@ async function seed(page, baseUrl, { unterschrieben = false, abgeschlossen = fal
     } else {
       await db.speichere(p);
     }
+    if (o.fotos) await db.speichereFoto({ id: 'foto-1', protokollId: p.id, mangelId: p.maengel[2].id, data: new Uint8Array([1, 2, 3]).buffer, bytes: 3, typ: 'image/jpeg' });
     db.schliesse();
     return p.id;
-  }, { unterschrieben, abgeschlossen, fotos });
+  }, { unterschrieben, abgeschlossen, fotos, unvollstaendig });
 }
 
 const oeffne = async (page, baseUrl, id) => {
@@ -83,9 +92,22 @@ const warteStand = async (page, fn, text) => {
 const stil = (page, sel, eig) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], eig);
 const angaben = (page, nr) => karte(page, nr).locator('.m-angabe').evaluateAll((l) => l.map((e) => e.textContent));
 
+// Der Stift mit Fokus liegt ganz im Bild und nicht unter Kopf- oder Fussleiste (am Handy)
+const stiftImBlick = (page) =>
+  page.evaluate(() => {
+    const a = document.activeElement;
+    const r = a.getBoundingClientRect();
+    const oben = document.querySelector('.p-chrome')?.getBoundingClientRect().bottom ?? 0;
+    const unten = document.querySelector('.fussleiste')?.getBoundingClientRect().top ?? innerHeight;
+    const mitte = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return a.classList.contains('m-bearbeiten') && r.top >= oben - 0.5 && r.bottom <= unten + 0.5 && (mitte === a || a.contains(mitte));
+  });
+const titelDesFokus = (page) => page.evaluate(() => document.activeElement?.closest('.mangel')?.querySelector('.m-titel')?.textContent ?? null);
+
 module.exports = {
   name: 'redesign-e',
-  async run({ browser, baseUrl }) {
+  async run({ browser, baseUrl, root }) {
+    const { PRIORITAETEN } = await import(require('node:url').pathToFileURL(`${root}/js/schema.js`).href);
     // ==== (a) Lesekarten bei 390 × 844 (Screen 04)
     {
       const { context, page } = await neueSeite(browser);
@@ -106,6 +128,10 @@ module.exports = {
       // Titel Lila Reem Kufi 16, Stift 44 × 44 mit Rahmen 2 px und Namen
       const t = await k1.locator('.m-titel').evaluate((e) => { const s = getComputedStyle(e); return { farbe: s.color, f: s.fontFamily, fs: s.fontSize, gross: s.textTransform }; });
       assert.deepEqual([t.farbe, t.fs, t.gross], [LILA, '16px', 'uppercase']);
+      assert.equal(await k1.locator('.m-titel').evaluate((e) => getComputedStyle(e).letterSpacing), '0.64px', 'Zeichenabstand des Titels (Screen 04: .04em)');
+      // Gewerk/Ort und Beschreibung gehören zusammen (Abstand 4)
+      const gruppe = await k1.evaluate((e) => { const o = e.querySelector('.m-ort').getBoundingClientRect(); const t2 = e.querySelector('.m-text').getBoundingClientRect(); return t2.top - o.bottom; });
+      assert.ok(Math.abs(gruppe - 4) <= 1, `Abstand zwischen Ort und Beschreibung ${gruppe} px`);
       assert.match(t.f, /Reem Kufi/);
       const stift = await k1.locator('.m-bearbeiten').evaluate((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, rand: getComputedStyle(e).borderTopWidth, name: e.getAttribute('aria-label'), symbol: e.querySelectorAll('svg').length }; });
       assert.deepEqual(stift, { w: 44, h: 44, rand: '2px', name: 'Mangel 1 bearbeiten', symbol: 1 });
@@ -135,6 +161,17 @@ module.exports = {
       assert.equal((await page.locator('#knopf-neuer-mangel').textContent()).trim(), '+ Mangel erfassen');
       await context.close();
     }
+    {
+      // Erzwungene Farben: auch das gefüllte Prioritäts-Feld behält seinen Kasten
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', forcedColors: 'active', hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      const id = await seed(page, baseUrl);
+      await oeffne(page, baseUrl, id);
+      const rand = await karte(page, 0).locator('.m-prio').evaluate((e) => [getComputedStyle(e).borderTopStyle, getComputedStyle(e).borderTopWidth]);
+      assert.deepEqual(rand, ['solid', '2px'], 'Prioritäts-Feld bei erzwungenen Farben ohne Kasten');
+      await context.close();
+    }
 
     // ==== (b) Bearbeiten im Blatt: Werte, Übernehmen schreibt, Schliessen verwirft, Esc fängt geänderte Werte ab
     {
@@ -155,6 +192,10 @@ module.exports = {
       assert.equal(await b.locator('.prio-kachel input:checked').count(), 0);
       assert.equal(await b.locator('.dialog-hinweis').count(), 0, 'Hinweisbox beim Bearbeiten');
       assert.equal(await b.locator('#dlg-entfernen').count(), 1);
+      // «Entfernen» steht links am Ende, mindestens 24 px über dem Knopfbereich (nicht neben «Mangel übernehmen» zu verwechseln)
+      const entf = await page.evaluate(() => { const i = document.querySelector('.dialog-inhalt'); i.scrollTop = i.scrollHeight; const k = document.querySelector('.mangel-dialog .knopfzeile').getBoundingClientRect(); const e = document.querySelector('#dlg-entfernen').getBoundingClientRect(); const o = document.querySelector('#dlg-ort').getBoundingClientRect(); return { zu: k.top - e.bottom, links: e.left - o.left }; });
+      assert.ok(entf.zu >= 24 && Math.abs(entf.links) <= 1, `«Entfernen»: ${JSON.stringify(entf)}`);
+      await page.evaluate(() => { document.querySelector('.dialog-inhalt').scrollTop = 0; });
       // «Erledigt am» und «Sichtvermerk» nebeneinander
       const [e, v] = await page.evaluate(() => ['#dlg-erledigt', '#dlg-visum'].map((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; })); // in einem Zug: das Blatt fährt noch ein
       assert.ok(Math.abs(e.y - v.y) <= 1 && v.x > e.x + e.width, `Erledigt am und Sichtvermerk nicht nebeneinander: ${JSON.stringify([e, v])}`);
@@ -206,6 +247,12 @@ module.exports = {
       const b = await oeffneBearbeiten(page, 0);
       assert.equal(await b.locator('#dlg-gewerk').count(), 0, 'Gewerk mit Position ist änderbar');
       assert.deepEqual(await b.locator('.dialog-kontext').allTextContents(), ['Gewerk: A Messebau / Konstruktion', 'Position: Decke / Blenden / Abhängungen']);
+      // Die Priorität des Mangels ist sichtbar vorgewählt: Kachel, Erklärung und Name des gewählten Radio-Knopfs
+      assert.equal(await b.locator('.prio-kachel.gewaehlt').count(), 1);
+      assert.equal(await b.locator('.prio-kachel.gewaehlt .nr').textContent(), '2');
+      assert.equal(await b.locator('.prio-kachel.gewaehlt').evaluate((e) => getComputedStyle(e).backgroundColor), SCHWARZ);
+      assert.equal(await b.locator('.prio-erklaerung').textContent(), PRIORITAETEN[1].text);
+      assert.equal(await b.getByRole('radio', { checked: true }).getAttribute('aria-label'), `2, ${PRIORITAETEN[1].text}`);
       await b.locator('#dlg-text').fill('Kratzer im Lack, 30 cm.');
       await uebernehmen(page);
       assert.equal(await karte(page, 0).locator('.m-text').textContent(), 'Kratzer im Lack, 30 cm.');
@@ -251,7 +298,7 @@ module.exports = {
       assert.equal(await karte(page, 3).locator('.m-titel').textContent(), 'Mangel 4');
       assert.equal(await karte(page, 3).locator('.m-ort').textContent(), 'Sonstiges (Vitrine), Eingang');
       assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('m-bearbeiten') && document.activeElement.closest('.mangel').querySelector('.m-titel').textContent), 'Mangel 4', 'Fokus nicht am Stift der neuen Karte');
-      assert.equal(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true, 'neue Karte nicht im Blick');
+      assert.equal(await stiftImBlick(page), true, 'neue Karte nicht im Blick (unter Kopf- oder Fussleiste)');
       const s = await warteStand(page, (x) => x.maengel.length === 4, 'Mangel nicht gespeichert');
       assert.deepEqual(s.maengel[3], { gewerk: 'Sonstiges (Vitrine)', position: undefined, ort: 'Eingang', text: 'Glas gesprungen', prio: '1', frist: 'vor Messebeginn', verantw: 'EVENOMENT AG', erledigt: '', visum: '', fotos: 0 });
       // Ein Mangel ohne jede Eingabe lässt sich ebenfalls anlegen (wie bisher die leere Karte)
@@ -292,7 +339,8 @@ module.exports = {
       assert.equal(fragen, 0, 'Rückfrage ohne Fotos');
       assert.equal(await karten(page).count(), 2);
       assert.equal(await karte(page, 0).locator('.m-titel').textContent(), 'Mangel 1', 'Nummern laufen nicht nach');
-      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('m-bearbeiten') && document.activeElement.closest('.mangel').querySelector('.m-titel').textContent), 'Mangel 1', 'Fokus nach dem Entfernen nicht am Stift der Karte an derselben Stelle');
+      assert.equal(await titelDesFokus(page), 'Mangel 1', 'Fokus nach dem Entfernen nicht am Stift der Karte an derselben Stelle');
+      assert.equal(await stiftImBlick(page), true, 'Stift nach dem Entfernen nicht im Blick');
       const gA = page.locator('.gewerk[data-code="A"]');
       if (!(await gA.evaluate((e) => e.classList.contains('open')))) await gA.locator('h3 .titel').click();
       assert.equal(await gA.locator('[data-id="A04"] .mangelmarke button').textContent(), 'Mangel erfassen', 'Marke der Position nach dem Entfernen');
@@ -337,7 +385,13 @@ module.exports = {
       await uebernehmen(page);
       assert.deepEqual(fragen, ['Eine Änderung löscht beide Unterschriften. Fortfahren?'], 'genau eine Rückfrage');
       assert.equal(await karte(page, 0).locator('.m-ort').textContent(), 'A Messebau / Konstruktion, Rückwand links', 'abgelehnte Änderung wurde übernommen');
-      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('m-bearbeiten')), true, 'Fokus nach abgebrochener Rückfrage nicht am Stift');
+      assert.equal(await titelDesFokus(page), 'Mangel 1', 'Fokus nach abgebrochener Rückfrage nicht am Stift der Karte');
+      // «+ Mangel erfassen» (Liste) mit abgelehnter Rückfrage: nichts entsteht, der Fokus geht zum Knopf
+      await klickeNeuerMangel(page);
+      await blatt(page).locator('#dlg-ort').fill('x');
+      await uebernehmen(page);
+      assert.equal(await karten(page).count(), 3);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'knopf-neuer-mangel', 'Fokus nach abgelehnter Rückfrage im Modus «neu»');
       assert.equal(await blatt(page).count(), 0);
       assert.deepEqual((await stand(page)).unterschriften, [true, true]);
       // Angenommen: Änderung gilt, Unterschriften sind gelöscht, der Hinweis steht da
@@ -345,7 +399,7 @@ module.exports = {
       const b2 = await oeffneBearbeiten(page, 0);
       await b2.locator('#dlg-ort').fill('Seitenwand');
       await uebernehmen(page);
-      assert.equal(fragen.length, 2);
+      assert.deepEqual(fragen, Array(3).fill('Eine Änderung löscht beide Unterschriften. Fortfahren?'), 'eine Rückfrage je Versuch (Bearbeiten abgelehnt, Neu abgelehnt, Bearbeiten angenommen)');
       assert.equal(await karte(page, 0).locator('.m-ort').textContent(), 'A Messebau / Konstruktion, Seitenwand');
       assert.equal(await page.locator('#unterschriften-hinweis').isVisible(), true, 'Hinweis zu den gelöschten Unterschriften fehlt');
       const s = await warteStand(page, (x) => !x.unterschriften[0] && x.maengel[0].ort === 'Seitenwand', 'Stand nicht gesichert');
@@ -381,6 +435,83 @@ module.exports = {
       const s = await warteStand(page, (x) => x.maengel[0].text === 'Kratzer, 25 cm.', 'Text nicht gespeichert');
       assert.equal(s.maengel[0].fotos, 1, 'das Foto ging beim Übernehmen verloren');
       assert.equal(await karte(page, 0).locator('.fotoliste li').count(), 1);
+      await context.close();
+    }
+
+    // ==== (d2) Entfernen eines Mangels mit Foto, die Rückfrage zu den Unterschriften wird abgelehnt: alles bleibt, auch das Bild
+    {
+      const { context, page } = await neueSeite(browser);
+      const id = await seed(page, baseUrl, { unterschrieben: true, fotos: true });
+      await oeffne(page, baseUrl, id);
+      const fragen = [];
+      page.on('dialog', (d) => { fragen.push(d.message()); if (fragen.length === 1) d.accept(); else d.dismiss(); });
+      await oeffneBearbeiten(page, 2);
+      await blatt(page).locator('#dlg-entfernen').click();
+      await blatt(page).waitFor({ state: 'detached' });
+      await schildWeg(page);
+      assert.deepEqual(fragen, ['Dieser Mangel hat Fotos. Mangel samt Fotos entfernen?', 'Eine Änderung löscht beide Unterschriften. Fortfahren?']);
+      assert.equal(await karten(page).count(), 3, 'Mangel trotz abgelehnter Rückfrage entfernt');
+      assert.equal(await titelDesFokus(page), 'Mangel 3', 'Fokus nach abgelehnter Rückfrage nicht am Stift des Mangels');
+      assert.deepEqual((await stand(page)).unterschriften, [true, true]);
+      await page.waitForTimeout(1500); // länger als die Sicherung (flushMs 1000): ein zu früh gelöschtes Bild wäre jetzt weg
+      assert.equal(await page.evaluate(async () => { const { createDb } = await import('./js/db.js'); const db = createDb(); try { return Boolean(await db.ladeFoto('foto-1')); } finally { db.schliesse(); } }), true, 'das Bild wurde trotz abgelehnter Rückfrage gelöscht');
+      await context.close();
+    }
+
+    // ==== (d3) Ein Mangel aus einer fremden Datei (Schlüssel fehlen, Leerzeichen im Gewerk): Karte, Blatt und Übernehmen laufen
+    {
+      const { context, page } = await neueSeite(browser);
+      const fehler = [];
+      page.on('pageerror', (e) => fehler.push(e.message));
+      const id = await seed(page, baseUrl, { unterschrieben: true, unvollstaendig: true });
+      await oeffne(page, baseUrl, id);
+      assert.equal(await karte(page, 2).locator('.m-ort').textContent(), 'Halle 3', 'Gewerk aus Leerzeichen beginnt die Zeile mit einem Komma');
+      assert.deepEqual(await angaben(page, 2), [], 'Angaben für fehlende Schlüssel');
+      const fragen = [];
+      page.on('dialog', (d) => { fragen.push(d.message()); d.accept(); });
+      // Öffnen und Übernehmen ohne Änderung: keine Rückfrage, nichts wird geschrieben
+      const b = await oeffneBearbeiten(page, 2);
+      assert.equal(await b.locator('#dlg-verantw').inputValue(), '', 'fehlendes Verantwortlich wird mit der Vorgabe belegt');
+      await uebernehmen(page);
+      assert.deepEqual(fragen, [], 'Rückfrage ohne Änderung');
+      assert.deepEqual((await stand(page)).unterschriften, [true, true]);
+      // Ändern: «Erledigt am» wirft keinen Fehler, die Werte landen im Mangel, Leerzeichen am Rand fallen weg
+      const b2 = await oeffneBearbeiten(page, 2);
+      await b2.locator('#dlg-ort').fill('  Halle 4  ');
+      await b2.locator('#dlg-erledigt').fill('12.1.2027');
+      await uebernehmen(page);
+      assert.deepEqual(fehler, [], `Fehler im Blatt: ${fehler.join('; ')}`);
+      assert.equal(await karte(page, 2).locator('.m-ort').textContent(), 'Halle 4');
+      assert.deepEqual(await angaben(page, 2), ['Erledigt am: 12.1.2027']);
+      const s = await warteStand(page, (x) => x.maengel[2].erledigt === '12.1.2027', 'Änderung nicht gespeichert');
+      assert.equal(s.maengel[2].ort, 'Halle 4');
+      await context.close();
+    }
+
+    // ==== (d4) Doppeltipp auf «+ Mangel erfassen» in der Fussleiste: der zweite Tipp trifft im neuen Blatt keinen Knopf
+    for (const abstand of [150, 250, 350]) {
+      const { context, page } = await neueSeite(browser);
+      const id = await seed(page, baseUrl, { unterschrieben: true });
+      await oeffne(page, baseUrl, id);
+      const dateiwahl = [];
+      page.on('filechooser', () => dateiwahl.push(1));
+      const fragen = [];
+      page.on('dialog', (d) => { fragen.push(d.message()); d.dismiss(); });
+      await page.evaluate(() => document.querySelector('section#maengel').scrollIntoView());
+      await page.waitForFunction(() => !document.getElementById('fuss-mangel').hidden);
+      const k = await page.locator('#fuss-mangel').boundingBox();
+      const x = Math.round(k.x + k.width / 2);
+      const y = Math.round(k.y + k.height / 2);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(abstand);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(600);
+      assert.equal(await blatt(page).count(), 1, `Blatt nach dem Doppeltipp zu (${abstand} ms)`);
+      assert.equal(await karten(page).count(), 3, 'Mangel durch den zweiten Tipp angelegt');
+      assert.deepEqual([dateiwahl.length, fragen.length], [0, 0], 'Kamera oder Rückfrage durch den zweiten Tipp');
+      // Nach 400 ms reagieren die Knöpfe wieder
+      await blatt(page).locator('#dlg-uebernehmen').click();
+      await blatt(page).waitFor({ state: 'detached' });
       await context.close();
     }
 

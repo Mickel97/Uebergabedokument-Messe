@@ -31,13 +31,13 @@ function karte(ctx, m, nummer) {
   // Nur im Entwurf lässt sich bearbeiten (abgeschlossen oder in einem zweiten Fenster: nur lesen)
   const bearbeiten = ctx.nurLesen || !dialogMoeglich() ? null : el('button', { type: 'button', class: 'symbol m-bearbeiten', 'aria-label': APP_TEXTE.mangelBearbeiten.replace('{n}', String(nummer)) }, symbol('stift'));
   bearbeiten?.addEventListener('click', () => oeffneMangelDialog(ctx, { mangelId: m.id }));
-  const ort = [gewerkName(m.gewerk), String(m.ort ?? '').trim()].filter(Boolean).join(', ');
+  const ort = [gewerkName(m.gewerk).trim(), String(m.ort ?? '').trim()].filter(Boolean).join(', ');
+  const text = String(m.text ?? '').trim();
   return el(
     'article',
     { class: 'mangel', dataset: { id: m.id }, 'aria-labelledby': titelId },
     el('div', { class: 'm-kopf' }, prio, el('h3', { class: 'm-titel', id: titelId, text: `Mangel ${nummer}` }), bearbeiten),
-    ort ? el('p', { class: 'm-ort', text: ort }) : null,
-    String(m.text ?? '').trim() ? el('p', { class: 'm-text', text: m.text }) : null,
+    ort || text ? el('div', { class: 'm-inhalt' }, ort ? el('p', { class: 'm-ort', text: ort }) : null, text ? el('p', { class: 'm-text', text: m.text }) : null) : null,
     el('div', { class: 'm-angaben' }, angabe('frist', m.frist), angabe('verantw', m.verantw), angabe('erledigt', m.erledigt), angabe('visum', m.visum)),
     baueFotos(ctx, m),
   );
