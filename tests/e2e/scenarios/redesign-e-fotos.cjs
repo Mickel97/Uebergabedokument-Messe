@@ -119,6 +119,17 @@ module.exports = {
       await context.close();
     }
     {
+      // Eine lange Bildunterschrift steht auf zwei Zeilen begrenzt unter der Kachel (im Entwurf), die Liste hat ihre Bedeutung als Liste behalten
+      const { context, page } = await neueSeite(browser);
+      const id = await seed(page, baseUrl, { anzahl: [2], unterschrieben: false, langerText: 'Kante links unten, ca. 20 cm lang, bitte vor Messebeginn nachbessern und danach mit dem Kunden gemeinsam abnehmen, Fotos der Behebung folgen.' });
+      await oeffne(page, baseUrl, id, 2);
+      const t = await karte(page, 0).locator('.fotoliste li').first().locator('.foto-unterschrift').evaluate((e) => ({ zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), abgeschnitten: e.scrollHeight > e.clientHeight + 1 }));
+      assert.deepEqual(t, { zeilen: 2, abgeschnitten: true }, 'lange Bildunterschrift nicht auf zwei Zeilen begrenzt');
+      assert.equal(await karte(page, 0).locator('ul.fotoliste').getAttribute('role'), 'list');
+      assert.equal(await karte(page, 0).locator('.fotos').getAttribute('aria-label'), 'Fotos');
+      await context.close();
+    }
+    {
       // Der Hinweis steht auch ohne Fotos, und mit Fotos bleibt er
       const { context, page } = await neueSeite(browser);
       const id = await seed(page, baseUrl, { anzahl: [0], unterschrieben: false });
@@ -354,7 +365,10 @@ module.exports = {
       await karte(page, 0).locator('.fotoliste li .foto-kachel').first().click();
       const b = fotoBlatt(page);
       await b.waitFor();
+      // Das Blatt fährt 180 ms lang ein: erst danach (noch innerhalb der 400 ms) die Stelle des Knopfs messen und antippen
+      await page.waitForFunction(() => !document.querySelector('dialog.foto-blatt')?.classList.contains('neu'));
       const k = await b.locator('#dlg-foto-entfernen').boundingBox();
+      assert.ok(await page.evaluate(() => Boolean(document.querySelector('dialog.foto-blatt.schutz'))), 'Testaufbau: der Schutz muss noch wirken');
       await page.touchscreen.tap(Math.round(k.x + k.width / 2), Math.round(k.y + k.height / 2)); // frühes Tippen auf die Stelle des Knopfs
       await page.waitForTimeout(150);
       assert.equal(await fotoBlatt(page).count(), 1, 'Blatt nach frühem Tippen geschlossen');
