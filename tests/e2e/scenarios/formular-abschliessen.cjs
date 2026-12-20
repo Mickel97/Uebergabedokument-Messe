@@ -70,6 +70,8 @@ module.exports = {
     await page.locator('#abschliessen').click();
     await page.waitForTimeout(500);
     assert.match(frage, /Nach dem Abschliessen lässt sich das Protokoll nicht mehr ändern\. Jetzt abschliessen\?$/);
+    // Das Beispiel hat nur zu A bis E eine Auswahl: die Rückfrage nennt vor dem Sperren, dass das PDF F bis M weglässt
+    assert.match(frage, /^Bitte beachten:\n- Ohne Auswahl, im PDF weggelassen: F, G, H, I, J, K, L, M\.\n\nNach dem Abschliessen/);
     assert.equal((await lade(page, id)).p.status, 'entwurf', 'Abbrechen hat abgeschlossen');
     assert.equal(await page.locator('#f-messe').isEnabled(), true);
     page.once('dialog', (d) => d.accept());
@@ -82,6 +84,8 @@ module.exports = {
     assert.equal(zu.pdf.kopf, '%PDF-');
     assert.equal(zu.pdf.name, DATEI);
     assert.deepEqual(zu.p.fields, vorher.p.fields, 'Felder beim Abschliessen verändert');
+    // Das gespeicherte PDF stammt aus dem Moment des Abschliessens: die PDF-Karte zeigt den Hinweis zu weggelassenen Gewerken nicht mehr
+    assert.deepEqual(await page.locator('#pdf-hinweise li').allTextContents(), [], 'Hinweis zu Gewerken bei gespeichertem PDF');
     assert.match(await page.locator('.sperrbox').textContent(), /^Gesperrt\s*Dieses Protokoll wurde am \d\d\.\d\d\.\d{4} um \d\d:\d\d abgeschlossen und ist schreibgeschützt\. Drucken und Versenden sind weiterhin möglich\./);
 
     // ---- (b) Schreibschutz: alles disabled, Unterschriftenfelder gesperrt, Eingaben ändern nichts

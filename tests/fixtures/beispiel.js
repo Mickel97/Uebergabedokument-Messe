@@ -1,6 +1,7 @@
 // Erfundene Beispielprotokolle für Tests (Unit und Browser). Keine echten Kundendaten.
+import { GEWERKE } from '../../js/schema.js';
 import {
-  fuegeExtraHinzu, fuegeZeileHinzu, neuesProtokoll, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile,
+  gewerkImPdf, fuegeExtraHinzu, fuegeZeileHinzu, neuesProtokoll, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile,
 } from '../../js/protokoll.js';
 import { fotoBytes, fotoMasse } from './fotos.js';
 
@@ -56,6 +57,16 @@ export function beispielProtokoll(jetzt = JETZT) {
   setzeUnterschrift(p, 'E', UNTERSCHRIFT_PNG, jetzt);
   setzeUnterschrift(p, 'K', UNTERSCHRIFT_PNG, jetzt);
   return p;
+}
+
+// Setzt in jedem Gewerk, das im PDF wegfiele, die erste Position auf i.O. (so zeigt das PDF alle 13 Gewerke, es gibt keinen Hinweis zu Gewerken)
+export function belegeAlleGewerke(p) {
+  for (const g of GEWERKE) if (gewerkImPdf(p, g.code) !== 'drucken') setzeStatus(p, g.positionen[0].id, 'ok');
+  return p;
+}
+
+export function beispielMitAllenGewerken(jetzt = JETZT) {
+  return belegeAlleGewerke(beispielProtokoll(jetzt));
 }
 
 // Extremfall: viele Mängel, viele eigene Positionen, sehr lange Wörter, Zeichen ausserhalb der Schrift

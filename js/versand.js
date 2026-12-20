@@ -3,7 +3,7 @@
 import { APP_TEXTE, GEWERKE } from './schema.js';
 import { formatDatum, heuteJJMMTT, zerlegeDatum } from './format.js';
 import { istBrauchbaresBild } from './bild.js';
-import { mangelHatInhalt, zaehler } from './protokoll.js';
+import { gewerkImPdf, mangelHatInhalt, zaehler } from './protokoll.js';
 
 const t = (s) => (typeof s === 'string' ? s.trim() : '');
 
@@ -107,7 +107,8 @@ export function fingerabdruck(p) {
 }
 
 // Hinweise vor dem Versand. Sie blockieren nichts, das PDF lässt sich immer erstellen und teilen.
-export function pruefHinweise(p) {
+// gewerke: false lässt den Hinweis zu den weggelassenen Gewerken weg (für ein beim Abschliessen gespeichertes PDF, das dieser Regel nicht folgen muss).
+export function pruefHinweise(p, { gewerke = true } = {}) {
   const hinweise = [];
   const f = p.fields ?? {};
   const liste = (p.maengel ?? []).filter(mangelHatInhalt);
@@ -123,5 +124,8 @@ export function pruefHinweise(p) {
   if (checklistenMaengel > liste.length) {
     hinweise.push(APP_TEXTE.hinweisMaengelZuWenig.replace('{a}', String(checklistenMaengel)).replace('{b}', String(liste.length)));
   }
+  // Gewerke ganz ohne Auswahl lässt das PDF weg: vor dem Versand sichtbar machen, damit ein vergessenes Gewerk auffällt
+  const ohneAuswahl = gewerke ? GEWERKE.filter((g) => gewerkImPdf(p, g.code) === 'leer').map((g) => g.code) : [];
+  if (ohneAuswahl.length) hinweise.push(APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', ohneAuswahl.join(', ')));
   return hinweise;
 }

@@ -148,7 +148,15 @@ module.exports = {
       const flach = einheitlich(text);
       for (const r of schema.RECHTSTEXT) assert.ok(flach.includes(einheitlich(r.titel ? `${r.titel} ${r.text}` : r.text)), `Rechtstext: ${r.text.slice(0, 40)}`);
       for (const e of schema.ENTSCHEIDE) assert.ok(flach.includes(einheitlich(e.text)), `Entscheid: ${e.titel}`);
-      for (const g of schema.GEWERKE) for (const pos of g.positionen) assert.ok(flach.includes(einheitlich(pos.text)), `Position ${pos.id}`);
+      // Gewerke ohne Auswahl (F bis M) fehlen im PDF, eine Zeile nennt sie; A bis E stehen vollständig da
+      const sammel = einheitlich(schema.APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', schema.GEWERKE.slice(5).map((g) => `${g.code} ${g.titel}`).join(', ')));
+      assert.ok(flach.includes(sammel), `Zeile zu den weggelassenen Gewerken fehlt: ${sammel}`);
+      for (const g of schema.GEWERKE.slice(0, 5)) for (const pos of g.positionen) assert.ok(flach.includes(einheitlich(pos.text)), `Position ${pos.id}`);
+      const ohneZeile = flach.replace(sammel, '');
+      for (const g of schema.GEWERKE.slice(5)) {
+        assert.ok(!ohneZeile.includes(einheitlich(g.titel.toUpperCase())), `Kopf von Gewerk ${g.code} steht im PDF`);
+        for (const pos of g.positionen) assert.ok(!ohneZeile.includes(einheitlich(pos.text)), `Position ${pos.id} steht im PDF`);
+      }
       for (const u of schema.UNTERLAGEN) assert.ok(flach.includes(einheitlich(u.text)), `Unterlage ${u.id}`);
 
       const schriften = werkzeug('pdffonts', b.datei).split('\n').slice(2).filter(Boolean);
@@ -175,12 +183,24 @@ module.exports = {
       const bilderE = werkzeug('pdfimages', '-list', e.datei).split('\n').slice(2).filter((l) => /^\s*\d+\s+\d+\s+image\s+300\s+150\s/.test(l));
       assert.equal(bilderE.length, 1);
 
+      // ---------- alle Gewerke bearbeitet: alle 71 Positionen, keine Zeile zu weggelassenen Gewerken ----------
+      const rAlle = await erzeuge(page, 'beispielMitAllenGewerken');
+      const al = speichere('beispiel-alle-gewerke', rAlle);
+      const alle = pruefeGrundlagen(al.datei, al.daten, rAlle);
+      const flachAlle = einheitlich(alle.text);
+      for (const g of schema.GEWERKE) for (const pos of g.positionen) assert.ok(flachAlle.includes(einheitlich(pos.text)), `alle Gewerke: Position ${pos.id}`);
+      assert.ok(!flachAlle.includes('Ohne Auswahl:') && !flachAlle.includes('Nicht Teil des Auftrags (n.A.):'), 'Zeile zu weggelassenen Gewerken ohne Anlass');
+      for (const g of schema.GEWERKE) assert.ok(flachAlle.includes(einheitlich(g.titel.toUpperCase())), `alle Gewerke: Kopf von Gewerk ${g.code} (Gegenprobe zum Weglassen)`);
+      assert.ok(alle.seiten > seiten, `ohne Weglassen wird das PDF nicht kürzer (${alle.seiten} gegen ${seiten} Seiten)`);
+
       // ---------- leer ----------
       const rl = await erzeuge(page, 'leeresProtokoll');
       const l = speichere('leer', rl);
       const leer = pruefeGrundlagen(l.datei, l.daten, rl);
       assert.ok(leer.seiten >= 3, `leer nur ${leer.seiten} Seiten`);
       for (const a of schema.ABSCHNITTE) assert.ok(leer.text.includes(a.nr), `leer: Abschnitt ${a.nr}`);
+      assert.ok(einheitlich(leer.text).includes(einheitlich(schema.APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', schema.GEWERKE.map((g) => `${g.code} ${g.titel}`).join(', ')))), 'leer: Zeile zu den Gewerken fehlt');
+      assert.ok(!einheitlich(leer.text).includes(einheitlich(schema.GEWERKE[0].positionen[0].text)), 'leer: Gewerk A steht im PDF');
 
       // ---------- Extrem, CPU 4-fach gedrosselt ----------
       const cdp = await context.newCDPSession(page);

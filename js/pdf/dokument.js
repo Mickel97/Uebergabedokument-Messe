@@ -4,7 +4,7 @@ import {
   ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, MANGEL_FELDER, PRIORITAETEN, RECHTSTEXT, SCHLUESSEL_VORGABEN, STATUS, TEXTE, UNTERLAGEN,
 } from '../schema.js';
 import { istBrauchbaresBild } from '../bild.js';
-import { mangelHatInhalt, zaehler } from '../protokoll.js';
+import { gewerkImPdf, mangelHatInhalt, zaehler } from '../protokoll.js';
 import {
   abschnittKopf, auswahlpunkt, beigeBlock, feld, fotoZeile, fusszeile, kaestchen, karte, kasten, label, liste, marke, MARKE_BREITE, mitKopf,
   ohneRahmenLayout, prioMarke, raster, schreibfeld, zeilenabstand, zwischentitel,
@@ -85,6 +85,23 @@ function legende() {
 }
 
 const STATUS_LABEL = Object.fromEntries(STATUS.map((s) => [s.wert, s.label]));
+
+// Gewerke ohne Auswahl oder mit lauter n.A. fallen weg. Zwei Zeilen unter der Checkliste nennen sie, damit im PDF
+// ablesbar bleibt, ob ein Gewerk nicht zum Auftrag gehörte oder ohne Eintrag blieb.
+function checkliste(p, t) {
+  const art = (a) => GEWERKE.filter((g) => gewerkImPdf(p, g.code) === a);
+  const gedruckt = art('drucken');
+  const zeilen = [['na', APP_TEXTE.pdfGewerkeNa], ['leer', APP_TEXTE.pdfGewerkeOhneAuswahl]]
+    .map(([a, text]) => [art(a), text])
+    .filter(([gewerke]) => gewerke.length)
+    .map(([gewerke, text]) => ({ text: text.replace('{liste}', gewerke.map((g) => gewerkName(g.code)).join(', ')), fontSize: PT.hinweis, color: FARBE.grau, margin: [0, 0, 0, px(2)] }));
+  const weggelassen = zeilen.length ? { id: 'gewerke-weggelassen', unbreakable: true, margin: [0, ABSTAND.gewerk, 0, 0], stack: zeilen } : null;
+  return [
+    mitKopf(kopf('checkliste'), legende(), ...(gedruckt.length ? [gewerk(p, gedruckt[0], t)] : weggelassen ? [weggelassen] : [])),
+    ...gedruckt.slice(1).map((g) => gewerk(p, g, t)),
+    ...(gedruckt.length && weggelassen ? [weggelassen] : []),
+  ];
+}
 
 function gewerk(p, g, t) {
   const z = zaehler(p, g.code);
@@ -427,8 +444,7 @@ export function buildDokument({ protokoll, assets, zeit = new Date(), vorlage = 
     mitKopf(kopf('kontakte'), ...teilKontakte.slice(0, 3)),
     ...teilKontakte.slice(3),
 
-    mitKopf(kopf('checkliste'), legende(), gewerk(p, GEWERKE[0], t)),
-    ...GEWERKE.slice(1).map((g) => gewerk(p, g, t)),
+    ...checkliste(p, t),
 
     mitKopf(kopf('schluessel'), liste(
       'schluessel',

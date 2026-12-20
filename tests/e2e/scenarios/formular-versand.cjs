@@ -105,7 +105,8 @@ module.exports = {
     assert.match(await page.locator('#pdf-info').textContent(), /PDF erstellt\. Grösse: 312 KB\. Seiten: 5\./);
     assert.equal(await page.locator('#pdf-name').textContent(), DATEI);
     assert.equal(await page.locator('#pdf-adresse').textContent(), 'kundin@example.com');
-    assert.equal(await page.locator('#pdf-hinweise li').count(), 0, 'Beispiel hat keine Prüfhinweise');
+    // Das Beispiel hat nur zu den Gewerken A bis E eine Auswahl: das PDF lässt F bis M weg und die App sagt es vor dem Teilen
+    assert.deepEqual(await page.locator('#pdf-hinweise li').allTextContents(), ['Ohne Auswahl, im PDF weggelassen: F, G, H, I, J, K, L, M.']);
     assert.equal(await page.locator('#pdf-karte').getAttribute('data-veraltet'), 'false');
     for (const id of ['pdf-teilen', 'pdf-laden', 'pdf-mail']) assert.equal(await page.locator(`#${id}`).isEnabled(), true, id);
     // Es wird mit einer Kopie des Protokolls gearbeitet, nicht mit dem lebenden Zustand
@@ -202,6 +203,7 @@ module.exports = {
       'Die Unterschrift des Kunden fehlt.',
       'Die Unterschrift von EVENOMENT fehlt.',
       'Die E-Mail-Adresse des Kunden fehlt. Der Empfänger muss in der Mail-App von Hand gewählt werden.',
+      'Ohne Auswahl, im PDF weggelassen: A, B, C, D, E, F, G, H, I, J, K, L, M.',
     ]);
     assert.equal(await page.locator('#pdf-adresse').isVisible(), false, 'Leere Adresse wird nicht angezeigt');
     assert.equal(await page.locator('#pdf-teilen').isEnabled(), true, 'Hinweise blockieren nicht');

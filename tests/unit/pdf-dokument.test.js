@@ -1,10 +1,10 @@
 // PDF-Dokument (Phase 2, Task 2): Textaufbereitung und Aufbau der Dokumentbeschreibung für pdfmake, ohne Browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
+import { beispielMitAllenGewerken, beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { FOTO_JPEGS, fotoBytes, fotoDatenUrl, fotoNummer } from '../fixtures/fotos.js';
 import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PERSONEN_EVENOMENT, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN, personAnzeige } from '../../js/schema.js';
-import { fuegeZeileHinzu, mangelHatInhalt, setzeZeile, zaehler } from '../../js/protokoll.js';
+import { fuegeExtraHinzu, fuegeZeileHinzu, mangelHatInhalt, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { FARBE, FOTO, mm } from '../../js/pdf/masse.js';
 import { buildDokument } from '../../js/pdf/dokument.js';
@@ -135,7 +135,7 @@ test('buildDokument: Titel, Untertitel, alle Abschnittstitel aus dem Schema in V
 });
 
 test('buildDokument: Rechtstext, Entscheide und alle 71 Positionen wortgleich aus dem Schema', () => {
-  const { definition } = bau(beispielProtokoll());
+  const { definition } = bau(beispielMitAllenGewerken());
   const alle = alleTexte(definition);
   for (const r of RECHTSTEXT) {
     assert.ok(alle.includes(r.text), `Rechtstext fehlt: ${r.text.slice(0, 40)}`);
@@ -154,7 +154,7 @@ test('buildDokument: Rechtstext, Entscheide und alle 71 Positionen wortgleich au
 });
 
 test('buildDokument: Gewerke mit Kopfzeile, Zähler, gewählter Statusmarke; leere eigene Position fällt weg', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   const { definition } = bau(p);
   for (const g of GEWERKE) {
     const block = mitId(definition, `gewerk-${g.code}`);
@@ -182,6 +182,95 @@ test('buildDokument: Gewerke mit Kopfzeile, Zähler, gewählter Statusmarke; lee
   assert.deepEqual(texte(zeile('A', 'A04')[1]), ['Mangel']);
   assert.deepEqual(texte(zeile('C', 'C04')[1]), ['n.A.']);
   assert.deepEqual(texte(zeile('A', 'A07')[1]).filter((s) => s.trim()), []);
+});
+
+// ---------- Gewerke ohne Auswahl oder mit lauter n.A. ----------
+
+const gewerkListe = (codes) => codes.map((c) => `${c} ${GEWERKE.find((g) => g.code === c).titel}`).join(', ');
+const sammelzeilen = (definition) => {
+  const block = mitId(definition, 'gewerke-weggelassen');
+  return block ? block.stack.map((z) => z.text) : null;
+};
+const gedruckteGewerke = (definition) => GEWERKE.filter((g) => mitId(definition, `gewerk-${g.code}`)).map((g) => g.code);
+
+test('buildDokument: Gewerke ohne Auswahl fallen weg, eine Zeile unter der Checkliste nennt sie', () => {
+  const { definition } = bau(beispielProtokoll()); // A bis E mit Auswahl, F bis M ohne
+  assert.deepEqual(gedruckteGewerke(definition), ['A', 'B', 'C', 'D', 'E']);
+  assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(['F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']))]);
+  const ganz = texte(definition.content); // ganze Texte, nicht Teilstrings: «Catering» steckt auch im Titel von G
+  for (const g of GEWERKE.slice(5)) for (const pos of g.positionen) assert.ok(!ganz.includes(pos.text), `Position ${pos.id} steht im PDF`);
+  // Die Zeile steht nach dem letzten gedruckten Gewerk und vor dem Abschnitt «Schlüssel»
+  const nachSchluessel = definition.content.findIndex((k) => texte(k).includes(gross(ABSCHNITTE.find((a) => a.id === 'schluessel').titel)));
+  const zeileIndex = definition.content.findIndex((k) => knoten(k).some((n) => n.id === 'gewerke-weggelassen'));
+  assert.ok(zeileIndex >= 0 && nachSchluessel > zeileIndex, 'die Zeile steht nicht vor dem Abschnitt «Schlüssel»');
+  const reihe = definition.content.map((k) => knoten(k).find((n) => typeof n.id === 'string' && (n.id.startsWith('gewerk-') || n.id === 'gewerke-weggelassen'))?.id).filter(Boolean);
+  assert.equal(reihe.at(-1), 'gewerke-weggelassen');
+  assert.ok(reihe.indexOf('gewerk-E') < reihe.indexOf('gewerke-weggelassen'));
+});
+
+test('buildDokument: die Zeilen mit festem Wortlaut (Kennbuchstabe, Titel, Komma)', () => {
+  const p = beispielProtokoll();
+  setzeAlle(p, 'F', 'na');
+  assert.deepEqual(sammelzeilen(bau(p).definition), [
+    'Nicht Teil des Auftrags (n.A.): F Elektro',
+    'Ohne Auswahl: G Wasser / Küche / Catering, H Pflanzen und Dekoration, I Reinigung und Abfall, J Sicherheit und Brandschutz, K Drittleistungen / Subunternehmer, L Kundenmaterial, M Bestellungen beim Messeplatz / Veranstaltungsort',
+  ]);
+});
+
+test('buildDokument: ein Gewerk mit lauter n.A. steht in einer eigenen Zeile «Nicht Teil des Auftrags»', () => {
+  const p = beispielProtokoll();
+  setzeAlle(p, 'F', 'na');
+  const { definition } = bau(p);
+  assert.deepEqual(gedruckteGewerke(definition), ['A', 'B', 'C', 'D', 'E']);
+  assert.deepEqual(sammelzeilen(definition), [
+    APP_TEXTE.pdfGewerkeNa.replace('{liste}', gewerkListe(['F'])),
+    APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(['G', 'H', 'I', 'J', 'K', 'L', 'M'])),
+  ]);
+});
+
+test('buildDokument: bearbeitete Gewerke bleiben (i.O., Mangel, Bemerkung, eigene Position, teils n.A. und teils offen)', () => {
+  const p = beispielProtokoll();
+  setzeStatus(p, 'F01', 'ok'); // eine Auswahl genügt
+  setzeStatus(p, 'G01', 'warn');
+  setzeBemerkung(p, 'H', 'Anschluss liegt bei der Messe.'); // nur eine Bemerkung
+  setzeExtra(p, 'I', fuegeExtraHinzu(p, 'I').id, { name: 'Eigene Position' }); // eigene Position ohne Status
+  setzeStatus(p, 'J01', 'na'); // teils n.A., Rest offen: bleibt, die offenen Positionen sollen sichtbar sein
+  const { definition } = bau(p);
+  assert.deepEqual(gedruckteGewerke(definition), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
+  assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(['K', 'L', 'M']))]);
+  assert.ok(texte(mitId(definition, 'gewerk-H')).includes('Anschluss liegt bei der Messe.'), 'die Bemerkung geht nicht verloren');
+});
+
+test('buildDokument: sind alle Gewerke bearbeitet, gibt es keine Sammelzeile', () => {
+  const { definition } = bau(beispielMitAllenGewerken());
+  assert.deepEqual(gedruckteGewerke(definition), GEWERKE.map((g) => g.code));
+  assert.equal(mitId(definition, 'gewerke-weggelassen'), undefined);
+  assert.ok(!alleTexte(definition).includes(APP_TEXTE.pdfGewerkeOhneAuswahl.split('{')[0]));
+});
+
+test('buildDokument: ohne jede Auswahl bleibt die Checkliste mit Legende und den Zeilen, der Titel steht beim Inhalt', () => {
+  const { definition } = bau(leeresProtokoll());
+  assert.deepEqual(gedruckteGewerke(definition), []);
+  assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(GEWERKE.map((g) => g.code)))]);
+  // Titel, Legende und Zeile bilden einen zusammenhängenden Block (kein Titel allein am Seitenende)
+  const titel = gross(ABSCHNITTE.find((a) => a.id === 'checkliste').titel);
+  const kopfBlock = definition.content.find((k) => k.unbreakable && texte(k).some((t) => t.includes(titel)));
+  assert.ok(kopfBlock && knoten(kopfBlock).some((n) => n.id === 'gewerke-weggelassen'));
+  assert.ok(texte(kopfBlock).includes(STATUS[0].beschreibung));
+});
+
+test('buildDokument: alle Gewerke n.A.: nur die Zeile «Nicht Teil des Auftrags»', () => {
+  const p = leeresProtokoll();
+  for (const g of GEWERKE) setzeAlle(p, g.code, 'na');
+  const { definition } = bau(p);
+  assert.deepEqual(gedruckteGewerke(definition), []);
+  assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeNa.replace('{liste}', gewerkListe(GEWERKE.map((g) => g.code)))]);
+});
+
+test('buildDokument: die leere Druckvorlage zeigt weiterhin alle Gewerke', () => {
+  const { definition } = buildDokument({ protokoll: leeresProtokoll(), assets: ASSETS, zeit: ZEIT, vorlage: true });
+  for (const g of GEWERKE) assert.ok(mitId(definition, `gewerk-${g.code}`), `Gewerk ${g.code} fehlt in der Vorlage`);
+  assert.equal(mitId(definition, 'gewerke-weggelassen'), undefined);
 });
 
 test('buildDokument: Standdaten und Kontakte mit Eingaben, Datum formatiert, Namen mit Sonderzeichen', () => {

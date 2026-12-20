@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aktualisiereZeit, entferneExtra, entferneZeile, fuegeExtraHinzu, fuegeZeileHinzu, neuerMangel, neuesProtokoll,
+  aktualisiereZeit, entferneExtra, gewerkImPdf, entferneZeile, fuegeExtraHinzu, fuegeZeileHinzu, neuerMangel, neuesProtokoll,
   setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile, zaehler,
 } from '../../js/protokoll.js';
 
@@ -380,4 +380,75 @@ test('setzeMangelFelder: nur geänderte und bekannte Schlüssel, fehlende Schlü
   assert.equal(setzeMangelFelder(p, m.id, { erledigt: '12.1.2027', visum: 'ML' }), true);
   assert.deepEqual([m.erledigt, m.visum], ['12.1.2027', 'ML']);
   assert.equal(setzeMangelFelder(p, 'gibt-es-nicht', { ort: 'x' }), false);
+});
+
+test('gewerkImPdf: ohne Auswahl «leer», lauter n.A. «na», alles andere «drucken»', () => {
+  const p = neu();
+  assert.equal(gewerkImPdf(p, 'F'), 'leer');
+  setzeAlle(p, 'F', 'na');
+  assert.equal(gewerkImPdf(p, 'F'), 'na');
+  setzeStatus(p, 'F01', 'ok'); // setzeStatus überschreibt den Status
+  assert.equal(gewerkImPdf(p, 'F'), 'drucken');
+  setzeStatus(p, 'F01', 'warn');
+  assert.equal(gewerkImPdf(p, 'F'), 'drucken');
+});
+
+test('gewerkImPdf: teils n.A., teils ohne Auswahl bleibt im PDF (offene Positionen sichtbar)', () => {
+  const p = neu();
+  setzeStatus(p, 'G01', 'na');
+  assert.equal(gewerkImPdf(p, 'G'), 'drucken');
+});
+
+test('gewerkImPdf: eine Bemerkung oder eine eigene Position mit Namen hält das Gewerk im PDF', () => {
+  const p = neu();
+  setzeBemerkung(p, 'H', '   ');
+  assert.equal(gewerkImPdf(p, 'H'), 'leer', 'Bemerkung aus Leerzeichen zählt nicht');
+  setzeBemerkung(p, 'H', 'Strom liegt bei der Messe.');
+  assert.equal(gewerkImPdf(p, 'H'), 'drucken');
+
+  const e = fuegeExtraHinzu(p, 'I');
+  assert.equal(gewerkImPdf(p, 'I'), 'leer', 'leere eigene Position zählt nicht');
+  setzeExtra(p, 'I', e.id, { name: 'Eigene Position' });
+  assert.equal(gewerkImPdf(p, 'I'), 'drucken', 'Name ohne Status genügt');
+});
+
+test('gewerkImPdf: eigene Positionen ohne Namen zählen mit ihrem Status, alle n.A. bleibt «na»', () => {
+  const p = neu();
+  setzeAlle(p, 'J', 'na');
+  const e = fuegeExtraHinzu(p, 'J');
+  setzeExtra(p, 'J', e.id, { name: '', v: 'na' });
+  assert.equal(gewerkImPdf(p, 'J'), 'na');
+  setzeExtra(p, 'J', e.id, { name: '', v: 'ok' });
+  assert.equal(gewerkImPdf(p, 'J'), 'drucken');
+});
+
+test('gewerkImPdf: ein unbekannter Statuswert aus einer fremden Datei zählt als Eintrag, ein unbekanntes Gewerk wirft', () => {
+  const p = neu();
+  p.check.K01 = 'vielleicht';
+  assert.equal(gewerkImPdf(p, 'K'), 'drucken');
+  assert.throws(() => gewerkImPdf(p, 'Z'), /Gewerk/);
+});
+
+test('gewerkImPdf: fehlende Teile in einer unvollständigen Datei werfen nicht', () => {
+  const p = neu();
+  delete p.extra;
+  delete p.notes;
+  assert.equal(gewerkImPdf(p, 'L'), 'leer');
+  delete p.check;
+  assert.equal(gewerkImPdf(p, 'L'), 'leer');
+});
+
+test('gewerkImPdf: eine eigene Position nur aus Leerzeichen und ohne Status ist keine Eingabe', () => {
+  const p = neu();
+  const e = fuegeExtraHinzu(p, 'M');
+  setzeExtra(p, 'M', e.id, { name: '   ' });
+  assert.equal(gewerkImPdf(p, 'M'), 'leer');
+
+  const q = neu();
+  setzeAlle(q, 'M', 'na'); // vor der Leerzeichen-Zeile: setzeAlle würde ihr selbst «n.A.» geben
+  const z = fuegeExtraHinzu(q, 'M');
+  setzeExtra(q, 'M', z.id, { name: '   ' });
+  assert.equal(gewerkImPdf(q, 'M'), 'na', 'die Leerzeichen-Zeile verhindert «alle n.A.» nicht');
+  setzeExtra(q, 'M', z.id, { name: '   ', v: 'ok' });
+  assert.equal(gewerkImPdf(q, 'M'), 'drucken', 'mit Status ist sie ein Eintrag');
 });

@@ -123,7 +123,9 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
   }
 
   // Setzt das PDF und füllt die Karte. stand: Protokoll, aus dem das PDF stammt (Fingerabdruck, Betreff, Text, Adresse).
-  function zeigePdf({ datei, bytes, seiten, ersetzt, stand, fehlend }) {
+  // gespeichert: das beim Abschliessen erzeugte PDF. Es stammt aus der damaligen App-Version, der Hinweis zu den weggelassenen
+  // Gewerken beschreibt den Bau des PDF und gilt dafür nicht.
+  function zeigePdf({ datei, bytes, seiten, ersetzt, stand, fehlend, gespeichert = false }) {
     const betr = betreff(stand.fields);
     pdf = {
       datei,
@@ -146,7 +148,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
     name.textContent = datei.name;
     ersetztHinweis.hidden = ersetzt.length === 0;
     ersetztHinweis.textContent = ersetzt.length ? APP_TEXTE.pdfErsetzt.replace('{zeichen}', ersetzt.join(' ')) : '';
-    hinweisListe.replaceChildren(...pruefHinweise(stand).map((h) => el('li', { text: h })));
+    hinweisListe.replaceChildren(...pruefHinweise(stand, { gewerke: !gespeichert }).map((h) => el('li', { text: h })));
     const mailAn = (stand.fields.k_mail ?? '').trim();
     adressZeile.hidden = !mailAn;
     kopierStatus.textContent = '';
@@ -318,7 +320,7 @@ export function baueVersand(ctx, { flush, gespeichertesPdf = null, pdfLesefehler
   if (gespeichertesPdf) {
     // Abgeschlossenes Protokoll: das beim Abschliessen erzeugte PDF, nie ein neu erzeugtes (Sperrzeitpunkt bleibt fest)
     const daten = gespeichertesPdf.data;
-    zeigePdf({ datei: new File([daten], gespeichertesPdf.name, { type: 'application/pdf' }), bytes: gespeichertesPdf.bytes, seiten: gespeichertesPdf.seiten || '?', ersetzt: gespeichertesPdf.ersetzt ?? [], stand: ctx.protokoll, fehlend: gespeichertesPdf.fehlend ?? 0 });
+    zeigePdf({ datei: new File([daten], gespeichertesPdf.name, { type: 'application/pdf' }), bytes: gespeichertesPdf.bytes, seiten: gespeichertesPdf.seiten || '?', ersetzt: gespeichertesPdf.ersetzt ?? [], stand: ctx.protokoll, fehlend: gespeichertesPdf.fehlend ?? 0, gespeichert: true });
   }
   zeichne();
 

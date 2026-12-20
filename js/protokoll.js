@@ -137,6 +137,23 @@ export function zaehler(p, code) {
   return { fertig, gesamt: werte.length, maengel, text, hatMangel: maengel > 0 };
 }
 
+// Wie ein Gewerk im PDF erscheint: 'drucken', 'na' (alle Positionen n.A., das Gewerk fällt weg) oder 'leer' (keine Auswahl, fällt weg).
+// Ein Gewerk bleibt, sobald eine Position i.O. oder Mangel hat, eine Bemerkung steht oder eine eigene Position einen Namen trägt.
+// Teils n.A., teils ohne Auswahl gilt als bearbeitet und bleibt (die offenen Positionen sollen im PDF sichtbar sein).
+export function gewerkImPdf(p, code) {
+  pruefeGewerk(code);
+  const gewerk = GEWERKE.find((g) => g.code === code);
+  // Eine eigene Position nur aus Leerzeichen und ohne Status ist keine Eingabe (wie eine leere Zeile)
+  const extras = (p.extra?.[code] ?? []).filter((e) => String(e.name ?? '').trim() || e.v);
+  const werte = gewerk.positionen.map((pos) => p.check?.[pos.id] || '').concat(extras.map((e) => e.v || ''));
+  const bemerkung = String(p.notes?.[code] ?? '').trim();
+  const eigeneMitName = extras.some((e) => String(e.name ?? '').trim());
+  if (bemerkung || eigeneMitName) return 'drucken';
+  if (werte.every((v) => !v)) return 'leer';
+  if (werte.every((v) => v === 'na')) return 'na';
+  return 'drucken'; // mindestens ein Eintrag (i.O., Mangel, ein fremder Wert) oder teils n.A. und teils offen
+}
+
 export function setzeUnterlage(p, id, an) {
   if (!UNTERLAGEN_IDS.has(id)) throw new Error(`Unbekannte Unterlage: ${id}`);
   if (an) p.unterlagen[id] = true;

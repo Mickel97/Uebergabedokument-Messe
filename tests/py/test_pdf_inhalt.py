@@ -45,18 +45,20 @@ const assets = {
   logo: 'data:image/png;base64,' + datei('img/logo.png').toString('base64'),
   qr: datei('img/qr.svg').toString('utf8'),
 };
-for (const name of ['beispiel', 'leeres', 'extrem']) {
-  const { definition } = buildDokument({ protokoll: fx[name + 'Protokoll'](), assets, zeit: new Date(2026, 11, 17, 10, 15) });
+// beispiel.pdf: alle 13 Gewerke bearbeitet; beispiel-teil.pdf: nur A bis E bearbeitet, F bis M fallen weg; leeres.pdf: kein Gewerk bearbeitet
+const protokolle = { beispiel: fx.beispielMitAllenGewerken(), 'beispiel-teil': fx.beispielProtokoll(), leeres: fx.leeresProtokoll(), extrem: fx.extremProtokoll() };
+for (const [name, protokoll] of Object.entries(protokolle)) {
+  const { definition } = buildDokument({ protokoll, assets, zeit: new Date(2026, 11, 17, 10, 15) });
   fs.writeFileSync(path.join(ziel, name + '.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
 }
 // Fotos: Mängel mit 0, 1, 4 und 3 Fotos (Phase 3, Task 3)
 const fo = await imp('tests/fixtures/fotos.js');
-const p = fx.fotoProtokoll([0, 1, 4, 3]);
+const p = fx.belegeAlleGewerke(fx.fotoProtokoll([0, 1, 4, 3]));
 const fotos = Object.fromEntries(p.maengel.flatMap((m) => m.fotos ?? []).map((f) => [f.id, fo.fotoDatenUrl(fo.fotoNummer(f.id))]));
 const { definition } = buildDokument({ protokoll: p, assets: { ...assets, fotos }, zeit: new Date(2026, 11, 17, 10, 15) });
 fs.writeFileSync(path.join(ziel, 'fotos.pdf'), Buffer.from(await pm.createPdf(definition).getBuffer()));
 // Abgeschlossen (Phase 4, Task 2): Sperrvermerk mit festem lockedAt, ohne lockedAt der Satz ohne Datum
-const pa = fx.beispielProtokoll();
+const pa = fx.beispielMitAllenGewerken();
 pa.status = 'abgeschlossen';
 pa.lockedAt = new Date(2026, 11, 17, 11, 8).toISOString();
 const da = buildDokument({ protokoll: pa, assets, zeit: new Date(2026, 11, 17, 10, 15) }).definition;
@@ -94,15 +96,21 @@ def node_pdf(tmp_path_factory) -> Path:
     return ordner
 
 
-def geschuetzte_texte(schema: dict, ausgefuellt: bool = True) -> list[str]:
+ALLE_GEWERKE = "ABCDEFGHIJKLM"
+
+
+def geschuetzte_texte(schema: dict, ausgefuellt: bool = True, gewerke: str = ALLE_GEWERKE) -> list[str]:
     """Alle geschützten Texte, die im PDF stehen müssen, so wie sie gesetzt werden (Titel und Labels in Versalien).
 
-    Ohne Mängel und Nachbestellungen (ausgefuellt=False) fehlen deren Feldbeschriftungen und Spaltenköpfe."""
+    Ohne Mängel und Nachbestellungen (ausgefuellt=False) fehlen deren Feldbeschriftungen und Spaltenköpfe.
+    gewerke: Kennbuchstaben der Gewerke, die im PDF stehen (das PDF lässt Gewerke ohne Auswahl oder mit lauter n.A. weg)."""
     gross = str.upper
     soll = [r["titel"] + " " + r["text"] if r.get("titel") else r["text"] for r in schema["RECHTSTEXT"]]
     for e in schema["ENTSCHEIDE"]:
         soll += [gross(e["titel"]), e["text"]]
     for g in schema["GEWERKE"]:
+        if g["code"] not in gewerke:
+            continue
         soll.append(gross(g["titel"]))
         soll += [p["text"] for p in g["positionen"]]
     soll += [u["text"] for u in schema["UNTERLAGEN"]]
@@ -119,18 +127,51 @@ def geschuetzte_texte(schema: dict, ausgefuellt: bool = True) -> list[str]:
     return soll
 
 
+def sammelzeile(schema: dict, weggelassen: str, schluessel: str = "pdfGewerkeOhneAuswahl") -> str:
+    """Die Zeile unter der Checkliste, die die weggelassenen Gewerke nennt."""
+    namen = ", ".join(f'{g["code"]} {g["titel"]}' for g in schema["GEWERKE"] if g["code"] in weggelassen)
+    return schema["APP_TEXTE"][schluessel].replace("{liste}", namen)
+
+
+def weggelassene_fehlen_nicht_im_pdf(text: str, schema: dict, gewerke: str) -> list[str]:
+    """Titel und Positionen der Gewerke, die nicht im PDF stehen sollen, aber stehen (die Sammelzeile zählt nicht mit)."""
+    weg = "".join(c for c in ALLE_GEWERKE if c not in gewerke)
+    flach = einheitlich(text)
+    if weg:
+        zeile = einheitlich(sammelzeile(schema, weg))
+        assert zeile in flach, f"Sammelzeile fehlt: {zeile}"
+        flach = flach.replace(zeile, "")
+    else:
+        assert "Ohne Auswahl:" not in flach and "Nicht Teil des Auftrags (n.A.):" not in flach
+    gefunden = []
+    for g in schema["GEWERKE"]:
+        if g["code"] in gewerke:
+            continue
+        gefunden += [s for s in [g["titel"].upper()] + [p["text"] for p in g["positionen"]] if einheitlich(s) in flach]
+    return gefunden
+
+
 def fehlende(text: str, soll: list[str]) -> list[str]:
     flach = einheitlich(text)
     return [s for s in soll if einheitlich(s) not in flach]
 
 
 def test_beispiel_enthaelt_alle_geschuetzten_texte_wortgleich(node_pdf, schema):
-    assert fehlende(pdftext(node_pdf / "beispiel.pdf"), geschuetzte_texte(schema)) == []
+    text = pdftext(node_pdf / "beispiel.pdf")
+    assert fehlende(text, geschuetzte_texte(schema)) == []
+    assert weggelassene_fehlen_nicht_im_pdf(text, schema, ALLE_GEWERKE) == []
+
+
+def test_gewerke_ohne_auswahl_fehlen_im_pdf_und_eine_zeile_nennt_sie(node_pdf, schema):
+    text = pdftext(node_pdf / "beispiel-teil.pdf")
+    assert fehlende(text, geschuetzte_texte(schema, gewerke="ABCDE")) == []
+    assert weggelassene_fehlen_nicht_im_pdf(text, schema, "ABCDE") == []
 
 
 def test_leeres_protokoll_enthaelt_alle_geschuetzten_texte(node_pdf, schema):
     text = pdftext(node_pdf / "leeres.pdf")
-    assert fehlende(text, geschuetzte_texte(schema, ausgefuellt=False)) == []
+    assert fehlende(text, geschuetzte_texte(schema, ausgefuellt=False, gewerke="")) == []
+    assert weggelassene_fehlen_nicht_im_pdf(text, schema, "") == []
     # Bemerkung zum Gewerk erscheint nur, wenn sie ausgefüllt ist
     assert schema["TEXTE"]["platzhalterBemerkungZu"].upper() not in text
 
@@ -172,12 +213,21 @@ def test_abgeschlossen_zeigt_sperrvermerk_statt_entwurf(node_pdf, schema):
     assert einheitlich(a["sperrvermerk"].replace(" am {datum} um {zeit}", "")) in ohne
 
 
-@pytest.mark.parametrize("name", ["beispiel", "leer", "extrem", "fotos-gemischt", "fotos-10", "abgeschlossen-fotos"])
+# Gewerke, die im PDF des Browser-Szenarios stehen (die übrigen fallen weg und werden in einer Zeile genannt)
+BROWSER_GEWERKE = {
+    "beispiel": "ABCDE", "beispiel-alle-gewerke": ALLE_GEWERKE, "leer": "", "extrem": ALLE_GEWERKE,
+    "fotos-gemischt": "ABCDE", "fotos-10": "ABCDE", "abgeschlossen-fotos": "ABCDE",
+}
+
+
+@pytest.mark.parametrize("name", list(BROWSER_GEWERKE))
 def test_pdf_aus_dem_browser_szenario(name, schema):
     datei = E2E_ORDNER / f"{name}.pdf"
     if not datei.exists():
         pytest.skip(f"{datei} fehlt: zuerst node tests/e2e/run.cjs pdf-protokoll ausführen")
-    assert fehlende(pdftext(datei), geschuetzte_texte(schema, ausgefuellt=name != "leer")) == []
+    text = pdftext(datei)
+    assert fehlende(text, geschuetzte_texte(schema, ausgefuellt=name != "leer", gewerke=BROWSER_GEWERKE[name])) == []
+    assert weggelassene_fehlen_nicht_im_pdf(text, schema, BROWSER_GEWERKE[name]) == []
 
 
 def pruefe_vorlage(datei: Path, schema: dict) -> None:

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { betreff, betreffInTextZeile, dateiname, istComputer, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
 import { APP_TEXTE } from '../../js/schema.js';
-import { setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
-import { beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
+import { fuegeExtraHinzu, setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
+import { belegeAlleGewerke, beispielMitAllenGewerken, beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 
 const JETZT = new Date(2026, 11, 17, 10, 0);
 
@@ -191,21 +191,46 @@ test('shareOrDownload: wirft canShare, wird heruntergeladen statt abgestürzt', 
 
 // ---------- Prüfhinweise ----------
 
+test('pruefHinweise: Gewerke ganz ohne Auswahl werden genannt, weil das PDF sie weglässt', () => {
+  const p = beispielProtokoll(); // A bis E mit Auswahl, F bis M ohne
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, G, H, I, J, K, L, M')]);
+  setzeStatus(p, 'G01', 'ok');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, H, I, J, K, L, M')]);
+});
+
+test('pruefHinweise: ein Gewerk mit lauter n.A., mit Bemerkung oder mit eigener Position wird nicht genannt', () => {
+  const p = beispielMitAllenGewerken();
+  const leere = (code) => { for (const id of Object.keys(p.check).filter((k) => k.startsWith(code))) delete p.check[id]; };
+  leere('F');
+  leere('G');
+  leere('H');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, G, H')]);
+  setzeAlle(p, 'G', 'na');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, H')]);
+  setzeBemerkung(p, 'F', 'Strom kommt von der Messe.');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'H')]);
+  fuegeExtraHinzu(p, 'H');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'H')], 'eine leere eigene Position zählt nicht');
+  setzeExtra(p, 'H', p.extra.H[0].id, { name: 'Eigene Position' });
+  assert.deepEqual(pruefHinweise(p), []);
+});
+
 test('pruefHinweise: leeres Protokoll nennt Entscheid, beide Unterschriften und die E-Mail', () => {
   assert.deepEqual(pruefHinweise(leeresProtokoll()), [
     APP_TEXTE.hinweisKeinEntscheid,
     APP_TEXTE.hinweisUnterschriftKunde,
     APP_TEXTE.hinweisUnterschriftEvenoment,
     APP_TEXTE.hinweisKeineMail,
+    APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'A, B, C, D, E, F, G, H, I, J, K, L, M'),
   ]);
 });
 
 test('pruefHinweise: das vollständige Beispiel hat keine Hinweise', () => {
-  assert.deepEqual(pruefHinweise(beispielProtokoll()), []);
+  assert.deepEqual(pruefHinweise(beispielMitAllenGewerken()), []);
 });
 
 test('pruefHinweise: nur eine Unterschrift fehlt', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   setzeUnterschrift(p, 'K', null);
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftKunde]);
   setzeUnterschrift(p, 'K', UNTERSCHRIFT_PNG);
@@ -214,13 +239,13 @@ test('pruefHinweise: nur eine Unterschrift fehlt', () => {
 });
 
 test('pruefHinweise: eine E-Mail aus Leerzeichen zählt als fehlend', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   setzeFeld(p, 'k_mail', '   ');
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisKeineMail]);
 });
 
 test('pruefHinweise: «Abnahme ohne Mängel» trotz Mangel in der Checkliste oder Mängelliste', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   setzeFeld(p, 'entscheid', 'ohne');
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisOhneMaengelWiderspruch]);
 
@@ -229,13 +254,14 @@ test('pruefHinweise: «Abnahme ohne Mängel» trotz Mangel in der Checkliste ode
   setzeFeld(q, 'k_mail', 'a@example.com');
   setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
   setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  belegeAlleGewerke(q);
   assert.deepEqual(pruefHinweise(q), []);
   setzeStatus(q, 'A01', 'warn');
   assert.ok(pruefHinweise(q).includes(APP_TEXTE.hinweisOhneMaengelWiderspruch));
 });
 
 test('pruefHinweise: Mängel ohne Priorität werden gezählt, ein leerer neuer Mangel nicht', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   fuegeZeileHinzu(p, 'maengel'); // leer, zählt nicht
   assert.deepEqual(pruefHinweise(p), []);
   const m = fuegeZeileHinzu(p, 'maengel');
@@ -248,7 +274,7 @@ test('pruefHinweise: Mängel ohne Priorität werden gezählt, ein leerer neuer M
 });
 
 test('pruefHinweise: mehr Mängel in der Checkliste als Einträge in der Mängelliste, mit Zahlen', () => {
-  const p = beispielProtokoll(); // 2 Checklisten-Mängel, 3 Einträge
+  const p = beispielMitAllenGewerken(); // 2 Checklisten-Mängel, 3 Einträge
   for (const id of ['C01', 'C02', 'C03']) setzeStatus(p, id, 'warn');
   const h = pruefHinweise(p);
   assert.deepEqual(h, [APP_TEXTE.hinweisMaengelZuWenig.replace('{a}', '5').replace('{b}', '3')]);
@@ -261,14 +287,28 @@ test('pruefHinweise: eigene Positionen mit Status Mangel zählen als Checklisten
   setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
   setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
   q.extra.A = [{ id: 'x1', name: 'Eigene Position', v: 'warn' }];
+  belegeAlleGewerke(q);
   assert.deepEqual(pruefHinweise(q), [APP_TEXTE.hinweisMaengelZuWenig.replace('{a}', '1').replace('{b}', '0')]);
 });
 
-test('Texte der Hinweise: keine Gedankenstriche, kein ß, Platzhalter vorhanden', () => {
+test('pruefHinweise: für ein beim Abschliessen gespeichertes PDF entfällt der Hinweis zu den weggelassenen Gewerken', () => {
+  const p = beispielProtokoll(); // F bis M ohne Auswahl
+  assert.equal(pruefHinweise(p).length, 1);
+  assert.deepEqual(pruefHinweise(p, { gewerke: false }), []);
+  setzeUnterschrift(p, 'K', null);
+  assert.deepEqual(pruefHinweise(p, { gewerke: false }), [APP_TEXTE.hinweisUnterschriftKunde], 'die übrigen Hinweise bleiben');
+});
+
+test('Texte der Hinweise und der PDF-Zeilen: keine Gedankenstriche, kein ß, Platzhalter vorhanden', () => {
   for (const [k, v] of Object.entries(APP_TEXTE)) {
-    if (!k.startsWith('hinweis')) continue;
+    if (!k.startsWith('hinweis') && !k.startsWith('pdf')) continue;
     assert.ok(!/[–—·ß]/.test(v), k);
   }
+  for (const k of ['hinweisGewerkeOhneAuswahl', 'pdfGewerkeNa', 'pdfGewerkeOhneAuswahl']) assert.equal(APP_TEXTE[k].split('{liste}').length, 2, `${k}: genau ein Platzhalter {liste}`);
+  // feste Wortlaute, damit ein Tippfehler im Schema auffällt (die übrigen Tests bauen die Erwartung aus denselben Texten)
+  assert.equal(APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, G'), 'Ohne Auswahl, im PDF weggelassen: F, G.');
+  assert.equal(APP_TEXTE.pdfGewerkeNa.replace('{liste}', 'F Elektro'), 'Nicht Teil des Auftrags (n.A.): F Elektro');
+  assert.equal(APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', 'G Wasser / Küche / Catering'), 'Ohne Auswahl: G Wasser / Küche / Catering');
   assert.ok(APP_TEXTE.hinweisPrioFehlt.includes('{n}'));
   assert.ok(APP_TEXTE.hinweisMaengelZuWenig.includes('{a}') && APP_TEXTE.hinweisMaengelZuWenig.includes('{b}'));
 });
@@ -303,7 +343,7 @@ test('fingerabdruck: Feld, Status, Mangel, Nachbestellung und Unterschrift verä
 // ---------- Korrekturrunde: Unterschrift und Mängel in den Prüfhinweisen ----------
 
 test('pruefHinweise: unbrauchbares Unterschriftsbild zählt als fehlend', () => {
-  const p = beispielProtokoll();
+  const p = beispielMitAllenGewerken();
   p.sigK = { bild: 'data:image/png;base64,AAAAAAAAAAAAAAAA', zeit: p.sigK.zeit, zone: p.sigK.zone };
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisUnterschriftKunde]);
   p.sigK = { bild: 'data:,', zeit: p.sigK.zeit, zone: p.sigK.zone };
@@ -329,6 +369,7 @@ test('pruefHinweise: ein leerer Mangel löst keinen Widerspruch aus', () => {
   setzeFeld(q, 'k_mail', 'a@example.com');
   setzeUnterschrift(q, 'K', UNTERSCHRIFT_PNG);
   setzeUnterschrift(q, 'E', UNTERSCHRIFT_PNG);
+  belegeAlleGewerke(q);
   fuegeZeileHinzu(q, 'maengel');
   assert.deepEqual(pruefHinweise(q), []);
 });

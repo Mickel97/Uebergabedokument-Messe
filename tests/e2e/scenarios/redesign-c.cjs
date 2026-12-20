@@ -217,6 +217,14 @@ module.exports = {
       assert.equal(await stil(page, '#titel-hinweise', 'fontSize'), '12.8px');
       // Die Hinweise folgen den Eingaben: mit einer E-Mail-Adresse entfällt der Hinweis dazu
       assert.match(hinweise, /E-Mail-Adresse des Kunden fehlt/);
+      // Gewerke ohne Auswahl lässt das PDF weg: die Titelzeile nennt sie und folgt der Auswahl in der Checkliste
+      assert.match(hinweise, /Ohne Auswahl, im PDF weggelassen: A, B, C, D, E, F, G, H, I, J, K, L, M\./);
+      await page.evaluate(() => document.querySelector('section#checkliste').scrollIntoView());
+      const gewerkA = page.locator('.gewerk[data-code="A"]');
+      await gewerkA.locator('h3 .titel').click();
+      await gewerkA.locator('[data-id="A01"] label', { hasText: 'i.O.' }).first().click();
+      await warte(page, () => /weggelassen: B, C, D, E, F, G, H, I, J, K, L, M\./.test(document.querySelector('#titel-hinweise').textContent));
+      await page.evaluate(() => document.querySelector('section#unterschriften').scrollIntoView());
       await page.locator('[data-k="k_mail"]').fill('kunde@example.com');
       await warte(page, () => !/E-Mail-Adresse des Kunden fehlt/.test(document.querySelector('#titel-hinweise').textContent));
       let frage = '';
