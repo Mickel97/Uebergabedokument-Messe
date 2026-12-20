@@ -28,6 +28,7 @@ const SYMBOLE = {
   schliessen: { box: 18, pfad: 'M3 3l12 12M15 3L3 15' },
   stift: { box: 18, pfad: 'M3 15l1-4 8-8 3 3-8 8z' },
   kamera: { box: 20, pfad: 'M2 6h4l1.5-2h5L14 6h4v10H2z M7 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0' },
+  galerie: { box: 20, pfad: 'M2 4h16v12H2z M2 14l5-5 4 4 3-3 4 4 M13.5 7.5h.01', kappe: 'round' }, // Bild mit Hügeln und Sonne
 };
 const SVG = 'http://www.w3.org/2000/svg';
 

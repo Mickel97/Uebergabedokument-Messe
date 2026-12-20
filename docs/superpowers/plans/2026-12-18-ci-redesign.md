@@ -415,6 +415,21 @@ Gebaut wie im Detailplan, mit diesen Abweichungen und Entscheiden:
   - Ohne `<dialog>` (iOS vor 15.4) gibt es weder Stift noch «+ Mangel erfassen».
 - **Nicht prüfbar in der Sandbox** (Testanleitung für Michi): Zurück-Geste und Tastatur am S23 Ultra und iPhone, Bedienung der Karten mit dem Finger, Foto aufnehmen und Kamera nach «Mit Foto übernehmen».
 
+### Stand Phase E, Auslieferung 2 (20.12.2026)
+
+Gebaut nach den Entscheiden 12 und 13, mit diesen Abweichungen und Ergänzungen:
+
+- **Aufbau:** `foto-blatt.js` (neu: `oeffneFotoBlatt`), `fotos.js` (Kachel-Raster, `entfernen(fotoId)`, `fokus(fotoId)` je Karte über `ctx.fotoAnsichten`, `ctx.fokusFoto`), `blatt.js` (Option `klasse`), `dom.js` (Symbol «galerie»), `css/form.css` (Raster, Kacheln, Foto-Blatt), `js/schema.js` (neuer Text «Schliessen» als `knopfSchliessen`).
+- **Raster:** `div.foto-raster` mit `ul.fotoliste` (`display: contents`, `role="list"`, weil `display: contents` manchen Browsern die Listenbedeutung nimmt) und den zwei Aufnahme-Kacheln als Geschwister. Der sichtbare Titel «Fotos» entfällt (wie im Screen), die Gruppe trägt ihn als `aria-label`. Der Hinweis steht als eigene Zeile unter dem Raster, die Statuszeile darunter.
+- **Kachel:** Mit Foto-Blatt ein Knopf (Name: Bildunterschrift, sonst «Fotos n»; die Zeile darunter ist dann `aria-hidden`), sonst ein `div`. Bildunterschrift auf zwei Zeilen begrenzt, im Lesemodus ungekürzt, `object-fit: contain`.
+- **Foto-Blatt:** Titel «Fotos n», Bild gross (eigene Blob-Adresse, wird beim Schliessen freigegeben), Bildunterschrift, «Foto entfernen», Schliessen-Symbol. Bildunterschrift leer: Fokus ins Feld, sonst auf den Titel. Enter schliesst und geht zur nächsten Kachel (beim letzten Foto zur Aufnahme-Kachel). Esc und Schliessen-Symbol schliessen sofort (es gibt nichts zu verwerfen, die Eingabe speichert beim Tippen).
+- **Unterschriften-Regel:** Die Rückfrage kommt beim ersten Tippen oder beim Entfernen. Bei «Abbrechen» ist der Stand zurück und das Foto-Blatt schliesst, der Fokus geht zur Kachel. Das Feld ist selbst gebunden (nicht über `bindeEingabe`): Das schliessende Blatt meldet beim Verlassen des Felds noch «change» und hätte die abgebrochene Eingabe ein zweites Mal gefragt und gespeichert (vom Test `redesign-e-fotos` (4) gefunden). Ein Blatt mit `dialog.open === false` schreibt nichts mehr.
+- **Schutz vor Doppeltipp:** wie beim Mangel-Blatt: 400 ms nach dem Öffnen reagiert «Foto entfernen» nicht, danach das Klick-Schild nach dem Schliessen.
+- **Nur lesen und ohne `<dialog>`:** Lesemodus (abgeschlossen, zweites Fenster): keine Aufnahme-Kacheln, kein Hinweis, keine Dateifelder, Kachel ohne Knopf, volle Deckkraft; ein Mangel ohne Fotos zeigt den Block nicht. Ohne `<dialog>` bleiben die Aufnahme-Kacheln, die Fotos lassen sich dann nicht beschriften oder entfernen (Entscheid 8).
+- **Tests:** `redesign-e-fotos.cjs` neu (acht Blöcke: Raster bei 320, 360, 390, 820, 1440, Foto-Blatt mit Fokus, Enter, Esc und Freigabe des Bilds, Entfernen mit Fokus, Unterschriften-Regel, Lesemodus, 20 Fotos, Doppeltipp, ohne `<dialog>`). `formular-fotos` über Helfer des Foto-Blatts (`lib/maengel.cjs`: `oeffneFotoBlatt`, `setzeBildtext`, `entferneFoto`, `schliesseFotoBlatt`). Tabelle «alte Zusicherung → neue Stelle»: Bildunterschrift tippen (d, l, p) → Foto-Blatt, Foto entfernen (f, k, l, r) → Foto-Blatt, «Foto nicht verfügbar» (k) → Kachel und Foto-Blatt, Fokus beim Tippen mit ankommenden Fotos (p) → Foto-Blatt bleibt offen, Text und Fokus bleiben.
+- **Neuer Text, Freigabe durch Michi:** «Schliessen» (Name des Schliessen-Symbols im Foto-Blatt). Titel «Fotos n» ist bestehender Text.
+- **Option für Michi:** Foto-Blatt zum Ansehen auch im Lesemodus (rund 30 Zeilen); Vor- und Zurückblättern im Foto-Blatt (braucht neue Texte).
+
 ## Review Focus (alle Phasen)
 
 1. Gleiche Breite, gleicher Anblick: Vergleich mit den Referenz-Screens, Abweichungen benannt.

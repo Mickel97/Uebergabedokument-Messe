@@ -200,23 +200,32 @@ canvas.pad{width:100%; height:150px; border:1px dashed var(--lila); background:#
 .hinweisbox{margin:8px 0; padding:10px 12px; background:var(--beige-hell); font-size:14px}
 .empfaenger{margin:10px 0 2px; font-size:14px}
 
-/* Fotos je Mangel */
-.fotos{margin-top:14px; padding-top:10px; border-top:1px solid var(--linie-fein); min-width:0}
-.foto-kopf{display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; margin-bottom:6px}
-.foto-kopf b{font-family:"Reem Kufi",Inter,sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--text-2); font-size:13px}
-.foto-hinweis{font-size:13px; color:var(--text-2)}
-.fotos .knopfzeile{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0}
+/* Fotos je Mangel: Raster mit 4:3-Kacheln (drei Spalten am Handy), am Ende zwei gestrichelte Aufnahme-Kacheln */
+.fotos{margin-top:14px; min-width:0}
+.foto-raster{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start}
+@media (min-width:600px){.foto-raster{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.fotoliste{display:contents; list-style:none; margin:0; padding:0}
+.fotoliste li{min-width:0; display:flex; flex-direction:column; gap:4px}
+.foto-kachel{display:block; position:relative; box-sizing:border-box; width:100%; aspect-ratio:4/3; padding:0; border:0; background:var(--feld); overflow:hidden; cursor:pointer}
+div.foto-kachel{cursor:default}
+.foto-bild{position:absolute; inset:0; display:flex; align-items:center; justify-content:center}
+.foto-bild img{display:block; width:100%; height:100%; object-fit:cover}
+.fotos.lesen .foto-bild img{object-fit:contain}
+.foto-fehlt{font-size:12.8px; line-height:1.3; color:var(--text-2); padding:6px; text-align:center}
+.foto-unterschrift{margin:0; font-size:12.8px; line-height:1.3; color:var(--text-2); overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+.foto-unterschrift:empty{display:none}
+.fotos.lesen .foto-unterschrift{display:block; -webkit-line-clamp:unset; overflow:visible}
+.foto-neu{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; box-sizing:border-box; width:100%; aspect-ratio:4/3; min-height:0; padding:4px; border:2px dashed var(--lila); background:transparent; color:var(--lila); font-size:12.8px; font-weight:700; line-height:1.2; text-align:center; overflow-wrap:anywhere}
+.foto-neu span{min-width:0}
+.foto-neu svg{flex:none}
+.foto-hinweis{margin:8px 0 0; font-size:12.8px; line-height:1.4; color:var(--text-2)}
 .foto-feld{position:absolute; width:1px; height:1px; min-height:0; padding:0; border:0; opacity:0; overflow:hidden; pointer-events:none}
 .foto-status{margin:4px 0; font-size:14px; min-height:0}
 .foto-status:empty{display:none}
-.fotoliste{list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
-.fotoliste li{min-width:0; display:flex; flex-direction:column; gap:4px; border:1px solid var(--linie-fein); padding:6px}
-.foto-bild{display:flex; align-items:center; justify-content:center; min-height:90px; background:var(--feld)}
-.foto-bild img{display:block; max-width:100%; max-height:120px; width:auto; height:auto; object-fit:contain}
-.foto-fehlt{font-size:13px; color:var(--text-2); padding:8px; text-align:center}
-.bildtext-etikett{font-size:12.8px; font-family:"Reem Kufi",Inter,sans-serif; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2)}
-.fotoliste input.bildtext{padding:6px 8px; min-height:44px}
-.fotoliste .foto-entfernen{align-self:flex-start}
+/* Foto-Blatt: das Bild gross, darunter Bildunterschrift und «Foto entfernen» */
+.foto-gross{display:flex; align-items:center; justify-content:center; min-height:120px; background:var(--feld)}
+.foto-gross img{display:block; max-width:100%; max-height:min(55vh,420px); width:auto; height:auto; object-fit:contain}
+.foto-blatt.tastatur-gross .foto-gross img{max-height:24vh}
 #fotos-gesamt{margin:8px 0 0; font-size:14px}
 #fotos-warnung[hidden]{display:none}
 #pdf-gross[hidden]{display:none}

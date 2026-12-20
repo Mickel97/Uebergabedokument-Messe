@@ -103,4 +103,41 @@ async function entferneMangel(page, nr, { bleibtOffen = false } = {}) {
   await schildWeg(page);
 }
 
-module.exports = { ANDERE, karten, karte, blatt, feldZugriff, klickeNeuerMangel, neuerMangel, oeffneBearbeiten, bearbeiteMangel, uebernehmen, verwirfBlatt, leseMangel, entferneMangel, schildWeg };
+// ---- Fotos: Kacheln in der Karte und das Foto-Blatt ----
+// Kachel (Knopf) eines Fotos in der Karte, Nummern ab 0
+const fotoKachel = (page, mangelNr, fotoNr) => karte(page, mangelNr).locator('.fotoliste li').nth(fotoNr).locator('.foto-kachel');
+const fotoBlatt = (page) => page.locator('dialog.foto-blatt[open]');
+
+// Öffnet das Foto-Blatt (Tipp auf die Kachel) und gibt es zurück
+async function oeffneFotoBlatt(page, mangelNr, fotoNr) {
+  await schildWeg(page);
+  await fotoKachel(page, mangelNr, fotoNr).click();
+  const b = fotoBlatt(page);
+  await b.waitFor();
+  return b;
+}
+
+// Schliesst das Foto-Blatt mit dem Symbol und wartet, bis es weg ist und das Klick-Schild fällt
+async function schliesseFotoBlatt(page) {
+  await fotoBlatt(page).locator('#dlg-foto-zu').click();
+  await page.locator('dialog.foto-blatt').waitFor({ state: 'detached' });
+  await schildWeg(page);
+}
+
+// Bildunterschrift setzen (Foto-Blatt öffnen, eintragen, schliessen). Mit schliessen: false bleibt das Blatt offen.
+async function setzeBildtext(page, mangelNr, fotoNr, text, { schliessen = true } = {}) {
+  const b = await oeffneFotoBlatt(page, mangelNr, fotoNr);
+  await b.locator('#dlg-bildtext').fill(text);
+  if (schliessen) await schliesseFotoBlatt(page);
+  return b;
+}
+
+// Foto entfernen (Foto-Blatt öffnen, «Foto entfernen»). Wartet, bis das Blatt zu ist.
+async function entferneFoto(page, mangelNr, fotoNr) {
+  const b = await oeffneFotoBlatt(page, mangelNr, fotoNr);
+  await b.locator('#dlg-foto-entfernen').click();
+  await page.locator('dialog.foto-blatt').waitFor({ state: 'detached' });
+  await schildWeg(page);
+}
+
+module.exports = { fotoKachel, fotoBlatt, oeffneFotoBlatt, schliesseFotoBlatt, setzeBildtext, entferneFoto, ANDERE, karten, karte, blatt, feldZugriff, klickeNeuerMangel, neuerMangel, oeffneBearbeiten, bearbeiteMangel, uebernehmen, verwirfBlatt, leseMangel, entferneMangel, schildWeg };

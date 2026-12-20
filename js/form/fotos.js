@@ -1,4 +1,4 @@
-// Fotos eines Mangels: Kamera und Galerie, Verkleinern, Vorschau, Bildunterschrift, Entfernen.
+// Fotos eines Mangels: Kachel-Raster mit Kamera und Galerie, Verkleinern, Vorschau. Bildunterschrift und Entfernen liegen im Foto-Blatt (foto-blatt.js).
 // Das Bild liegt im Foto-Store der Datenbank, das Protokoll trägt nur die Metadaten (m.fotos).
 //
 // Der Zustand der Verarbeitung gehört zum Mangel und zum Formular (ctx.fotoLaeufe), nicht zur Karte: Wird die Mängelliste
@@ -7,9 +7,11 @@
 // Eingabefeld mitten im Tippen den Fokus).
 import { describeError } from '../errors.js';
 import { bereiteFotoVor } from '../foto.js';
-import { entferneFoto, fuegeFotoHinzu, setzeFotoText } from '../protokoll.js';
+import { entferneFoto, fuegeFotoHinzu } from '../protokoll.js';
 import { APP_TEXTE } from '../schema.js';
-import { bindeEingabe, el } from './dom.js';
+import { dialogMoeglich } from './blatt.js';
+import { el, symbol } from './dom.js';
+import { oeffneFotoBlatt } from './foto-blatt.js';
 
 const neueId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -90,22 +92,31 @@ async function verarbeite(ctx, mangelId, dateien) {
 }
 
 export function baueFotos(ctx, m) {
+  // Im Entwurf lässt sich aufnehmen, wählen, beschriften und entfernen. Abgeschlossen oder in einem zweiten Fenster (nur lesen) gibt es
+  // weder Aufnahme-Kacheln noch Foto-Blatt: die Kachel ist kein Knopf, die Bildunterschrift steht ungekürzt darunter.
+  const lesen = Boolean(ctx.nurLesen);
+  const blattMoeglich = !lesen && dialogMoeglich();
   const fortschritt = el('p', { class: 'foto-fortschritt' });
   const meldungen = el('div', { class: 'foto-meldungen' });
   const status = el('div', { class: 'foto-status status', role: 'status' }, fortschritt, meldungen);
-  const liste = el('ul', { class: 'fotoliste' });
-  const kamera = el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
-  const galerie = el('input', { type: 'file', accept: 'image/*', multiple: true, class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
-  const aufnehmen = el('button', { type: 'button', class: 'foto-aufnehmen', text: APP_TEXTE.knopfFotoAufnehmen });
-  const waehlen = el('button', { type: 'button', class: 'foto-waehlen', text: APP_TEXTE.knopfFotoWaehlen });
+  // role="list": «display: contents» nimmt manchen Browsern die Listenbedeutung
+  const liste = el('ul', { class: 'fotoliste', role: 'list' });
+  const kamera = lesen ? null : el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
+  const galerie = lesen ? null : el('input', { type: 'file', accept: 'image/*', multiple: true, class: 'foto-feld', tabindex: '-1', 'aria-hidden': 'true' });
+  // Zwei Aufnahme-Kacheln am Ende des Rasters (gestrichelt): die Kamera und die Galerie
+  const neueKachel = (klasse, symbolName, text) => (lesen ? null : el('button', { type: 'button', class: `foto-neu ${klasse}` }, symbol(symbolName), el('span', { text })));
+  const aufnehmen = neueKachel('foto-aufnehmen', 'kamera', APP_TEXTE.knopfFotoAufnehmen);
+  const waehlen = neueKachel('foto-waehlen', 'galerie', APP_TEXTE.knopfFotoWaehlen);
   const wurzel = el(
     'div',
-    { class: 'fotos' },
-    el('div', { class: 'foto-kopf' }, el('b', { text: APP_TEXTE.fotosTitel }), el('span', { class: 'foto-hinweis', text: APP_TEXTE.fotoHinweisPersonen })),
-    el('div', { class: 'knopfzeile' }, aufnehmen, waehlen, kamera, galerie),
+    { class: lesen ? 'fotos lesen' : 'fotos', role: 'group', 'aria-label': APP_TEXTE.fotosTitel },
+    el('div', { class: 'foto-raster' }, liste, aufnehmen, waehlen),
+    lesen ? null : el('p', { class: 'foto-hinweis', text: APP_TEXTE.fotoHinweisPersonen }),
     status,
-    liste,
+    kamera,
+    galerie,
   );
+  if (lesen && !(m.fotos ?? []).length) wurzel.hidden = true; // nichts zu zeigen
   const eintraege = new Map(); // Foto-ID -> li
 
   function zeichneStatus() {
@@ -115,8 +126,11 @@ export function baueFotos(ctx, m) {
   }
 
   function baueEintrag(f) {
-    const bild = el('div', { class: 'foto-bild' });
-    const li = el('li', { class: 'foto', dataset: { id: f.id } });
+    const bild = el('span', { class: 'foto-bild' });
+    const kachel = blattMoeglich ? el('button', { type: 'button', class: 'foto-kachel' }, bild) : el('div', { class: 'foto-kachel' }, bild);
+    // Mit Knopf trägt dieser den Namen (Bildunterschrift oder «Fotos n»), die Zeile darunter ist dann nur Anzeige
+    const unterschrift = el('p', { class: 'foto-unterschrift', 'aria-hidden': blattMoeglich ? 'true' : undefined });
+    const li = el('li', { class: 'foto', dataset: { id: f.id } }, kachel, unterschrift);
     // Das Bild kommt aus dem Speicher. Fehlt es, steht ein Hinweis da statt eines leeren Rahmens.
     ctx.db
       .ladeFoto(f.id)
@@ -129,20 +143,15 @@ export function baueFotos(ctx, m) {
         bild.replaceChildren(el('img', { src: url, alt: li.dataset.beschreibung || APP_TEXTE.fotosTitel, width: f.breite, height: f.hoehe }));
       })
       .catch(() => bild.replaceChildren(el('span', { class: 'foto-fehlt', text: APP_TEXTE.fotoFehlt })));
-    const feldId = `bt-${f.id}`;
-    const text = el('input', { type: 'text', id: feldId, class: 'bildtext', maxlength: '200', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done' });
-    text.value = f.bildtext ?? '';
-    bindeEingabe(ctx, text, (wert) => setzeFotoText(ctx.protokoll, m.id, f.id, wert));
-    const weg = el('button', { type: 'button', class: 'small ghost foto-entfernen', text: APP_TEXTE.knopfFotoEntfernen });
-    weg.addEventListener('click', () => entfernen(f));
-    li.append(bild, el('label', { class: 'bildtext-etikett', for: feldId, text: APP_TEXTE.labelBildtext }), text, weg);
+    if (blattMoeglich) kachel.addEventListener('click', () => oeffneFotoBlatt(ctx, { mangelId: m.id, fotoId: f.id }));
     return li;
   }
 
-  // Gleicht die Liste mit m.fotos ab: Neues anhängen, Entferntes herausnehmen, Vorhandenes unberührt lassen.
+  // Gleicht die Liste mit den Fotos des Mangels ab: Neues anhängen, Entferntes herausnehmen, Vorhandenes unberührt lassen.
+  // Gelesen wird aus dem aktuellen Protokoll (nach einer abgebrochenen Rückfrage ist es ein neues Objekt).
   function zeichneListe() {
     if (!wurzel.isConnected) return;
-    const aktuell = m.fotos ?? [];
+    const aktuell = ctx.protokoll.maengel.find((x) => x.id === m.id)?.fotos ?? [];
     const ids = new Set(aktuell.map((f) => f.id));
     for (const [id, li] of eintraege) {
       if (ids.has(id)) continue;
@@ -157,53 +166,67 @@ export function baueFotos(ctx, m) {
         eintraege.set(f.id, li);
       }
       if (liste.children[i] !== li) liste.insertBefore(li, liste.children[i] ?? null);
-      // Nummer für Screenreader und Bildbeschreibung
+      // Name für Screenreader und Bildbeschreibung: die Bildunterschrift, sonst «Fotos n»
       li.dataset.beschreibung = f.bildtext || `${APP_TEXTE.fotosTitel} ${i + 1}`;
-      li.querySelector('.foto-entfernen').setAttribute('aria-label', `${APP_TEXTE.knopfFotoEntfernen} ${i + 1}`);
+      li.querySelector('.foto-unterschrift').textContent = f.bildtext ?? '';
+      li.querySelector('button.foto-kachel')?.setAttribute('aria-label', li.dataset.beschreibung);
       const img = li.querySelector('img');
       if (img) img.alt = li.dataset.beschreibung;
     });
   }
 
-  async function entfernen(f) {
-    entferneFoto(ctx.protokoll, m.id, f.id);
-    if (!ctx.aenderung()) return; // Rückfrage zu den Unterschriften abgebrochen: Foto und Bild bleiben
+  // Entfernt ein Foto (das Foto-Blatt ruft es auf). gilt: false, wenn die Rückfrage zu den Unterschriften abgebrochen wurde (Foto und
+  // Bild bleiben, das Formular ist neu gezeichnet). fertig: erst wenn das Bild aus dem Speicher gelöscht ist (oder nicht gelöscht werden durfte).
+  function entfernen(fotoId) {
+    entferneFoto(ctx.protokoll, m.id, fotoId);
+    if (!ctx.aenderung()) return { gilt: false, fertig: Promise.resolve() };
     ctx.fotoSummeAktualisieren();
     zeichneListe();
-    try {
-      // Das Bild erst löschen, wenn das Protokoll ohne Verweis wirklich gesichert ist. Sonst bliebe im gespeicherten
-      // Stand ein Verweis ohne Bild. Ein liegengebliebenes Bild räumt das Öffnen später auf.
-      if ((await ctx.flush()) === 'fertig') await ctx.db.loescheFoto(f.id);
-    } catch (fehler) {
-      const lauf = holeLauf(ctx, m.id);
-      lauf.meldungen.push(APP_TEXTE.fotoFehler.replace('{grund}', describeError(fehler)));
-      zeichneStatus();
-    }
+    const fertig = (async () => {
+      try {
+        // Das Bild erst löschen, wenn das Protokoll ohne Verweis wirklich gesichert ist. Sonst bliebe im gespeicherten
+        // Stand ein Verweis ohne Bild. Ein liegengebliebenes Bild räumt das Öffnen später auf.
+        if ((await ctx.flush()) === 'fertig') await ctx.db.loescheFoto(fotoId);
+      } catch (fehler) {
+        const lauf = holeLauf(ctx, m.id);
+        lauf.meldungen.push(APP_TEXTE.fotoFehler.replace('{grund}', describeError(fehler)));
+        zeichneStatus();
+      }
+    })();
+    return { gilt: true, fertig };
   }
 
-  const nimm = (eingabe) => () => {
-    const dateien = [...eingabe.files];
-    eingabe.value = ''; // dieselbe Datei lässt sich danach erneut wählen
-    if (!dateien.length) return;
-    const lauf = holeLauf(ctx, m.id);
-    lauf.offen += 1;
-    lauf.kette = lauf.kette.then(() => verarbeite(ctx, m.id, dateien)).finally(() => {
-      lauf.offen -= 1;
-    });
-  };
-  kamera.addEventListener('change', nimm(kamera));
-  galerie.addEventListener('change', nimm(galerie));
+  // Fokus auf die Kachel eines Fotos, ohne Foto (oder wenn es sie nicht mehr gibt) auf die erste Aufnahme-Kachel
+  function fokus(fotoId) {
+    const kachel = fotoId ? eintraege.get(fotoId)?.querySelector('button.foto-kachel') : null;
+    (kachel ?? aufnehmen)?.focus();
+  }
 
-  // Der Entwurf wird vor dem Öffnen des Dateidialogs gesichert: iOS kann die App während der Kamera beenden.
-  const oeffne = (eingabe) => () => {
-    ctx.flush().catch(() => {});
-    eingabe.click();
-  };
-  aufnehmen.addEventListener('click', oeffne(kamera));
-  waehlen.addEventListener('click', oeffne(galerie));
+  if (!lesen) {
+    const nimm = (eingabe) => () => {
+      const dateien = [...eingabe.files];
+      eingabe.value = ''; // dieselbe Datei lässt sich danach erneut wählen
+      if (!dateien.length) return;
+      const lauf = holeLauf(ctx, m.id);
+      lauf.offen += 1;
+      lauf.kette = lauf.kette.then(() => verarbeite(ctx, m.id, dateien)).finally(() => {
+        lauf.offen -= 1;
+      });
+    };
+    kamera.addEventListener('change', nimm(kamera));
+    galerie.addEventListener('change', nimm(galerie));
+
+    // Der Entwurf wird vor dem Öffnen des Dateidialogs gesichert: iOS kann die App während der Kamera beenden.
+    const oeffne = (eingabe) => () => {
+      ctx.flush().catch(() => {});
+      eingabe.click();
+    };
+    aufnehmen.addEventListener('click', oeffne(kamera));
+    waehlen.addEventListener('click', oeffne(galerie));
+  }
 
   // Diese Karte ist ab jetzt die sichtbare Ansicht des Mangels (eine neu gezeichnete Mängelliste ersetzt die alte)
-  ctx.fotoAnsichten.set(m.id, { zeichneListe, zeichneStatus });
+  ctx.fotoAnsichten.set(m.id, { zeichneListe, zeichneStatus, entfernen, fokus });
   // Gezeichnet wird, sobald die Karte im Dokument steht (isConnected)
   queueMicrotask(() => {
     zeichneListe();

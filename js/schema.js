@@ -915,6 +915,7 @@ export const APP_TEXTE = {
   "knopfMangelUebernehmen": "Mangel übernehmen",
   "knopfMangelUebernehmenFoto": "Mit Foto übernehmen",
   "knopfAbbrechen": "Abbrechen",
+  "knopfSchliessen": "Schliessen",
   "knopfMangelZurPosition": "Mangel erfassen",
   "mangelZurPositionErfasst": "Mangel erfasst",
   "mangelBearbeiten": "Mangel {n} bearbeiten",

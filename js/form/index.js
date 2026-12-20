@@ -182,7 +182,9 @@ export async function mountFormular(host, opts = {}) {
     flush: () => flushMitZeitgrenze(autosave, globalThis.__uebergabeTest?.flushMs ?? 3000),
     fotoUrls: new Map(), // Foto-ID -> Vorschau-URL
     fotoLaeufe: new Map(), // Mangel-ID -> {kette, fortschritt, meldungen}: Verarbeitung gehört zum Mangel, nicht zur Karte
-    fotoAnsichten: new Map(), // Mangel-ID -> sichtbare Karte (zeichneListe, zeichneStatus)
+    fotoAnsichten: new Map(), // Mangel-ID -> sichtbare Karte (zeichneListe, zeichneStatus, entfernen, fokus)
+    // Fokus auf die Kachel eines Fotos (ohne Foto-ID: auf die erste Aufnahme-Kachel), nach dem Schliessen des Foto-Blatts
+    fokusFoto: (mangelId, fotoId) => ctx.fotoAnsichten.get(mangelId)?.fokus(fotoId),
     neuzeichnen: false, // gesetzt, solange die Abschnitte neu gezeichnet werden
     leert: false, // gesetzt, solange «Formular leeren» arbeitet (dann lässt sich nicht abschliessen)
     beendet: false, // gesetzt beim Verlassen: die Foto-Verarbeitung hört nach dem laufenden Foto auf

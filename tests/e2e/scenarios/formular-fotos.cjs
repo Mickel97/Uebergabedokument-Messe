@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { bearbeiteMangel, entferneMangel, karte: mangelKarte, neuerMangel } = require('../lib/maengel.cjs');
+const { bearbeiteMangel, entferneFoto, entferneMangel, fotoBlatt, karte: mangelKarte, neuerMangel, oeffneFotoBlatt, schliesseFotoBlatt, setzeBildtext } = require('../lib/maengel.cjs');
 
 const EXIF = path.resolve(__dirname, '../../fixtures/exif6_4000x3000.jpg');
 
@@ -125,13 +125,18 @@ module.exports = {
     assert.equal(summe > 0, true);
 
     // ---- (d) Bildunterschrift, Neuladen: alles wieder da, Vorschau lädt
-    const bildtext = page.locator('.mangel .fotoliste li').nth(1).locator('input.bildtext');
-    await bildtext.fill('Kante links «Ecke»');
+    await setzeBildtext(page, 0, 1, 'Kante links «Ecke»');
     await warteSpeicher(page, (x) => x.fotos[1]?.bildtext === 'Kante links «Ecke»', 'Bildunterschrift nicht gespeichert');
+    assert.equal(await page.locator('.mangel .fotoliste li').nth(1).locator('.foto-unterschrift').textContent(), 'Kante links «Ecke»', 'Bildunterschrift steht nicht unter der Kachel');
     await page.reload();
     await page.locator('#standdaten').waitFor();
     assert.equal(await page.locator('.mangel .fotoliste li').count(), 3);
-    assert.equal(await page.locator('.mangel .fotoliste li').nth(1).locator('input.bildtext').inputValue(), 'Kante links «Ecke»');
+    assert.equal(await page.locator('.mangel .fotoliste li').nth(1).locator('.foto-unterschrift').textContent(), 'Kante links «Ecke»');
+    {
+      const b = await oeffneFotoBlatt(page, 0, 1);
+      assert.equal(await b.locator('#dlg-bildtext').inputValue(), 'Kante links «Ecke»', 'Bildunterschrift im Foto-Blatt');
+      await schliesseFotoBlatt(page);
+    }
     await page.waitForFunction(() => [...document.querySelectorAll('.mangel .fotoliste img')].every((i) => i.complete && i.naturalWidth > 0));
 
     // ---- (e) Kamera-Feld: ein weiteres Foto
@@ -141,7 +146,7 @@ module.exports = {
     s = await warteSpeicher(page, (x) => x.fotos.length === 4 && x.ids.length === 4, 'Kamera-Foto nicht gespeichert');
 
     // ---- (f) Foto entfernen: Eintrag und Bild weg, die übrigen Bildunterschriften bleiben
-    await page.locator('.mangel .fotoliste li').nth(0).getByRole('button', { name: /Foto entfernen/ }).click();
+    await entferneFoto(page, 0, 0);
     s = await warteSpeicher(page, (x) => x.fotos.length === 3 && x.ids.length === 3, 'Foto wurde nicht entfernt');
     assert.equal(await page.locator('.mangel .fotoliste li').count(), 3);
     assert.equal(s.fotos[0].bildtext, 'Kante links «Ecke»');
@@ -226,7 +231,13 @@ module.exports = {
     assert.match(await page.locator('#fotos-warnung').textContent(), /über 15 MB/);
     assert.match(await page.locator('#fotos-gesamt').textContent(), /^Fotos: 1, zusammen 16\.0 MB\.$/);
     assert.ok(await page.locator('.mangel .fotoliste li').first().getByText('Foto nicht verfügbar').isVisible());
-    await page.locator('.mangel .fotoliste li').first().getByRole('button', { name: /Foto entfernen/ }).click();
+    {
+      // Auch im Foto-Blatt steht der Hinweis, und «Foto entfernen» räumt auf
+      const b = await oeffneFotoBlatt(page, 0, 0);
+      await b.getByText('Foto nicht verfügbar').waitFor();
+      await b.locator('#dlg-foto-entfernen').click();
+      await page.locator('dialog.foto-blatt').waitFor({ state: 'detached' });
+    }
     await page.locator('#fotos-warnung').waitFor({ state: 'hidden' });
     await context.close();
 
@@ -296,12 +307,18 @@ module.exports = {
     const mehr = [];
     for (let i = 0; i < 4; i++) mehr.push(await datei(page, 4000, 3000 + i * 50, `b${i}.jpg`));
     await karte.locator('input[type=file]:not([capture])').setInputFiles(mehr);
-    const feld = page.locator('.mangel .fotoliste li').first().locator('input.bildtext');
+    // Foto-Blatt offen, während die weiteren Fotos ankommen: das Blatt bleibt, Text und Fokus bleiben
+    const bl = await oeffneFotoBlatt(page, 0, 0);
+    const feld = bl.locator('#dlg-bildtext');
     await feld.click();
     await feld.pressSequentially('Kratzer an der Theke links', { delay: 120 });
-    assert.equal(await feld.inputValue(), 'Kratzer an der Theke links', 'Text ging beim Neuzeichnen verloren');
-    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('bildtext')), true, 'Fokus ging verloren');
+    assert.equal(await feld.inputValue(), 'Kratzer an der Theke links', 'Text ging beim Eintreffen der Fotos verloren');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'dlg-bildtext', 'Fokus ging verloren');
+    assert.equal(await fotoBlatt(page).count(), 1, 'das Foto-Blatt wurde geschlossen');
     await warteSpeicher(page, (x) => x.fotos.length === 5, 'Serie nicht vollständig');
+    await schliesseFotoBlatt(page);
+    assert.equal(await page.locator('.mangel .fotoliste li').count(), 5);
+    assert.equal(await page.locator('.mangel .fotoliste li').first().locator('.foto-unterschrift').textContent(), 'Kratzer an der Theke links');
     await context.close();
 
     // ---- (q) Fehler mitten in einer Mehrfachauswahl: Meldung bleibt lesbar, Fortschritt verschwindet, gültige Fotos bleiben
@@ -323,7 +340,7 @@ module.exports = {
     await karte.locator('input[type=file]:not([capture])').setInputFiles([await datei(page, 1600, 1200, 'x.jpg'), await datei(page, 1500, 1000, 'y.jpg')]);
     await warteSpeicher(page, (x) => x.fotos.length === 2 && x.ids.length === 2, 'Fotos fehlen');
     await page.evaluate(() => { window.__uebergabeTest.speichereFehler = true; });
-    await page.locator('.mangel .fotoliste li').first().getByRole('button', { name: /Foto entfernen/ }).click();
+    await entferneFoto(page, 0, 0);
     await page.waitForTimeout(800);
     s = await speicher(page);
     assert.equal(s.fotos.length, 2, 'Verweis im gespeicherten Stand muss bleiben, weil das Speichern scheiterte');
@@ -354,11 +371,11 @@ module.exports = {
     s = await speicher(page);
     const geladen = await page.evaluate(() => window.__test.geladen);
     assert.deepEqual(geladen, [[s.fotos[0].id, s.fotos[0].bytes]], 'ladeFoto liefert nicht die gespeicherten Bytes');
-    await page.locator('.mangel .fotoliste li').first().locator('input.bildtext').fill('neu');
+    await setzeBildtext(page, 0, 0, 'neu');
     await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
     await page.locator('#pdf-erstellen').click();
     await page.locator('#pdf-karte[data-veraltet="false"]').waitFor();
-    await page.locator('.mangel .fotoliste li').first().getByRole('button', { name: /Foto entfernen/ }).click();
+    await entferneFoto(page, 0, 0);
     await page.locator('#pdf-karte[data-veraltet="true"]').waitFor();
     await context.close();
   },

@@ -1,4 +1,4 @@
-// Grundlage der Blätter (Spec 5.9): «Mangel erfassen» und «Mangel bearbeiten» (mangel-dialog.js), später das Foto-Blatt.
+// Grundlage der Blätter (Spec 5.9): «Mangel erfassen» und «Mangel bearbeiten» (mangel-dialog.js) und das Foto-Blatt (foto-blatt.js).
 // Unter 600 px sitzt ein Blatt am unteren Rand, ab 600 px steht es mittig. Es gibt höchstens ein Blatt gleichzeitig.
 // Ein Blatt hält nur Kennungen (Mangel-ID, Foto-ID), nie Verweise auf Karten: zeichneAlles() (Formular neu zeichnen) schliesst es.
 import { el } from './dom.js';
@@ -78,6 +78,7 @@ function stelleSchildAuf() {
 }
 
 // Öffnet ein Blatt. Gibt { dialog, schliesse } zurück oder null (kein <dialog> im Browser, oder es ist schon ein Blatt offen).
+//   klasse     weitere Klasse am Blatt (zum Beispiel für das Foto-Blatt)
 //   titelId    Kennung der Überschrift (Name des Blatts)
 //   kopf       Element mit Titel und Schliessen-Symbol (div.dialog-kopf)
 //   inhalt     Elemente unter dem Kopf (rollen)
@@ -86,11 +87,11 @@ function stelleSchildAuf() {
 //   geaendert  () => boolean: Sind Werte geändert? Dann fängt das erste Esc (und die Zurück-Geste von Android) das Schliessen ab
 //   hauptKnopf Knopf, der dann den Fokus bekommt
 //   beimSchliessen  Rückruf nach dem Schliessen (egal wie)
-export function oeffneBlatt({ titelId, kopf, inhalt = [], fuss = [], fokus, geaendert, hauptKnopf, beimSchliessen }) {
+export function oeffneBlatt({ klasse, titelId, kopf, inhalt = [], fuss = [], fokus, geaendert, hauptKnopf, beimSchliessen }) {
   if (!dialogMoeglich() || offenesBlatt()) return null;
   // Kein Absenden-Knopf: Enter in einer Zeile übernimmt nichts (sonst entstünde bei «Weiter» auf dem Telefon ein halber Mangel)
   const form = el('form', { method: 'dialog' }, el('div', { class: 'dialog-inhalt' }, kopf, ...inhalt), fuss.length ? el('div', { class: 'knopfzeile' }, ...fuss) : null);
-  const dialog = el('dialog', { class: 'mangel-dialog', 'aria-labelledby': titelId }, form);
+  const dialog = el('dialog', { class: klasse ? `mangel-dialog ${klasse}` : 'mangel-dialog', 'aria-labelledby': titelId }, form);
   const loese = halteImSichtbaren(dialog);
   // Esc und Zurück-Geste: Sind Werte geändert, bleibt das Blatt beim ersten Mal offen (der Fokus geht auf den Hauptknopf), erst das
   // zweite verwirft. Ein erneutes Ändern der Werte stellt den Schutz wieder her, aber Chromium macht das dritte «cancel» in Folge nicht
