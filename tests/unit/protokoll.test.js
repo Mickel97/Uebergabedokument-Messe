@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aktualisiereZeit, entferneExtra, gewerkImPdf, entferneZeile, fuegeExtraHinzu, fuegeZeileHinzu, neuerMangel, neuesProtokoll,
+  aktualisiereZeit, entferneExtra, gewerkImPdf, entferneZeile, fuegeExtraHinzu, fuegeMangelHinzu, fuegeZeileHinzu, neuerMangel, neuesProtokoll,
   setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, setzeUnterlage, setzeUnterschrift, setzeZeile, zaehler,
 } from '../../js/protokoll.js';
 
@@ -451,4 +451,28 @@ test('gewerkImPdf: eine eigene Position nur aus Leerzeichen und ohne Status ist 
   assert.equal(gewerkImPdf(q, 'M'), 'na', 'die Leerzeichen-Zeile verhindert «alle n.A.» nicht');
   setzeExtra(q, 'M', z.id, { name: '   ', v: 'ok' });
   assert.equal(gewerkImPdf(q, 'M'), 'drucken', 'mit Status ist sie ein Eintrag');
+});
+
+test('gewerkImPdf: ein Mangel der Mängelliste hält sein Gewerk im PDF, auch bei leerer Checkliste und bei lauter n.A.', () => {
+  const p = neu();
+  fuegeMangelHinzu(p, { gewerk: 'F', text: 'Steckdose defekt' });
+  assert.equal(gewerkImPdf(p, 'F'), 'drucken');
+  assert.equal(gewerkImPdf(p, 'G'), 'leer', 'ein anderes Gewerk bleibt unberührt');
+
+  const q = neu();
+  setzeAlle(q, 'F', 'na');
+  assert.equal(gewerkImPdf(q, 'F'), 'na');
+  fuegeMangelHinzu(q, { gewerk: 'F', ort: 'Halle 3' });
+  assert.equal(gewerkImPdf(q, 'F'), 'drucken');
+});
+
+test('gewerkImPdf: ein leerer Mangel, ein Mangel ohne Gewerk und ein Gewerk von Hand halten kein Gewerk', () => {
+  const p = neu();
+  fuegeMangelHinzu(p, {}); // ganz leer
+  fuegeMangelHinzu(p, { text: 'ohne Gewerk' });
+  fuegeMangelHinzu(p, { gewerk: 'Fremdleistung', text: 'Gewerk von Hand eingetragen' });
+  fuegeMangelHinzu(p, { gewerk: '   ', text: 'nur Leerzeichen' });
+  for (const g of 'ABCDEFGHIJKLM') assert.equal(gewerkImPdf(p, g), 'leer', g);
+  delete p.maengel;
+  assert.equal(gewerkImPdf(p, 'F'), 'leer', 'ohne Mängelliste (unvollständige Datei) kein Fehler');
 });

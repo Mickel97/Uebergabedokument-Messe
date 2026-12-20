@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { beispielMitAllenGewerken, beispielProtokoll, extremProtokoll, fotoProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 import { FOTO_JPEGS, fotoBytes, fotoDatenUrl, fotoNummer } from '../fixtures/fotos.js';
 import { ABSCHNITTE, APP_TEXTE, ENTSCHEIDE, FELDER, GEWERKE, PERSONEN_EVENOMENT, PRIORITAETEN, RECHTSTEXT, STATUS, TEXTE, UNTERLAGEN, personAnzeige } from '../../js/schema.js';
-import { fuegeExtraHinzu, fuegeZeileHinzu, mangelHatInhalt, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, setzeZeile, zaehler } from '../../js/protokoll.js';
+import { fuegeExtraHinzu, fuegeMangelHinzu, fuegeZeileHinzu, mangelHatInhalt, setzeAlle, setzeBemerkung, setzeExtra, setzeStatus, setzeZeile, zaehler } from '../../js/protokoll.js';
 import { ersetzeUnbekannte, gross, normalisiere } from '../../js/pdf/text.js';
 import { FARBE, FOTO, mm } from '../../js/pdf/masse.js';
 import { buildDokument } from '../../js/pdf/dokument.js';
@@ -239,6 +239,19 @@ test('buildDokument: bearbeitete Gewerke bleiben (i.O., Mangel, Bemerkung, eigen
   assert.deepEqual(gedruckteGewerke(definition), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
   assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(['K', 'L', 'M']))]);
   assert.ok(texte(mitId(definition, 'gewerk-H')).includes('Anschluss liegt bei der Messe.'), 'die Bemerkung geht nicht verloren');
+});
+
+test('buildDokument: ein Mangel der Mängelliste hält sein Gewerk im PDF und aus der Sammelzeile', () => {
+  const p = beispielProtokoll(); // F bis M ohne Auswahl
+  fuegeMangelHinzu(p, { gewerk: 'F', ort: 'Halle 3', text: 'Steckdose defekt' });
+  setzeAlle(p, 'G', 'na');
+  fuegeMangelHinzu(p, { gewerk: 'G', text: 'Spülbecken undicht' });
+  const { definition } = bau(p);
+  assert.deepEqual(gedruckteGewerke(definition), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  assert.deepEqual(sammelzeilen(definition), [APP_TEXTE.pdfGewerkeOhneAuswahl.replace('{liste}', gewerkListe(['H', 'I', 'J', 'K', 'L', 'M']))]);
+  // Der Mangel steht in der Mängelliste mit seinem Gewerk, das Gewerk in der Checkliste mit allen Positionen
+  assert.ok(texte(mitId(definition, 'gewerk-F')).includes(GEWERKE.find((g) => g.code === 'F').positionen[0].text));
+  assert.ok(alleTexte(definition).includes('Steckdose defekt'));
 });
 
 test('buildDokument: sind alle Gewerke bearbeitet, gibt es keine Sammelzeile', () => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { betreff, betreffInTextZeile, dateiname, istComputer, mailText, mailtoUrl, pruefHinweise, shareOrDownload, teilenText } from '../../js/versand.js';
 import { APP_TEXTE } from '../../js/schema.js';
-import { fuegeExtraHinzu, setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
+import { fuegeExtraHinzu, fuegeMangelHinzu, setzeAlle, setzeBemerkung, setzeExtra, setzeFeld, setzeStatus, fuegeZeileHinzu, setzeZeile, setzeUnterschrift } from '../../js/protokoll.js';
 import { belegeAlleGewerke, beispielMitAllenGewerken, beispielProtokoll, leeresProtokoll, UNTERSCHRIFT_PNG } from '../fixtures/beispiel.js';
 
 const JETZT = new Date(2026, 11, 17, 10, 0);
@@ -195,6 +195,12 @@ test('pruefHinweise: Gewerke ganz ohne Auswahl werden genannt, weil das PDF sie 
   const p = beispielProtokoll(); // A bis E mit Auswahl, F bis M ohne
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, G, H, I, J, K, L, M')]);
   setzeStatus(p, 'G01', 'ok');
+  assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, H, I, J, K, L, M')]);
+});
+
+test('pruefHinweise: ein Gewerk, das ein Mangel der Mängelliste nennt, wird nicht als weggelassen genannt', () => {
+  const p = beispielProtokoll(); // F bis M ohne Auswahl
+  fuegeMangelHinzu(p, { gewerk: 'G', text: 'Spülbecken undicht', prio: '2' });
   assert.deepEqual(pruefHinweise(p), [APP_TEXTE.hinweisGewerkeOhneAuswahl.replace('{liste}', 'F, H, I, J, K, L, M')]);
 });
 

@@ -138,7 +138,8 @@ export function zaehler(p, code) {
 }
 
 // Wie ein Gewerk im PDF erscheint: 'drucken', 'na' (alle Positionen n.A., das Gewerk fällt weg) oder 'leer' (keine Auswahl, fällt weg).
-// Ein Gewerk bleibt, sobald eine Position i.O. oder Mangel hat, eine Bemerkung steht oder eine eigene Position einen Namen trägt.
+// Ein Gewerk bleibt, sobald eine Position i.O. oder Mangel hat, eine Bemerkung steht, eine eigene Position einen Namen trägt
+// oder ein Mangel der Mängelliste das Gewerk nennt.
 // Teils n.A., teils ohne Auswahl gilt als bearbeitet und bleibt (die offenen Positionen sollen im PDF sichtbar sein).
 export function gewerkImPdf(p, code) {
   pruefeGewerk(code);
@@ -148,7 +149,8 @@ export function gewerkImPdf(p, code) {
   const werte = gewerk.positionen.map((pos) => p.check?.[pos.id] || '').concat(extras.map((e) => e.v || ''));
   const bemerkung = String(p.notes?.[code] ?? '').trim();
   const eigeneMitName = extras.some((e) => String(e.name ?? '').trim());
-  if (bemerkung || eigeneMitName) return 'drucken';
+  const mangelDazu = (p.maengel ?? []).some((m) => String(m?.gewerk ?? '').trim() === code); // ein Mangel mit Gewerk hat immer Inhalt
+  if (bemerkung || eigeneMitName || mangelDazu) return 'drucken';
   if (werte.every((v) => !v)) return 'leer';
   if (werte.every((v) => v === 'na')) return 'na';
   return 'drucken'; // mindestens ein Eintrag (i.O., Mangel, ein fremder Wert) oder teils n.A. und teils offen
