@@ -14,7 +14,7 @@ export function oeffneFotoBlatt(ctx, { mangelId, fotoId }) {
   const foto = mangel?.fotos?.find((f) => f.id === fotoId);
   if (!foto) return false;
   const nummer = mangel.fotos.indexOf(foto) + 1;
-  const beschreibung = foto.bildtext || `${APP_TEXTE.fotosTitel} ${nummer}`;
+  const beschreibung = (foto.bildtext ?? '').trim() || `${APP_TEXTE.fotosTitel} ${nummer}`;
   let blatt = null;
   let fertig = false; // ein zweiter Tipp (auch im selben Augenblick) wirkt nicht noch einmal
   let schliesst = false;

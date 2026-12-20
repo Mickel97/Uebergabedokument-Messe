@@ -152,7 +152,7 @@ module.exports = {
       assert.equal(await stil(page, '#maengelliste .mangel .m-angabe', 'color'), TEXT2);
       // Mehrzeilige Beschreibung bleibt mehrzeilig
       assert.equal(await stil(page, '#maengelliste .mangel .m-text', 'whiteSpace'), 'pre-wrap');
-      // In der Karte steht kein Eingabefeld ausser den Foto-Feldern (Auslieferung 2 baut sie um)
+      // In der Karte steht kein Eingabefeld ausser den (unsichtbaren) Dateifeldern für Kamera und Galerie
       assert.equal(await karten(page).locator('input:not([type=file]), select, textarea').count(), 0, 'Eingabefelder in der Lesekarte');
       // Weisse Karte, Innenabstand 15
       const k = await k1.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.paddingLeft, s.paddingTop]; });

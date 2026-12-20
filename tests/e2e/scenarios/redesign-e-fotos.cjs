@@ -105,7 +105,11 @@ module.exports = {
       });
       assert.equal(m.spalten, 3, `${breite}: Spalten`);
       assert.equal(m.fotos.length, 2);
-      for (const k of [...m.fotos, ...m.neu]) assert.ok(Math.abs(k.w / k.h - 4 / 3) < 0.03, `${breite}: Kachel nicht 4:3 (${k.w} x ${k.h})`);
+      for (const k of m.fotos) assert.ok(Math.abs(k.w / k.h - 4 / 3) < 0.03, `${breite}: Kachel nicht 4:3 (${k.w} x ${k.h})`);
+      // Die Aufnahme-Kacheln sind mindestens 4:3 (sie wachsen mit grosser Schrift, siehe unten) und folgen auf das letzte Foto
+      for (const k of m.neu) assert.ok(k.h >= k.w * 0.75 - 1 && k.h <= k.w * 0.75 + 14, `${breite}: Aufnahme-Kachel ${k.w} x ${k.h}`);
+      assert.ok(m.neu[0].l >= m.fotos[1].r - 1 && Math.abs(m.neu[0].t - m.fotos[1].t) <= 1, `${breite}: «Foto aufnehmen» steht nicht rechts neben dem letzten Foto`);
+      assert.ok(m.neu[1].t >= m.fotos[0].b - 1, `${breite}: «Foto wählen» steht nicht nach den Fotos`);
       assert.ok(Math.abs(m.fotos[1].l - m.fotos[0].r - 10) <= 1, `${breite}: Abstand zwischen Kacheln ${m.fotos[1].l - m.fotos[0].r}`);
       assert.deepEqual(m.neu.map((k) => k.text), ['Foto aufnehmen', 'Foto wählen']);
       for (const k of m.neu) {
@@ -116,6 +120,16 @@ module.exports = {
       assert.ok(m.hinweis?.sichtbar && /Bitte keine Personen fotografieren\./.test(m.hinweis.text), `${breite}: Hinweis fehlt`);
       assert.ok(m.hinweis.oben >= m.rasterUnten - 1, `${breite}: Hinweis steht nicht unter dem Raster`);
       assert.equal(m.ueberlauf, false, `${breite}: Seite läuft über`);
+      await context.close();
+    }
+    {
+      // Mit grosser Schrift wachsen die Aufnahme-Kacheln, nichts ragt über den gestrichelten Rahmen
+      const { context, page } = await neueSeite(browser, { breite: 360 });
+      const id = await seed(page, baseUrl, { anzahl: [1], unterschrieben: false });
+      await oeffne(page, baseUrl, id, 1);
+      await page.addStyleTag({ content: '.foto-neu{font-size:20px !important}' });
+      const g = await karte(page, 0).locator('.foto-neu').evaluateAll((l) => l.map((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, rand: b.scrollHeight > b.clientHeight + 1 })));
+      assert.ok(g.every((k) => !k.rand && k.h > k.w * 0.75 + 2), `Aufnahme-Kacheln wachsen nicht mit der Schrift: ${JSON.stringify(g)}`);
       await context.close();
     }
     {
@@ -153,7 +167,7 @@ module.exports = {
     {
       const { context, page } = await neueSeite(browser);
       // foto-1 ohne Bildunterschrift, foto-2 mit, foto-3 ohne
-      const id = await seed(page, baseUrl, { anzahl: [3], unterschrieben: false, bildtexte: ['', 'Kante links', ''] });
+      const id = await seed(page, baseUrl, { anzahl: [3], unterschrieben: false, bildtexte: ['', 'Kante links', '   '] });
       await oeffne(page, baseUrl, id, 3);
       await page.evaluate(() => {
         window.__freigegeben = [];
@@ -161,7 +175,7 @@ module.exports = {
         URL.revokeObjectURL = (u) => { window.__freigegeben.push(u); alt(u); };
       });
       const kacheln = await karte(page, 0).locator('.fotoliste li .foto-kachel').evaluateAll((l) => l.map((e) => [e.tagName, e.getAttribute('aria-label')]));
-      assert.deepEqual(kacheln, [['BUTTON', 'Fotos 1'], ['BUTTON', 'Kante links'], ['BUTTON', 'Fotos 3']], 'Kacheln sind Knöpfe mit Namen');
+      assert.deepEqual(kacheln, [['BUTTON', 'Fotos 1'], ['BUTTON', 'Kante links'], ['BUTTON', 'Fotos 3']], 'Kacheln sind Knöpfe mit Namen (eine Bildunterschrift aus Leerzeichen zählt als leer)');
 
       let b = await oeffneFotoBlatt(page, 0, 0);
       assert.equal((await b.locator('h2#dlg-foto-titel').textContent()).trim(), 'Fotos 1');
@@ -192,6 +206,15 @@ module.exports = {
       b = await oeffneFotoBlatt(page, 0, 1);
       assert.equal((await b.locator('#dlg-bildtext').inputValue()), 'Kante links');
       assert.equal((await fokus(page)).id, 'dlg-foto-titel');
+      // Das zweite Foto ist ein Hochformat: das Bild bleibt in seinem Kasten und unter der Höhengrenze, mit Tastatur noch kleiner
+      await b.locator('.foto-gross img').waitFor();
+      const hoch = () => b.evaluate((d) => { const i = d.querySelector('.foto-gross img').getBoundingClientRect(); const k = d.querySelector('.foto-gross').getBoundingClientRect(); return { h: i.height, imKasten: i.top >= k.top - 0.5 && i.bottom <= k.bottom + 0.5, vh: innerHeight }; });
+      let hh = await hoch();
+      assert.ok(hh.imKasten && hh.h <= Math.min(0.55 * hh.vh, 420) + 1 && hh.h > 300, `Hochformat im Foto-Blatt: ${JSON.stringify(hh)}`);
+      await b.evaluate((d) => d.classList.add('tastatur-gross'));
+      hh = await hoch();
+      assert.ok(hh.imKasten && hh.h <= 0.24 * hh.vh + 1, `Hochformat bei offener Tastatur: ${JSON.stringify(hh)}`);
+      await b.evaluate((d) => d.classList.remove('tastatur-gross'));
       await page.keyboard.press('Escape');
       await page.locator('dialog.foto-blatt').waitFor({ state: 'detached' });
       assert.equal((await fokus(page)).kachel, 'foto-2', 'Fokus nach Esc');
@@ -199,6 +222,8 @@ module.exports = {
 
       // Das letzte Foto: Enter führt zur Aufnahme-Kachel
       b = await oeffneFotoBlatt(page, 0, 2);
+      assert.equal((await fokus(page)).id, 'dlg-bildtext', 'eine Bildunterschrift aus Leerzeichen zählt als leer: Fokus ins Feld');
+      await page.keyboard.press('Control+A');
       await page.keyboard.type('Boden');
       await page.keyboard.press('Enter');
       await page.locator('dialog.foto-blatt').waitFor({ state: 'detached' });
@@ -302,13 +327,14 @@ module.exports = {
         return {
           tag: kachel.tagName, neu: k.querySelectorAll('.foto-neu').length, hinweis: k.querySelectorAll('.foto-hinweis').length, felder: k.querySelectorAll('input[type=file]').length,
           deckkraft: [wirksam(kachel), wirksam(kachel.querySelector('img'))], einpassung: getComputedStyle(kachel.querySelector('img')).objectFit,
-          text: text.textContent, sichtbarGanz: text.scrollHeight <= text.clientHeight + 1, klammer: getComputedStyle(text).webkitLineClamp, zeilen: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight)),
+          alt: kachel.querySelector('img').alt, text: text.textContent, sichtbarGanz: text.scrollHeight <= text.clientHeight + 1, klammer: getComputedStyle(text).webkitLineClamp, zeilen: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight)),
         };
       });
       assert.equal(m.tag, 'DIV', `${name}: Kachel ist ein Knopf`);
       assert.deepEqual([m.neu, m.hinweis, m.felder], [0, 0, 0], `${name}: Aufnahme-Kacheln, Hinweis oder Dateifelder im Lesemodus`);
       assert.deepEqual(m.deckkraft, [1, 1], `${name}: Kachel nicht in voller Deckkraft`);
       assert.equal(m.einpassung, 'contain', `${name}: Bild wird beschnitten`);
+      assert.equal(m.alt, '', `${name}: die Bildunterschrift wird als Bildbeschreibung noch einmal vorgelesen`);
       assert.equal(m.text, lang);
       assert.ok(m.sichtbarGanz && m.zeilen > 2, `${name}: Bildunterschrift gekürzt (${m.zeilen} Zeilen)`);
       await karte(page, 0).locator('.fotoliste li .foto-kachel').first().click();
@@ -353,6 +379,21 @@ module.exports = {
       await b.locator('.foto-gross img').waitFor();
       await schliesseFotoBlatt(page);
       assert.equal((await fokus(page)).kachel, 'foto-20');
+      await context.close();
+    }
+
+    // ==== (6b) Handy quer (844 × 390): das Hochformat-Foto im Blatt bleibt in seinem Kasten, Feld und «Foto entfernen» sind erreichbar
+    {
+      const { context, page } = await neueSeite(browser, { breite: 844, hoehe: 390 });
+      const id = await seed(page, baseUrl, { anzahl: [2], unterschrieben: false });
+      await oeffne(page, baseUrl, id, 2);
+      const b = await oeffneFotoBlatt(page, 0, 1); // foto-2 steht im Hochformat
+      await b.locator('.foto-gross img').waitFor();
+      await page.waitForFunction(() => !document.querySelector('dialog.foto-blatt').classList.contains('neu'));
+      const m = await b.evaluate((d) => { const i = d.querySelector('.foto-gross img').getBoundingClientRect(); const k = d.querySelector('.foto-gross').getBoundingClientRect(); const kopf = d.querySelector('.dialog-kopf').getBoundingClientRect(); return { h: i.height, imKasten: i.top >= k.top - 0.5 && i.bottom <= k.bottom + 0.5, unterKopf: k.top >= kopf.bottom - 0.5, vh: innerHeight }; });
+      assert.ok(m.imKasten && m.unterKopf && m.h <= 0.4 * m.vh + 1, `Handy quer: ${JSON.stringify(m)}`);
+      await b.locator('#dlg-foto-entfernen').scrollIntoViewIfNeeded();
+      assert.equal(await b.locator('#dlg-foto-entfernen').isVisible(), true);
       await context.close();
     }
 

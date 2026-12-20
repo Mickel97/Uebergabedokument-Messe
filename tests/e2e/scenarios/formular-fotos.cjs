@@ -306,9 +306,14 @@ module.exports = {
     await page.locator('.mangel .fotoliste li').first().waitFor();
     const mehr = [];
     for (let i = 0; i < 4; i++) mehr.push(await datei(page, 4000, 3000 + i * 50, `b${i}.jpg`));
+    await page.evaluate(() => {
+      window.__uebergabeTest.fotoVerzoegerungMs = 400; // die weiteren Fotos kommen erst nach und nach an
+      document.querySelector('.mangel .fotoliste li').dataset.marke = 'erstes';
+    });
     await karte.locator('input[type=file]:not([capture])').setInputFiles(mehr);
     // Foto-Blatt offen, während die weiteren Fotos ankommen: das Blatt bleibt, Text und Fokus bleiben
     const bl = await oeffneFotoBlatt(page, 0, 0);
+    assert.ok((await page.locator('.mangel .fotoliste li').count()) < 5, 'Testaufbau: die weiteren Fotos müssen beim Öffnen des Blatts noch fehlen');
     const feld = bl.locator('#dlg-bildtext');
     await feld.click();
     await feld.pressSequentially('Kratzer an der Theke links', { delay: 120 });
@@ -318,6 +323,7 @@ module.exports = {
     await warteSpeicher(page, (x) => x.fotos.length === 5, 'Serie nicht vollständig');
     await schliesseFotoBlatt(page);
     assert.equal(await page.locator('.mangel .fotoliste li').count(), 5);
+    assert.equal(await page.locator('.mangel .fotoliste li').first().getAttribute('data-marke'), 'erstes', 'die erste Kachel wurde beim Eintreffen weiterer Fotos neu gebaut');
     assert.equal(await page.locator('.mangel .fotoliste li').first().locator('.foto-unterschrift').textContent(), 'Kratzer an der Theke links');
     await context.close();
 

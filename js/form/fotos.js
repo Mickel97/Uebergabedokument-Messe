@@ -140,7 +140,7 @@ export function baueFotos(ctx, m) {
         const url = URL.createObjectURL(new Blob([r.data], { type: r.typ || 'image/jpeg' }));
         gibUrlFrei(ctx, f.id);
         ctx.fotoUrls.set(f.id, url);
-        bild.replaceChildren(el('img', { src: url, alt: li.dataset.beschreibung || APP_TEXTE.fotosTitel, width: f.breite, height: f.hoehe }));
+        bild.replaceChildren(el('img', { src: url, alt: li.dataset.alt ?? li.dataset.beschreibung ?? APP_TEXTE.fotosTitel, width: f.breite, height: f.hoehe }));
       })
       .catch(() => bild.replaceChildren(el('span', { class: 'foto-fehlt', text: APP_TEXTE.fotoFehlt })));
     if (blattMoeglich) kachel.addEventListener('click', () => oeffneFotoBlatt(ctx, { mangelId: m.id, fotoId: f.id }));
@@ -166,12 +166,15 @@ export function baueFotos(ctx, m) {
         eintraege.set(f.id, li);
       }
       if (liste.children[i] !== li) liste.insertBefore(li, liste.children[i] ?? null);
-      // Name für Screenreader und Bildbeschreibung: die Bildunterschrift, sonst «Fotos n»
-      li.dataset.beschreibung = f.bildtext || `${APP_TEXTE.fotosTitel} ${i + 1}`;
-      li.querySelector('.foto-unterschrift').textContent = f.bildtext ?? '';
+      // Name für Screenreader und Bildbeschreibung: die Bildunterschrift (ohne Leerzeichen am Rand), sonst «Fotos n». Ohne Knopf steht die
+      // Bildunterschrift sichtbar darunter und wird nicht noch einmal als Bildbeschreibung vorgelesen.
+      const text = (f.bildtext ?? '').trim();
+      li.dataset.beschreibung = text || `${APP_TEXTE.fotosTitel} ${i + 1}`;
+      li.dataset.alt = !blattMoeglich && text ? '' : li.dataset.beschreibung;
+      li.querySelector('.foto-unterschrift').textContent = text;
       li.querySelector('button.foto-kachel')?.setAttribute('aria-label', li.dataset.beschreibung);
       const img = li.querySelector('img');
-      if (img) img.alt = li.dataset.beschreibung;
+      if (img) img.alt = li.dataset.alt;
     });
   }
 
